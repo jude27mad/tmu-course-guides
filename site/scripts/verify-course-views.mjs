@@ -114,7 +114,7 @@ try {
     }
   });
   await check('Desk groups the December 2 deadlines and keeps the quiz window separate', async () => {
-    const desk = await context.newPage();
+    const desk = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     try {
       await desk.clock.setFixedTime(new Date('2026-12-02T04:59:00Z')); // December 1 in Toronto
       await desk.goto(url);
