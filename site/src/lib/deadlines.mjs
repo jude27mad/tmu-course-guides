@@ -570,6 +570,26 @@ function deskSnapshotNow({ now, storage } = {}) {
   });
 }
 
+/** The selected courses' next target and open work from today through the sixth following Toronto date. */
+function deskAgendaNow(courses, { courseIds = COURSE_IDS, now, storage } = {}) {
+  const ms = toMs(now);
+  const lastDay = addDays(today(new Date(ms)), 6);
+  // The snapshot is in canonical course order, which also breaks ties between courses.
+  const selected = courses.filter(({ course }) => courseIds.includes(course.id));
+  const winner = overall(selected.map(({ target }) => target), ms);
+  const next = selected.find(({ target }) => target === winner)?.next ?? null;
+  const open = selected.flatMap(({ course }) => deadlines(course.id, { now: ms, storage })).filter((item) => !item.done);
+  const weekItems = open.filter((item) => {
+    // passed respects the end of an active quiz/lab window and the end time of a live test.
+    const start = item.target.windowStart || item.date || item.week;
+    return !item.passed && start && start <= lastDay;
+  }).sort((a, b) => a.sortKey - b.sortKey);
+  const alsoDue = next?.precision === 'exact'
+    ? open.filter((item) => item.markable && item.target.at === next.target.at && !(item.courseId === next.courseId && item.id === next.id))
+    : [];
+  return { next, alsoDue, weekItems };
+}
+
 /* MATH.workRows() for CHY102 / PCS211: open work dated (or in a window starting) within the next 7 days, or all of it. */
 function scienceWorkRows(course, progress, range, now) {
   const day = today(now);
@@ -629,5 +649,6 @@ export const countdown = fast(countdownNow);
 export const weeklyChecklist = fast(weeklyChecklistNow);
 export const assessments = fast(assessmentsNow);
 export const deskSnapshot = fast(deskSnapshotNow);
+export const deskAgenda = fast(deskAgendaNow);
 export const workList = fast(workListNow);
 

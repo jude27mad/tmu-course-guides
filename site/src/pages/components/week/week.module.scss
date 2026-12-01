@@ -1,0 +1,188 @@
+@use '@src/styles/typography' as type;
+
+.week {
+  position: relative;
+  z-index: 1;
+  background: var(--white);
+  color: var(--text);
+  padding: clamp(18px, 3vw, 40px) var(--layout-margin) clamp(16px, 3vw, 40px);
+  overflow-wrap: anywhere;
+
+  [hidden] {
+    display: none;
+  }
+
+  button,
+  a,
+  label {
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+.inner {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+
+  h2 {
+    @include type.role(section);
+  }
+}
+
+.scope,
+.when,
+.courseName {
+  @include type.role(meta);
+}
+
+.scope {
+  margin-top: 2px;
+}
+
+.filter {
+  @include type.role(label);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex: none;
+  padding: 8px 15px;
+  min-height: 44px;
+  border-radius: 24px;
+  border: 1px solid var(--borderStrong, var(--border));
+  background: var(--card);
+  &[aria-expanded='true'] .chevron {
+    transform: rotate(225deg);
+  }
+}
+
+.chevron {
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-bottom: 8px;
+  label {
+    @include type.role(label);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 4px 6px;
+  }
+  input {
+    appearance: auto;
+    accent-color: var(--accent);
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+}
+
+.reset {
+  @include type.role(label);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--accent);
+}
+
+.message {
+  @include type.role(body);
+  padding: 12px 0;
+  a {
+    text-decoration: underline;
+  }
+}
+
+.next,
+.row {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1fr) 1.1rem;
+  align-items: center;
+  gap: 5px 16px;
+  padding: 12px 16px;
+  min-height: 48px;
+  &:hover .name,
+  &:focus-visible .name {
+    text-decoration: underline;
+  }
+}
+
+.next {
+  border: 1px solid var(--borderStrong, var(--border));
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.code {
+  @include type.role(context);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.nextLabel {
+  color: var(--accent);
+}
+
+.name {
+  @include type.role(label);
+  text-underline-offset: 0.2em;
+}
+
+.arrow {
+  color: var(--accent);
+  justify-self: end;
+}
+
+.list li {
+  border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 700px) {
+  .next,
+  .row {
+    grid-template-columns: 1fr 1rem;
+    grid-template-areas: 'code arrow' 'name arrow' 'when arrow';
+    gap: 2px 8px;
+    padding: 10px 12px;
+  }
+  .code {
+    grid-area: code;
+  }
+  .name {
+    grid-area: name;
+  }
+  .when {
+    grid-area: when;
+  }
+  .arrow {
+    grid-area: arrow;
+  }
+}

@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-01-desk-week",
+  "date": "December 1, 2026",
+  "title": "This week on the Desk",
+  "text": "See the next seven days across all five courses. Open an item for its details, or use My courses to choose which guides appear on this browser’s Desk.",
+  "items": []
+ },
+ {
   "id": "2026-11-23-course-passes",
   "date": "November 23, 2026",
   "title": "A pass for each course",

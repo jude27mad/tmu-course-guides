@@ -1,4 +1,4 @@
-import { COURSE_IDS, deadlines, deskSnapshot, nextDeadline } from '@src/lib';
+import { COURSE_IDS, deskAgenda, deskSnapshot } from '@src/lib';
 import { useNow, useProgress } from '@src/lib/react';
 
 import { useMemo } from 'react';
@@ -8,38 +8,25 @@ import { useMemo } from 'react';
 // Recomputed on each wall-clock minute, on tab return, and after any saved
 // change here or in another tab (Mark done or Undo). Before mount (and in the exported HTML) `ready` is false: the static
 // text shows and nothing bakes in a build-time "now" or anyone's progress.
-export default function useDesk() {
+export default function useDesk(selectedCourseIds = COURSE_IDS) {
   const now = useNow(60000);
   const progress = useProgress();
 
   return useMemo(() => {
-    if (!now) return { ready: false, now: null, courses: [], next: undefined, alsoDue: [], progress };
+    if (!now) return { ready: false, now: null, courses: [], next: undefined, alsoDue: [], weekItems: [], progress };
     let courses = [];
-    let next = null;
     try {
       courses = deskSnapshot({ now }) || [];
     } catch (error) {
       courses = [];
     }
     try {
-      next = nextDeadline({ now });
+      const agenda = deskAgenda(courses, { courseIds: selectedCourseIds, now });
+      return { ready: true, now, courses, ...agenda, progress };
     } catch (error) {
-      next = null;
+      return { ready: true, now, courses, next: null, alsoDue: [], weekItems: [], progress };
     }
-    // Other open records due at the very same instant as the next one (FMEA and Personal Reflection 1
-    // both at 11:59 PM): the Desk names them under it rather than hiding them until the first is done.
-    let alsoDue = [];
-    try {
-      if (next?.target?.precision === 'exact') {
-        alsoDue = COURSE_IDS.flatMap((id) => deadlines(id, { now })).filter(
-          (item) => item.markable && !item.done && item.target?.at === next.target.at && !(item.courseId === next.courseId && item.id === next.id),
-        );
-      }
-    } catch (error) {
-      alsoDue = [];
-    }
-    return { ready: true, now, courses, next, alsoDue, progress };
-  }, [now, progress]);
+  }, [now, progress, selectedCourseIds]);
 }
 
 // The snapshot entry for one course (or undefined before mount).

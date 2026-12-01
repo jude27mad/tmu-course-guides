@@ -10,7 +10,7 @@ No account, installation or download is needed.
 
 ## Getting started
 
-1. **Start at the Desk.** The home page shows the next deadline across all your courses, with a live countdown, **Mark done** and **Undo**.
+1. **Start at the Desk.** **This week** shows open coursework for the next seven days across all five courses. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
 2. **Open a guide.** Tap the Desk's next deadline, tap a course card on **Courses**, or use the **Menu**.
 3. **Find your lab details.** MTH140 and MTH141 show the published quiz weeks. Check D2L for your lab date and room. In CEN100, you can select your Innovation Challenge group for group-specific submission instructions.
 4. **Open your work.** Each guide starts with a compact **Work** list. Use **Open**, **All** or **Done**, then open an assignment for its dates, requirements, checklist and notes. **Back** restores your filter and place in the list. Past-due and undated work stay visible.
@@ -22,7 +22,7 @@ No account, installation or download is needed.
 
 | Page | What it shows |
 |---|---|
-| **Desk** | Your next deadline across all courses, with a live countdown and Mark done. |
+| **Desk** | The next seven days and your next deadline. All courses appear by default, with an optional course filter saved in this browser. |
 | **Courses** | All five course guides in one list, each with its next date. |
 | **CEN100, MTH140, MTH141** | Work, Schedule, Grades and Course info, with Study in the math courses. Each assignment has its own detail view. |
 | **CHY102, PCS211** | The same views as the math guides, written from the Fall 2026 outlines: CHY102's Mastering Chemistry homework, both midterms and exam wrappers; PCS211's labs and tutorials in their two-week windows and the midterm. Course info lists the class times. |

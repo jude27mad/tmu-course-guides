@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deadlines, deadlineItem, nextDeadline, countdown, deskSnapshot, buckets, weeklyChecklist, createProgress, assignmentList } from '../src/lib/index.js';
+import { deadlines, deadlineItem, nextDeadline, countdown, deskSnapshot, deskAgenda, buckets, weeklyChecklist, createProgress, assignmentList } from '../src/lib/index.js';
 import { oldModule, oldCall, memoryStorage, toronto, termClocks } from './helpers.mjs';
 
 const OLD_TARGETS = await oldModule('night/targets.mjs');
@@ -25,6 +25,39 @@ const mathStore = (course, section, completed = {}) =>
   });
 const cen = (now, section = 0, completed = {}) => nextDeadline({ now, courseId: 'cen100', storage: cenStore(section ? { section, group: null } : null, completed) });
 const math = (course, now, section = 0, completed = {}) => nextDeadline({ now, courseId: course, storage: mathStore(course, section, completed) });
+
+const agenda = (now, courseIds, storage = null) => deskAgenda(deskSnapshot({ now, storage }), { now, courseIds, storage });
+
+test('the public Desk includes all courses; the optional filter scopes the headline, ties and weekly rows', () => {
+  const now = toronto('2026-12-01', '12:00');
+  const all = agenda(now);
+  assert.deepEqual(all.next, nextDeadline({ now, storage: null }));
+  assert.equal(all.next.courseId, 'mth141');
+  assert.deepEqual([...new Set(all.weekItems.map((row) => row.courseId))], ['mth141', 'cen100', 'chy102']);
+  assert.equal(all.weekItems.at(-1).id, 'hw-11', 'Dec 7 is the seventh Toronto date on Dec 1');
+  const cenOnly = agenda(now, ['cen100']);
+  assert.equal(cenOnly.next.id, 'notebook-2');
+  assert.ok(cenOnly.weekItems.every((row) => row.courseId === 'cen100'));
+  assert.ok(cenOnly.weekItems.some((row) => row.href === '/cen100/#assignment-m7'));
+  const tied = toronto('2026-10-25', '12:00');
+  assert.deepEqual(agenda(tied, ['cen100']).alsoDue.map((row) => row.id), ['reflection-1']);
+  assert.equal(agenda(tied, ['cen100'], cenStore(null, { 'failure-2': 1 })).next.id, 'reflection-1');
+  assert.deepEqual(agenda(now, []), { next: null, alsoDue: [], weekItems: [] });
+});
+
+test('the rolling agenda uses real window bounds through Toronto midnight and skips completed or undated work', () => {
+  const before = agenda(at('2026-11-18T04:59:00Z'), ['chy102', 'pcs211']);
+  assert.ok(before.weekItems.some((row) => row.id === 'lab-5' && row.precision === 'week' && !row.due));
+  assert.ok(!before.weekItems.some((row) => row.id === 'wrapper-2'), 'the wrapper starts Tuesday Nov 24, not Monday');
+  const after = agenda(at('2026-11-18T05:00:00Z'), ['chy102', 'pcs211']);
+  assert.ok(after.weekItems.some((row) => row.id === 'wrapper-2' && row.when.startsWith('Nov 24–30')));
+  const completed = mathStore('mth141', undefined, { 'quiz-5': true });
+  const blank = agenda(toronto('2026-12-01', '12:00'), ['mth141'], completed);
+  assert.equal(blank.next.precision, 'pending');
+  assert.deepEqual(blank.weekItems, []);
+  assert.ok(agenda(at('2026-12-05T04:59:00Z'), ['mth141']).weekItems.some((row) => row.id === 'quiz-5'));
+  assert.deepEqual(agenda(at('2026-12-05T05:00:00Z'), ['mth141']).weekItems, []);
+});
 
 test('reflections keep separate source-verified deadlines, instructions and completion records', () => {
   const now = toronto('2026-10-25', '12:00');
