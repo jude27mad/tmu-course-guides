@@ -1,6 +1,6 @@
 import { COURSE_IDS, COURSES, STORAGE_KEYS, getCourse, subscribeKeys } from '@src/lib';
 import { readJSON, writeJSON, writeRaw } from '@src/lib/storage.mjs';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import Link from 'next/link';
 import { safeStorage } from '@src/utils/storage';
@@ -57,6 +57,12 @@ function DeadlineLink({ item, next = false, inWeek = false }) {
 
 export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange }) {
   const [editing, setEditing] = useState(false);
+  const filterButton = useRef(null);
+  const showAll = () => {
+    onSelectionChange(COURSE_IDS);
+    setEditing(false);
+    filterButton.current?.focus();
+  };
   const { ready, weekItems, next } = desk;
   const count = selectedCourseIds.length;
   let scope = `${count} courses`;
@@ -79,7 +85,7 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange })
             </p>
           </div>
           {ready && (
-            <button type="button" className={styles.filter} aria-expanded={editing} aria-controls="desk-course-options" onClick={() => setEditing(!editing)}>
+            <button type="button" ref={filterButton} className={styles.filter} aria-expanded={editing} aria-controls="desk-course-options" onClick={() => setEditing(!editing)}>
               My courses <span className={styles.chevron} aria-hidden="true" />
             </button>
           )}
@@ -102,7 +108,7 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange })
             ))}
           </fieldset>
           {count < COURSE_IDS.length && (
-            <button type="button" className={styles.reset} onClick={() => onSelectionChange(COURSE_IDS)}>
+            <button type="button" className={styles.reset} onClick={showAll}>
               Show all courses
             </button>
           )}
@@ -118,7 +124,7 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange })
             {!editing && (
               <>
                 {' '}
-                <button type="button" className={styles.reset} onClick={() => onSelectionChange(COURSE_IDS)}>
+                <button type="button" className={styles.reset} onClick={showAll}>
                   Show all courses
                 </button>
               </>
