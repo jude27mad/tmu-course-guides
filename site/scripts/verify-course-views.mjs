@@ -651,23 +651,28 @@ try {
     await page.keyboard.press('Enter');
     await page.getByRole('heading', { name: 'Work', exact: true }).waitFor();
   });
-  await check('backup export and import retain separate records, notes, targets and checks', async () => {
+  await check('full backup restores coursework and calculator marks from another course', async () => {
     await ready(page, 'cen100/#assignment-m2');
     await page.locator('textarea').fill('Backup round trip note');
     await page.locator('input[type=date]').fill('2026-11-01');
     await page.locator('[data-assignment-detail] input[type=checkbox]').first().check({ force: true });
+    await page.evaluate(() => {
+      localStorage.setItem('mth140-grades-v1', JSON.stringify({ marks: { midterm: '17/20' }, target: 80 }));
+    });
     await page.getByRole('button', { name: 'Guide tools ↗', exact: true }).click();
     const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export my progress', exact: true }).click();
+    await page.getByRole('button', { name: 'Download full backup', exact: true }).click();
     const download = await downloadPromise;
     const backupPath = path.join(report, 'test-progress-backup.json');
     await download.saveAs(backupPath);
     const backup = JSON.parse(await readFile(backupPath, 'utf8'));
-    assert.equal(backup.format, 'cen100-guide-backup');
+    assert.equal(backup.format, 'tmu-course-guides-backup');
+    assert.equal(backup.courses.mth140.grades.marks.midterm, '17/20');
     await page.getByRole('button', { name: 'Close guide tools' }).click();
     await page.evaluate(() => {
       localStorage.removeItem('cen100-personal-plan-v1');
       localStorage.removeItem('cen100-g9-ticks');
+      localStorage.removeItem('mth140-grades-v1');
     });
     await page.reload();
     await page.locator('textarea').waitFor();
@@ -676,12 +681,13 @@ try {
     await page.locator('#guide-tools input[type=file]').setInputFiles(backupPath);
     await page
       .locator('#guide-tools [role=status]')
-      .filter({ hasText: /Imported/ })
+      .filter({ hasText: /imported|restored/i })
       .waitFor();
     await page.getByRole('button', { name: 'Close guide tools' }).click();
     assert.equal(await page.locator('textarea').inputValue(), 'Backup round trip note');
     assert.equal(await page.locator('input[type=date]').inputValue(), '2026-11-01');
     assert.equal(await page.locator('[data-assignment-detail] input[type=checkbox]').first().isChecked(), true);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('mth140-grades-v1'))), { marks: { midterm: '17/20' }, target: 80 });
     await page.getByRole('button', { name: 'Guide tools ↗', exact: true }).click();
     await page.keyboard.press('Escape');
     await page.locator('#guide-tools[open]').waitFor({ state: 'hidden' });

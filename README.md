@@ -61,15 +61,15 @@ The calculator is an estimate from the weights in the guide. Your course outline
 Use **Guide tools** beside D2L at the top of each guide:
 
 - **Download calendar (.ics):** adds upcoming course dates to your calendar app. In MTH140 and MTH141, you can include the published quiz weeks as tentative events. In PCS211, labs and tutorials are all-day events across their two-week window, and CHY102's exam wrappers across their due week. The file is a snapshot; it does not update itself when dates change.
-- **Export my progress / Import a backup:** saves this course's ticks, completion records, notes and target dates to a file, and adds them to the same course in another browser or on another device. Choose your CEN100 group again when moving to another browser.
+- **Download full backup** saves coursework and grade calculator records for all five guides in one file. **Import a backup** accepts that file or an older single-course backup.
 - **Clear my ticks** (CEN100): confirm to remove CEN100's checklist ticks. A confirmation appears when they are cleared; completion records, notes, targets and your group choice stay saved. Untick a completion record in its assignment to undo it.
 - **Course updates:** changes to the course's dates, coverage and grading. A badge appears when there is something new. Changes to the website itself are on the **Website updates** page, linked from the menu and the footer.
 
 ## Saving your progress
 
-Your CEN100 group, ticks, records, notes, target dates and calculator marks are saved **in the browser you are using**, not in an account. Each course keeps its own progress, and nothing syncs between devices or browsers.
+On the Desk, open **Back up or restore** and choose **Download full backup**. Transfer the JSON file to your other device, open the same menu there, and choose **Import a backup**. You can also use **Guide tools** in any course.
 
-To move to another browser or device, export a backup from each guide, then import it there. Backups don't include calculator marks. Keep backup files private, as they can contain your notes. Clearing your browser data, or switching devices without a backup, leaves your saved progress behind.
+The file includes all five courses’ checklists, completion records, study progress, notes, target dates, calculator marks and grade targets, along with your CHY102 grading scheme, CEN100 group and Desk course selection. Import combines progress and keeps existing marks, notes and preferences when they conflict. Keep your file private because it can contain grades and personal notes.
 
 Progress saved by earlier versions of the website carries over automatically.
 

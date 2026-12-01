@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-01-full-backup",
+  "date": "December 1, 2026",
+  "title": "One backup for all five courses",
+  "text": "Use Back up or restore on the Desk or Guide tools in any course to move your coursework, grades, CEN100 group and Desk course selection to another browser. You can also import an older single-course backup.",
+  "items": []
+ },
+ {
   "id": "2026-12-01-desk-week",
   "date": "December 1, 2026",
   "title": "This week on the Desk",

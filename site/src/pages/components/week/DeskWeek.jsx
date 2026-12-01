@@ -1,23 +1,17 @@
-import { COURSE_IDS, COURSES, STORAGE_KEYS, getCourse, subscribeKeys } from '@src/lib';
+import { COURSE_IDS, COURSES, STORAGE_KEYS, getCourse, normalizeDeskCourses, subscribeKeys } from '@src/lib';
 import { readJSON, writeJSON, writeRaw } from '@src/lib/storage.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import BackupActions from '@src/pages/components/backup/BackupActions';
 import Link from 'next/link';
 import { safeStorage } from '@src/utils/storage';
 import styles from './week.module.scss';
-
-function courseSelection(value) {
-  if (!Array.isArray(value)) return COURSE_IDS;
-  const ids = COURSE_IDS.filter((id) => value.includes(id));
-  if (value.length && !ids.length) return COURSE_IDS;
-  return ids.length === COURSE_IDS.length ? COURSE_IDS : ids;
-}
 
 export function useDeskCourses() {
   const [selected, setSelected] = useState(COURSE_IDS);
   useEffect(() => {
     const storage = safeStorage();
-    const read = () => setSelected(courseSelection(readJSON(storage, STORAGE_KEYS.deskCourses, null)));
+    const read = () => setSelected(normalizeDeskCourses(readJSON(storage, STORAGE_KEYS.deskCourses, null)));
     read();
     return subscribeKeys(storage, ({ key }) => {
       if (key === STORAGE_KEYS.deskCourses || key === null) read();
@@ -25,7 +19,7 @@ export function useDeskCourses() {
   }, []);
 
   const change = useCallback((ids) => {
-    const next = courseSelection(ids);
+    const next = normalizeDeskCourses(ids);
     const storage = safeStorage();
     // All courses is the default, including any guides added in the future.
     if (next === COURSE_IDS) writeRaw(storage, STORAGE_KEYS.deskCourses, null);
@@ -141,6 +135,12 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange })
               </li>
             ))}
           </ul>
+        )}
+        {ready && (
+          <details className={styles.backup}>
+            <summary>Back up or restore</summary>
+            <BackupActions />
+          </details>
         )}
       </div>
     </section>
