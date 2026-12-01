@@ -67,15 +67,14 @@ try {
       assert.equal(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true, 'no horizontal overflow');
       await page.screenshot({ path: join(reports, `${course}-${width}.png`) });
 
-      // The actual course actions still create their original file formats.
+      // Every course exports the same complete backup and its own calendar.
       const backupPending = page.waitForEvent('download');
-      await dialog.getByRole('button', { name: /Export my progress/i }).click();
+      await dialog.getByRole('button', { name: 'Download full backup', exact: true }).click();
       const backup = await backupPending;
       const backupBytes = await readFile(await backup.path());
-      assert.ok(JSON.parse(backupBytes.toString()), 'valid JSON backup');
-      const importButton = dialog.getByRole('button', { name: /^Import .*backup/i });
+      assert.equal(JSON.parse(backupBytes.toString()).format, 'tmu-course-guides-backup');
       await dialog.locator('input[type="file"]').setInputFiles({ name: backup.suggestedFilename(), mimeType: 'application/json', buffer: backupBytes });
-      await importButton.locator('..').getByRole('status').filter({ hasText: /\S/ }).waitFor();
+      await dialog.getByRole('status').filter({ hasText: /backup adds no new entries/i }).waitFor();
       const calendarPending = page.waitForEvent('download');
       await dialog.getByRole('button', { name: /Download calendar/i }).click();
       const calendar = await calendarPending;

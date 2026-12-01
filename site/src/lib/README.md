@@ -46,7 +46,8 @@ The data layer every page uses. Pages import from `@src/lib` (plain functions) a
 | `mth140-section-v1`, `mth141-section-v1` | Legacy numeric selection, ignored | No current writer |
 | `mth140-last-seen-update-v1`, `mth141-last-seen-update-v1` | `"2026-10-15-new-design"` | `markUpdatesSeen` |
 | `guide-motion-paused` | raw `true` / `false` | `setMotionPaused` |
-| `cen100-grades-v1`, `mth140-grades-v1`, `mth141-grades-v1`, `chy102-grades-v1`, `pcs211-grades-v1` | `{"marks":{"quiz-1":"17/20","midterm":"74.5"},"target":80}` (CHY102 adds `"variant":"scheme-2"` once a scheme is chosen): the text typed per item and the chosen letter's minimum; removed when everything is cleared. New with the calculator; not in the old site, `STORAGE_KEYS` or backups | `writeGrades` (via `useGrades`) |
+| `tmu-desk-courses-v1` | Selected course IDs. A missing key shows all courses, and an empty list shows none. | Desk course picker, `importGuideBackup` |
+| `cen100-grades-v1`, `mth140-grades-v1`, `mth141-grades-v1`, `chy102-grades-v1`, `pcs211-grades-v1` | `{"marks":{"quiz-1":"17/20","midterm":"74.5"},"target":80}` (CHY102 adds `"variant":"scheme-2"` once a scheme is chosen). Full backups include the typed marks, grade target and grading scheme. | `writeGrades`, `importGuideBackup` |
 | `tmu-guides-storage-check` | `"1"`, written and removed at once to learn whether saving works | `gradesSavable` (when Grades opens) |
 | `guide-motion-level` | legacy; removed on load | `useMotionPaused` |
 
@@ -321,12 +322,14 @@ calendarFile('cen100', { now, item: 'all', upcomingOnly: true, reminderDays: 1 }
 calendarFile('mth140', { now, includeTentative: true, upcomingOnly: true }); // includes upcoming quiz weeks as tentative all-day events
 exportBackup('cen100', { now });      // { name: 'cen100-progress-2026-10-15.json', type: 'application/json', text, message }
 importBackup('mth141', fileText);     // { ok, saved, message: 'Progress imported.' | the old error message }
+exportFullBackup({ now });           // one JSON download with the five courses and Desk selection
+importGuideBackup(fileText);         // accepts a full backup or detects the course in a legacy file
 hasUnseenUpdates('mth140');           // true while the course has a course update newer than the one last opened
 markUpdatesSeen('mth140');
 getHideCompleted(); setHideCompleted(true); // CEN "Hide fully checked items"
 ```
 
-The page does the download (`new Blob([file.text], { type: file.type })` + `<a download={file.name}>`) and the file picker (`await file.text()`, at most 250 KB for CEN and 300 KB for math). Calendar UIDs and backup formats are the old ones, so re-imports update instead of duplicating.
+The Desk and Guide tools share one download and import flow. Re-importing a file adds missing work and preserves values already saved on the destination. Older per-course files still use the original limits and merge rules.
 
 ### Motion
 

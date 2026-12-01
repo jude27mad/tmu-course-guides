@@ -1,38 +1,24 @@
-import { calendarFile, exportBackup, hasUnseenUpdates, importBackup, markUpdatesSeen } from '@src/lib';
-import { useEffect, useId, useRef, useState } from 'react';
+import { calendarFile, hasUnseenUpdates, markUpdatesSeen } from '@src/lib';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 
 import Arrow from '@src/components/imageComponents/Arrow';
+import BackupActions from '@src/pages/components/backup/BackupActions';
 import Link from 'next/link';
 // eslint-disable-next-line import/extensions
 import { bindGuideTools } from '@src/pages/course/components/tools/dialog.mjs';
 import clsx from 'clsx';
+import downloadFile from '@src/utils/downloadFile';
 import styles from '@src/pages/course/components/tools/styles/guideTools.module.scss';
 import { useCourse } from '@src/pages/course/hooks/useCourseState';
 import { useStore } from '@src/store';
-
-// The existing calendar, backup and update actions, now in a native modal.
-// Files and saved progress keep the same formats and '@src/lib' functions.
-function download(file) {
-  const blob = new Blob([file.text], { type: file.type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function GuideTools() {
   const { courseId, info, copy, progress, live, version } = useCourse();
   const [status, setStatus] = useState({ key: null, message: '' });
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [unseen, setUnseen] = useState(false);
-  const fileRef = useRef(null);
   const dialogRef = useRef(null);
-  const fileId = useId();
   const cen = courseId === 'cen100';
   const page = info.page || {};
   const tools = info.tools || {};
@@ -113,26 +99,9 @@ function GuideTools() {
                 upcomingOnly: true,
               },
         );
-        if (file.ok) download(file);
+        if (file.ok) downloadFile(file);
         say('calendar', file.message);
       },
-    },
-    {
-      key: 'export',
-      title: tools.backup?.export,
-      run: () => {
-        const file = exportBackup(courseId, { now: new Date() });
-        if (file) {
-          download(file);
-          say('export', file.message);
-        }
-      },
-    },
-    {
-      key: 'import',
-      title: tools.backup?.importLabel,
-      desc: (tools.backup?.notes || []).join(' '),
-      run: () => fileRef.current?.click(),
     },
     cen
       ? {
@@ -164,20 +133,6 @@ function GuideTools() {
     },
   ].filter((row) => row && row.title);
 
-  const onFile = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    const limit = cen ? 250 * 1024 : 300 * 1024;
-    if (file.size > limit) {
-      say('import', copy.backupTooLarge);
-      return;
-    }
-    const text = await file.text();
-    const result = importBackup(courseId, text);
-    say('import', result.saved || !result.ok ? result.message : `${result.message} ${copy.blocked}`);
-  };
-
   return (
     <dialog ref={dialogRef} id="guide-tools" className={styles.dialog} aria-labelledby="guide-tools-title" data-lenis-prevent>
       <div className={styles.header}>
@@ -190,6 +145,7 @@ function GuideTools() {
       </div>
       <div className={styles.body} data-lenis-prevent>
         <p className={styles.note}>{page.tools?.updated || page.tools?.note || tools.note}</p>
+        <BackupActions courseId={courseId} />
         <ul className={styles.options}>
           {rows.map((row) => (
             <li key={row.key} className={styles.option}>
@@ -228,10 +184,6 @@ function GuideTools() {
             </li>
           ))}
         </ul>
-        <label htmlFor={fileId} className="sr-only">
-          {tools.backup?.importLabel}
-        </label>
-        <input id={fileId} ref={fileRef} type="file" accept="application/json,.json" className={styles.file} tabIndex={-1} onChange={onFile} />
         {page.tools?.updated ? <p className={styles.note}>{tools.note || page.tools?.note}</p> : null}
       </div>
     </dialog>

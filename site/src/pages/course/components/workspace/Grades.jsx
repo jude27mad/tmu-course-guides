@@ -364,7 +364,7 @@ function CourseGrades({ courseId, course }) {
             <p>THEORY and LABORATORY are shown from the marks entered so far: {requirements.map((row) => `${row.title} = ${row.note}`).join('; ')}. Weights: PCS 211 Course Outline, p. 4.</p>
           ) : null}
           {courseId === 'chy102' ? <p>Weights: CHY 102 Course Outline, pp. 8–9.</p> : null}
-          <p>Marks stay in this browser only and are not part of progress backups.</p>
+          <p>Guide tools lets you back up your marks and grade targets with the rest of your coursework.</p>
         </div>
       </div>
     </div>

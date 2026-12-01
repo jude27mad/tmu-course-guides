@@ -9,6 +9,14 @@ import { isMath, readProfile, writeProfile } from './saved.mjs';
 import { TOKENS } from './palette.mjs';
 
 export const COURSE_IDS = ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211'];
+
+/** A missing/invalid Desk choice means all courses. An empty array is an explicit selection. */
+export function normalizeDeskCourses(value) {
+  if (!Array.isArray(value)) return COURSE_IDS;
+  const ids = COURSE_IDS.filter((id) => value.includes(id));
+  if (value.length && !ids.length) return COURSE_IDS;
+  return ids.length === COURSE_IDS.length ? COURSE_IDS : ids;
+}
 /** The math-style page copy: the old site's MTH140/MTH141 pages and the CHY102/PCS211 pages written here. */
 export const MATH_PAGE = { ...OLD_MATH_PAGE, ...SCIENCE_PAGES };
 

@@ -7,8 +7,8 @@
 
    Marks are saved per course in this browser only, under `<course>-grades-v1`:
      {"marks":{"quiz-1":"17/20","midterm":"74.5"},"target":80}
-   A mark is the text typed: "74.5" is a percentage, "17/20" a score out of a total. Nothing else reads or writes
-   these keys, and they are not part of progress backups. Pure: no DOM or storage access at import. */
+   A mark is the text typed: "74.5" is a percentage, "17/20" a score out of a total. Full guide backups
+   include marks, target grades and the chosen CHY102 scheme. Pure: no DOM or storage access at import. */
 import { assessments } from './deadlines.mjs';
 import { DATA, isScience } from './data.mjs';
 import { forget, onLocalChange, readJSON, resolveStorage, writeJSON, writeRaw } from './storage.mjs';
@@ -293,18 +293,20 @@ function cleanMarks(courseId, marks) {
  * Saved marks and target for a course, cleaned: unknown ids, non-strings and bad targets are dropped. `storage`:
  * omit it for the browser's localStorage, `null` for none, or any Storage-like object.
  */
-export function readGrades(courseId, storage) {
-  const key = GRADE_KEYS[courseId];
+export function cleanGradeRecord(courseId, saved) {
   // `variant` is part of the record only for a course with a grading scheme to choose (CHY102).
   const chooses = isScience(courseId) && DATA[courseId].grades.pick === 'choose';
   const empty = chooses ? { marks: {}, target: null, variant: null } : { marks: {}, target: null };
-  if (!key) return empty;
-  const saved = readJSON(resolveStorage(storage), key, null);
-  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return empty;
+  if (!GRADE_KEYS[courseId] || !saved || typeof saved !== 'object' || Array.isArray(saved)) return empty;
   const record = { marks: cleanMarks(courseId, saved.marks), target: TARGETS.has(saved.target) ? saved.target : null };
   // eslint-disable-next-line no-use-before-define
   if (chooses) record.variant = cleanVariant(courseId, saved.variant);
   return record;
+}
+
+export function readGrades(courseId, storage) {
+  const saved = GRADE_KEYS[courseId] && readJSON(resolveStorage(storage), GRADE_KEYS[courseId], null);
+  return cleanGradeRecord(courseId, saved);
 }
 
 /**

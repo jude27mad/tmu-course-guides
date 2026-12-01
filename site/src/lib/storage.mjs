@@ -112,6 +112,37 @@ export function writeRaw(storage, key, value) {
 }
 export const writeJSON = (storage, key, value) => writeRaw(storage, key, JSON.stringify(value));
 
+// A backup spans several existing localStorage records. Notify local readers only
+// after all writes succeed. If storage fills partway through, restore the old values.
+export function commitBackupWrites(storage, changes) {
+  const previous = new Map();
+  const written = [];
+  try {
+    for (const key of changes.keys()) previous.set(key, storage.getItem(key));
+    for (const [key, value] of changes) {
+      if (value === previous.get(key)) continue;
+      if (value === null) storage.removeItem(key);
+      else storage.setItem(key, value);
+      written.push(key);
+    }
+  } catch {
+    let rollbackFailed = false;
+    for (const key of written.reverse()) {
+      try {
+        const old = previous.get(key);
+        if (old === null) storage.removeItem(key);
+        else storage.setItem(key, old);
+      } catch {
+        rollbackFailed = true;
+      }
+    }
+    return { saved: false, rollbackFailed };
+  }
+  for (const key of changes.keys()) memoryFor(storage).delete(key);
+  for (const key of changes.keys()) emit(storage, key);
+  return { saved: true };
+}
+
 /** Drop the in-memory copy of a key (another tab wrote a newer value). `key` null drops all. */
 export function forget(storage, key) {
   const memory = memoryFor(storage);
