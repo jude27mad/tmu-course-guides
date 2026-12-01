@@ -65,7 +65,17 @@ export async function until(fn,label,timeout=10000) {
 async function ready(page, route) {
   // Poll from Node so browser-installed fake clocks cannot freeze QA's own
   // selector readiness timers. This does not bypass product readiness.
-  await until(()=>page.evaluate(route => Boolean((document.body.dataset.page==='desk'?'desk':document.body.dataset.course) === route && window.TMURouter?.route===route && window.__qaRouteCompleted===route && document.querySelector('main[data-route-region]')?.textContent.trim().length > 20 && (route==='desk'?document.querySelector('[data-course-card="cen100"] [data-desk-next]:not([hidden])'):document.querySelector('.ns-count'))),route),`${route} completed navigation, content and deadline`);
+  await until(()=>page.evaluate(route => {
+    const current = document.body.dataset.page === 'desk' ? 'desk' : document.body.dataset.course;
+    const main = document.querySelector('main[data-route-region]');
+    if (current !== route || window.TMURouter?.route !== route || window.__qaRouteCompleted !== route || !(main?.textContent.trim().length > 20)) return false;
+    if (route === 'desk') return !!main.querySelector('[data-course-card="cen100"] [data-desk-next]:not([hidden])');
+    if (main.querySelector('.ns-count')) return true;
+    // Once a course has no dated work ahead, its guide deliberately has no countdown.
+    // Require its rendered empty state so a missing or uninitialized card still fails.
+    if (route === 'cen100') return !!main.querySelector('#nextsign[data-schedule=""]:empty') && !!main.querySelector('#board[hidden]');
+    return !!main.querySelector('#next-assessment[data-next-id=""] > button[data-open-assessment="final"]');
+  },route),`${route} completed navigation, content and deadline`);
   await page.evaluate(() => document.fonts.ready);
 }
 

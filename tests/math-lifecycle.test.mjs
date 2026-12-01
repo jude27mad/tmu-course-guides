@@ -171,8 +171,11 @@ test('invalid saved math state falls back without rewriting the stored values on
   }finally{guide?.unmount();e.dom.window.close();}
 });
 
-test('remount resets transient search and quick-completion state while keeping saved progress',()=>{
+test('remount resets transient search and quick-completion state while keeping saved progress',t=>{
   const e=environment();let guide;try{
+    // Quick completion is available only while a dated assessment is still ahead.
+    t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-10-07T16:00:00Z')});
+    e.w.Date=Date;
     guide=e.guide();guide.mount(e.context());
     const search=e.d.querySelector('#guide-search');search.value='quiz';search.dispatchEvent(new e.w.Event('input',{bubbles:true}));assert(!e.d.querySelector('#guide-search-results').hidden);
     e.d.querySelector('[data-quick-complete]').click();assert(!e.d.querySelector('#quick-confirm').hidden);
