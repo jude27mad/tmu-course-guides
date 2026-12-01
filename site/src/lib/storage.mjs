@@ -118,16 +118,16 @@ export function commitBackupWrites(storage, changes) {
   const previous = new Map();
   const written = [];
   try {
-    for (const key of changes.keys()) previous.set(key, storage.getItem(key));
-    for (const [key, value] of changes) {
-      if (value === previous.get(key)) continue;
+    changes.forEach((value, key) => previous.set(key, storage.getItem(key)));
+    changes.forEach((value, key) => {
+      if (value === previous.get(key)) return;
       if (value === null) storage.removeItem(key);
       else storage.setItem(key, value);
       written.push(key);
-    }
+    });
   } catch {
     let rollbackFailed = false;
-    for (const key of written.reverse()) {
+    written.reverse().forEach((key) => {
       try {
         const old = previous.get(key);
         if (old === null) storage.removeItem(key);
@@ -135,11 +135,11 @@ export function commitBackupWrites(storage, changes) {
       } catch {
         rollbackFailed = true;
       }
-    }
+    });
     return { saved: false, rollbackFailed };
   }
-  for (const key of changes.keys()) memoryFor(storage).delete(key);
-  for (const key of changes.keys()) emit(storage, key);
+  changes.forEach((value, key) => memoryFor(storage).delete(key));
+  changes.forEach((value, key) => emit(storage, key));
   return { saved: true };
 }
 

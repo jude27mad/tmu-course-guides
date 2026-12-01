@@ -289,10 +289,7 @@ function cleanMarks(courseId, marks) {
   return Object.fromEntries(Object.entries(marks).filter(([id, text]) => ids.has(id) && typeof text === 'string' && text && TYPED.test(text)));
 }
 
-/**
- * Saved marks and target for a course, cleaned: unknown ids, non-strings and bad targets are dropped. `storage`:
- * omit it for the browser's localStorage, `null` for none, or any Storage-like object.
- */
+/** Normalize a saved calculator record, retaining marks for all of the course's grading schemes. */
 export function cleanGradeRecord(courseId, saved) {
   // `variant` is part of the record only for a course with a grading scheme to choose (CHY102).
   const chooses = isScience(courseId) && DATA[courseId].grades.pick === 'choose';

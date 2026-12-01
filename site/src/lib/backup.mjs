@@ -81,9 +81,9 @@ function validFullBackup(data) {
 // Current values take precedence. An empty note and an unset target can be filled by another device.
 function fillMissing(current, incoming) {
   const result = { ...current };
-  for (const [key, value] of Object.entries(incoming)) {
+  Object.entries(incoming).forEach(([key, value]) => {
     if (result[key] == null || result[key] === '') result[key] = value;
-  }
+  });
   return result;
 }
 
@@ -92,7 +92,7 @@ function mergeProgress(current, incoming) {
 }
 
 function mergeFullBackup(data, stage) {
-  for (const id of COURSE_IDS) {
+  COURSE_IDS.forEach((id) => {
     const incoming = data.courses[id];
     if (id === 'cen100') {
       const ticks = readTicks(stage);
@@ -111,7 +111,7 @@ function mergeFullBackup(data, stage) {
     const grades = readGrades(id, stage);
     const mergedGrades = { ...fillMissing(grades, incoming.grades), marks: fillMissing(grades.marks, incoming.grades.marks) };
     if (!sameRecord(grades, mergedGrades)) writeGrades(id, stage, mergedGrades);
-  }
+  });
   if (data.deskCourses !== null && readDeskCourses(stage) === null) {
     const ids = normalizeDeskCourses(data.deskCourses);
     if (ids !== COURSE_IDS) writeJSON(stage, KEYS.deskCourses, ids);
@@ -151,11 +151,12 @@ export function importGuideBackup(raw, { storage, courseId } = {}) {
     message = `${id.toUpperCase()}: ${result.message}`;
   }
   const { saved, rollbackFailed } = commitBackupWrites(store, changes);
-  if (!saved)
+  if (!saved) {
     return failed(
       rollbackFailed
         ? 'Storage stopped responding during the import. Some entries may have been saved. Keep the backup and retry when storage is available.'
         : 'This browser could not save the backup. No changes were made. Allow site storage or free up space, then retry.',
     );
+  }
   return { ok: true, saved: true, message };
 }
