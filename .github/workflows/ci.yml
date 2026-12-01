@@ -102,10 +102,10 @@ jobs:
           npm run build
       - name: Install Playwright, Chromium and WebKit
         run: |
-          # Keep runner setup off the Azure HTTP mirror, which has exhausted the job timeout.
+          # Use the official HTTPS mirror for browser dependencies on Azure and EC2 runners.
           for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
             if [[ -f "$apt_source" ]]; then
-              sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' "$apt_source"
+              sudo sed -Ei 's#http://(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' "$apt_source"
             fi
           done
           # Keep QA-only dependencies outside the checkout and site manifests.
@@ -193,10 +193,10 @@ jobs:
           cache-dependency-path: .github/workflows/ci.yml
       - name: Install Playwright and Chromium
         run: |
-          # Keep runner setup off the Azure HTTP mirror, which has exhausted the job timeout.
+          # Use the official HTTPS mirror for browser dependencies on Azure and EC2 runners.
           for apt_source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
             if [[ -f "$apt_source" ]]; then
-              sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' "$apt_source"
+              sudo sed -Ei 's#http://(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' "$apt_source"
             fi
           done
           # Keep QA-only dependencies outside the checkout and site manifests.
