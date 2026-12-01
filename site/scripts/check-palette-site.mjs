@@ -6,7 +6,7 @@
 //      the report, not failed.
 //   2. In Chromium as a 390 px phone: the five course cards are identical, the pills, round button and
 //      countdown follow the palette, the MENU pill leaves with the header, the accent stays on
-//      small elements, and no page shows an old colour, a yellow or a second accent.
+//      small elements, and the illustrated course books can carry their own cover colours.
 //   3. Screenshots of the Desk (badges, course cards), the course list and the five course pages; 01–12 are named as
 //      the before set in docs/qa/neutral-palette/before/ (13 and 14, the CHY102 and PCS211 pages, have no before shot).
 // Usage: PLAYWRIGHT_PATH=/path/to/node_modules/playwright QA_REPORT_DIR=<dir> node scripts/check-palette-site.mjs <folder>
@@ -153,17 +153,7 @@ async function checkBrowser(site) {
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
       const hit = (area) => x >= area.left && x <= area.right && y >= area.top && y <= area.bottom;
-      let over = Array.from(document.querySelectorAll('[data-surface="dark"]')).some((node) => hit(node.getBoundingClientRect()));
-      const grid = Array.from(document.querySelectorAll('[data-surface="cells"]')).find((node) => hit(node.getBoundingClientRect()));
-      if (!over && grid) {
-        const area = grid.getBoundingClientRect();
-        const part = (cell, name, size) => (parseFloat(cell.getAttribute(name)) / 100) * size;
-        over = Array.from(grid.querySelectorAll('[data-cell]')).some((cell) => {
-          const left = area.left + part(cell, 'x', area.width);
-          const top = area.top + part(cell, 'y', area.height);
-          return hit({ left, top, right: left + part(cell, 'width', area.width), bottom: top + part(cell, 'height', area.height) });
-        });
-      }
+      const over = Array.from(document.querySelectorAll('[data-surface="dark"]')).some((node) => hit(node.getBoundingClientRect()));
       const style = getComputedStyle(button);
       return { over, background: style.backgroundColor, shadow: style.boxShadow, label: getComputedStyle(button.querySelector('p:not([aria-hidden])')).color };
     });
@@ -231,8 +221,7 @@ async function checkBrowser(site) {
     return found;
   };
 
-  // Every element's painted colours: no old colour, no yellow, no saturated colour beyond the accent and status
-  // colours, and the accent never on a large surface.
+  // Only the course books have their own print palettes. The rest of the UI uses the site palette.
   const sweep = async (label) => {
     const problems = await page.evaluate(
       ({ old, saturated, accent, badgeStock }) => {
@@ -254,6 +243,7 @@ async function checkBrowser(site) {
         const describe = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}`;
         for (const el of document.querySelectorAll('body *')) {
           const style = getComputedStyle(el);
+          const courseCover = el.closest('[data-course-library] a[data-course-book]');
           const values = [
             ['color', style.color],
             ['background-color', style.backgroundColor],
@@ -268,11 +258,12 @@ async function checkBrowser(site) {
               const [r, g, b, a = 1] = match[1].split(/[\s,/]+/).filter(Boolean).map(Number);
               if (a === 0) continue;
               const key = `${r}, ${g}, ${b}`;
-              // Only the physical pass's stock may use its warm paper colour.
+              // The library is printed on warm paper; the physical pass has its own stock.
+              if (property === 'background-color' && el.matches('[data-course-library]') && key === '245, 242, 233') continue;
               if (property === 'fill' && key === badgeStock && el.matches('[data-badge-fallback] > svg > rect:first-child')) continue;
               const { h, s, l } = hsl(r, g, b);
               if (old.includes(key)) found.push(`${describe(el)} ${property}: old colour rgb(${key})`);
-              else if (s > 0.25 && l > 0.08 && l < 0.97 && !saturated.includes(key)) found.push(`${describe(el)} ${property}: rgb(${key}) is not a palette colour${h >= 40 && h <= 100 ? ' (yellow)' : ''}`);
+              else if (!courseCover && s > 0.25 && l > 0.08 && l < 0.97 && !saturated.includes(key)) found.push(`${describe(el)} ${property}: rgb(${key}) is not a palette colour${h >= 40 && h <= 100 ? ' (yellow)' : ''}`);
             }
           }
           if (style.backgroundColor === accent && el.offsetWidth * el.offsetHeight > 60000) found.push(`${describe(el)}: the accent on a ${el.offsetWidth}×${el.offsetHeight} surface`);
@@ -345,7 +336,7 @@ async function checkBrowser(site) {
       if (face.status === 'onTrack') assert.equal(face.badge.background, ACCENT_TINT, 'On track badge tint');
       notes.push(`Desk countdown status at test time: ${face.status} (${status.label}).`);
     });
-    await check('Desk: only palette colours', () => sweep('Desk'));
+    await check('Desk: course-cover colours stay on the books', () => sweep('Desk'));
 
     await visit('courses/');
     await shot('08-courses-page');
