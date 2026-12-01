@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { servePages } from './pages-server.mjs';
+import { checkCourseLibrary } from './course-library-check.mjs';
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -171,6 +172,7 @@ async function checkLocal(folder) {
           const response = await page.goto(`${site}${path}`, { waitUntil: 'networkidle' });
           assert.equal(response.status(), 200);
           assert.equal(await page.title(), title);
+          if (path === '') await checkCourseLibrary(page, site);
           assert.equal(await page.locator('#__next').count(), 1, 'Next root');
           assert.equal(await page.locator('meta[name="color-scheme"]').getAttribute('content'), 'light dark', "follows the device's light or dark setting");
           assert.deepEqual(await page.locator('meta[name="theme-color"]').evaluateAll((metas) => metas.map((meta) => meta.getAttribute('media'))), ['(prefers-color-scheme: light)', '(prefers-color-scheme: dark)'], 'one theme-color per scheme, light first');
@@ -182,6 +184,50 @@ async function checkLocal(folder) {
         });
       }
     }
+
+    await check('a horizontal drag previews a cover, then Enter opens its guide', async () => {
+      const { context, page } = await open({ reducedMotion: 'no-preference' });
+      try {
+        await page.goto(site, { waitUntil: 'networkidle' });
+        const book = page.locator('[data-course-book="mth140"]');
+        await book.click({ trial: true });
+        const box = await book.boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + box.width / 3, y, { steps: 8 });
+        await page.waitForFunction(() => {
+          const cover = document.querySelector('[data-course-book="mth140"] [data-book-cover]');
+          return cover && Math.abs(new DOMMatrix(getComputedStyle(cover).transform).m13) > 0.1;
+        });
+        await page.mouse.up();
+        assert.equal(page.url(), site, 'releasing a drag keeps the shelf open');
+        await book.focus();
+        await page.keyboard.press('Enter');
+        await landed(page, 'mth140/');
+        await page.goBack();
+        await landed(page, '');
+        assert.ok(await book.isVisible(), 'the shelf is available after Back');
+      } finally {
+        await context.close();
+      }
+    });
+
+    await check('the five book links also work without JavaScript', async () => {
+      const { context, page } = await open({ javaScriptEnabled: false });
+      try {
+        await page.goto(site);
+        await checkCourseLibrary(page, site);
+        for (const id of ['mth140', 'mth141', 'chy102', 'pcs211', 'cen100']) {
+          await page.locator(`a[data-course-book="${id}"]`).click();
+          await landed(page, id + '/');
+          await page.goBack();
+          await landed(page, '');
+        }
+      } finally {
+        await context.close();
+      }
+    });
 
     for (const [from, to] of FORWARDS) {
       await check(`/${from} -> /${to}`, async () => {
