@@ -563,9 +563,12 @@ try {
           const incoming = frames.filter((frame) => frame.title?.startsWith(title) && frame.opacity > 0.05);
           assert.ok(incoming.length, `${label}: sample the visible destination: ${JSON.stringify([...new Set(frames.map((frame) => `${frame.title}@${frame.opacity}`))].slice(-6))}`);
           assert.ok(incoming.every((frame) => Math.abs(frame.left) < 2 && Math.abs(frame.width - frame.viewport) < 2 && frame.loader === 'none'), `${label}: the arriving page stays full width with no loading card`);
-          // A slow runner can sample only the end of a fade. Any intermediate
-          // opacity proves it ran; a 5% cutoff discarded real transition frames.
-          const fading = frames.filter((frame) => frame.opacity > 0.001 && frame.opacity < 0.999);
+          // The iPhone shell crossfades main and the full-screen route paper. A busy
+          // WebKit runner can miss main's intermediate frames but still sample the
+          // paper fading off the destination. Either measured intermediate opacity
+          // proves the transition ran; an instant page swap satisfies neither.
+          const intermediate = (opacity) => opacity > 0.001 && opacity < 0.999;
+          const fading = frames.filter((frame) => intermediate(frame.opacity) || (frame.paperCovers && intermediate(frame.paper)));
           if (reducedMotion === 'reduce') {
             assert.deepEqual(fading.slice(0, 4), [], `${label}: with reduced motion the page changes without a fade`);
             assert.ok(frames.every((frame) => !frame.paper), `${label}: with reduced motion the paper never shows`);
@@ -573,8 +576,8 @@ try {
           assert.equal(await page.evaluate(() => window.routeDocument), true, `${label}: client-side navigation`);
           routes.push({ label, frames: frames.length, worstExposure: Math.max(...frames.map((frame) => frame.exposure)) });
         };
-        // A link on the Desk, at the top of the page.
-        await follow('desk-to-course', 'cen100/', 'Intro to Engineering', () => page.evaluate(() => document.querySelector('main a[href$="/cen100/"]').click()));
+        // Follow the same CEN100 cover a visitor opens from the Desk.
+        await follow('desk-to-course', 'cen100/', 'Intro to Engineering', () => page.locator('[data-course-book="cen100"]').tap());
         // Between courses (the quick fade).
         await follow('course-to-course', 'mth140/', 'Calculus I', () => page.evaluate(() => window.next.router.push('/mth140/', undefined, { scroll: false })));
         // The footer's Desk link at the end of the page, header scrolled away.
@@ -933,7 +936,10 @@ try {
           const progress = document.createRange();
           progress.setStart(text, split);
           progress.setEnd(text, split + 'Progress'.length);
-          return { previousTop: previous.getBoundingClientRect().top, progressTop: progress.getBoundingClientRect().top, progressLeft: progress.getBoundingClientRect().left, left: element.getBoundingClientRect().left };
+          // WebKit may include a zero-width rectangle for the preceding newline in
+          // this range. Only its painted glyphs describe where the word starts.
+          const firstWord = [...progress.getClientRects()].find(rect => rect.width > 0);
+          return { previousTop: previous.getBoundingClientRect().top, progressTop: firstWord.top, progressLeft: firstWord.left, left: element.getBoundingClientRect().left };
         });
         assert.ok(introLines.progressTop > introLines.previousTop + 1, 'the storage sentence starts after the course sentence');
         assert.ok(Math.abs(introLines.progressLeft - introLines.left) < 1, 'the storage sentence starts at the left of its new line');
@@ -961,24 +967,13 @@ try {
           await page.screenshot({ path: path.join(report, `${label}-companion.png`) });
           return { reducedMotion: true };
         }
-        // Reproduce the blank panel in the reported screenshots: the scene is
-        // half way into view while the preceding Desk controls are still above.
-        await entry(0.5);
-        await page.waitForFunction(() => {
-          const words = [...document.querySelectorAll('[data-companion-statement] .word')];
-          return words.length > 15 && words.filter(word => {
-            const box = word.getBoundingClientRect();
-            return Number(getComputedStyle(word).opacity) > 0.3 && box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
-          }).length >= 3;
-        }, null, { timeout: 8000 });
-        await page.screenshot({ path: path.join(report, `${label}-companion-entry.png`) });
-        await assertPageWidth(page);
-        const sceneRatio = await page.locator('[data-companion-statement]').evaluate(el => el.offsetHeight / innerHeight);
-        assert.ok(sceneRatio <= (label === 'iphone' ? 1.3 : 1.55), `the closing scene reserves ${sceneRatio} viewport heights`);
+        // Approach once, as a reader does. The early opacity and the half-visible
+        // scene below are measured along the same forward native scroll.
         await entry(0.1);
         await page.waitForFunction(() => {
           const words = [...document.querySelectorAll('[data-companion-statement] .word')];
-          return words.reduce((sum, word) => sum + Number(getComputedStyle(word).opacity), 0) / words.length < 0.8;
+          const opacity = words.reduce((sum, word) => sum + Number(getComputedStyle(word).opacity), 0) / words.length;
+          return opacity > 0 && opacity < 0.8;
         });
         await page.locator('[data-companion-game] canvas').waitFor();
         assert.equal(await page.locator('[data-companion-game] canvas').count(), 1);
@@ -1007,6 +1002,19 @@ try {
         }, before);
         const after = await page.locator('[data-companion-statement] .word').evaluateAll(nodes => nodes.reduce((sum, node) => sum + Number(getComputedStyle(node).opacity), 0) / nodes.length);
         assert.ok(after > before, `word reveal follows scrolling: ${before} -> ${after}`);
+        // Reproduce the blank panel in the reported screenshots: the scene is
+        // half way into view while the preceding Desk controls are still above.
+        await page.waitForFunction(() => {
+          const words = [...document.querySelectorAll('[data-companion-statement] .word')];
+          return words.length > 15 && words.filter(word => {
+            const box = word.getBoundingClientRect();
+            return Number(getComputedStyle(word).opacity) > 0.3 && box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
+          }).length >= 3;
+        }, null, { timeout: 8000 });
+        await page.screenshot({ path: path.join(report, `${label}-companion-entry.png`) });
+        await assertPageWidth(page);
+        const sceneRatio = await page.locator('[data-companion-statement]').evaluate(el => el.offsetHeight / innerHeight);
+        assert.ok(sceneRatio <= (label === 'iphone' ? 1.3 : 1.55), `the closing scene reserves ${sceneRatio} viewport heights`);
         // The scene must still be visibly assembling once its stage reaches
         // the viewport top; an opacity-only entry check missed this regression.
         await position(0);
