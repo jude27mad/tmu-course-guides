@@ -3,9 +3,9 @@
 
 .root {
   z-index: 4;
-  height: 100vh;
-  height: calc(100 * var(--svh, 1vh));
-  height: 100svh;
+  // Keep the artwork as a masthead and leave the agenda in the first viewport.
+  height: clamp(21rem, 46vh, 34rem);
+  height: clamp(21rem, 46svh, 34rem);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -19,6 +19,8 @@
     inset calc(var(--layout-margin) * 1.05) 0 0 0 var(--white);
 
   @include mobile {
+    height: clamp(19rem, 38vh, 24rem);
+    height: clamp(19rem, 38svh, 24rem);
     padding: calc(var(--layout-columns-gap) + 6.5vw) var(--layout-margin)
       calc(var(--layout-columns-gap) * 2);
     box-shadow:
@@ -60,6 +62,7 @@
     align-items: center;
     box-shadow: 0 0 0 calc(var(--layout-columns-gap) * 0.04) var(--white);
     @include mobile {
+      padding: 0.5rem 0;
       box-shadow: 0 0 0 calc(var(--layout-columns-gap) * 0.04) var(--white);
     }
     .leftContainer {

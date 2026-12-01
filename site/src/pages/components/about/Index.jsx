@@ -15,7 +15,7 @@ import useStill from '@src/hooks/useStill';
 // Copy of the old Desk's overall card (index.html, night/desk.mjs) and the
 // guides' next cards ("Next up", "Mark done", "Undo", "For your own records").
 const EMPTY_TITLE = 'No upcoming deadlines';
-const EMPTY_TEXT = 'No course has a dated deadline left in your records.';
+const EMPTY_TEXT = 'The courses shown on your Desk have no upcoming deadlines in your records.';
 const NEXT_UP = 'Next up';
 const pad = (n) => String(n).padStart(2, '0');
 

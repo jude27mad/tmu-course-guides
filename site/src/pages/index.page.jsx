@@ -2,14 +2,14 @@
 import About from '@src/pages/components/about/Index';
 import CustomHead from '@src/components/dom/CustomHead';
 import { DESK_TEXT } from '@src/lib';
+import DeskWeek, { useDeskCourses } from '@src/pages/components/week/DeskWeek';
 import Home from '@src/pages/components/home/Index';
 import useDesk from '@src/pages/components/useDesk';
 import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
 import { useStore } from '@src/store';
 import { withBasePath } from '@src/utils/basePath';
 
-// The Desk (old index.html) on the original Home: masthead (hero), the next item
-// across the courses (About). Layout owns the one closing companion statement.
+// The public Desk starts with every course. Only this page uses the saved course filter.
 const seo = {
   title: DESK_TEXT.title,
   description: DESK_TEXT.description,
@@ -38,13 +38,15 @@ function useLegacyForward() {
 
 function Page() {
   useLegacyForward();
-  const desk = useDesk();
+  const [selectedCourseIds, setSelectedCourseIds] = useDeskCourses();
+  const desk = useDesk(selectedCourseIds);
 
   return (
     <>
       <CustomHead {...seo} />
       <Home />
-      <About desk={desk} />
+      <DeskWeek desk={desk} selectedCourseIds={selectedCourseIds} onSelectionChange={setSelectedCourseIds} />
+      {selectedCourseIds.length > 0 && <About desk={desk} />}
     </>
   );
 }

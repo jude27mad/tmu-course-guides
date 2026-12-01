@@ -6,7 +6,7 @@
  */
 export { COURSES, COURSE_IDS, PALETTES, DEFAULT_PALETTE, getCourse, sections, getSection, setSection, groups, getGroup, setGroup, getProfile } from './courses.mjs';
 export { TOKENS, STATUS, BADGE, BADGE_DARK, countdownStatus, rgbOf } from './palette.mjs';
-export { deadlines, deadlineItem, buckets, nextDeadline, countdown, weeklyChecklist, assessments, deskSnapshot, workList } from './deadlines.mjs';
+export { deadlines, deadlineItem, buckets, nextDeadline, countdown, weeklyChecklist, assessments, deskSnapshot, deskAgenda, workList } from './deadlines.mjs';
 export { assignmentList, calendarEvents } from './assignments.mjs';
 export { currentTermWeek } from './weeks.mjs';
 export { courseInfo, courseCopy } from './info.mjs';
