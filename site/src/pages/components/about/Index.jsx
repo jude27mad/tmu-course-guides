@@ -122,39 +122,43 @@ function Deadline({ item, still, alsoDue = [] }) {
   );
 }
 
-function About({ desk }) {
-  const still = useStill();
+// Keep the action feedback when marking an item moves the panel to a different agenda row.
+export function useDeskActions({ next, progress }) {
   const markRef = useRef();
   const undoRef = useRef();
   const focusNext = useRef(null);
   const [message, setMessage] = useState('');
 
+  useEffect(() => {
+    focusNext.current?.current?.focus();
+    focusNext.current = null;
+  }, [progress?.version, message]);
+
+  const onMarkDone = () => {
+    if (!next) return;
+    focusNext.current = undoRef;
+    const result = progress.markDone(next.courseId, next.id);
+    setMessage(result?.message || '');
+  };
+
+  const onUndo = () => {
+    focusNext.current = markRef;
+    progress.undo();
+    setMessage('');
+  };
+
+  return { markRef, undoRef, message, onMarkDone, onUndo };
+}
+
+function About({ desk, actions, embedded = false }) {
+  const still = useStill();
+  const { markRef, undoRef, message, onMarkDone, onUndo } = actions;
   const { ready, now, next, progress } = desk;
   const course = next ? getCourse(next.courseId) : null;
   const empty = ready && !next;
   const entry = next ? entryFor(desk, next.courseId) : null;
   const copy = useMemo(() => (next ? copyFor(next.courseId) : {}), [next]);
   const canUndo = ready && progress?.canUndo?.();
-
-  // Focus follows the old flow: Mark done -> Undo -> Mark done.
-  useEffect(() => {
-    if (focusNext.current === 'undo' && undoRef.current) undoRef.current.focus();
-    else if (focusNext.current === 'mark' && markRef.current) markRef.current.focus();
-    focusNext.current = null;
-  }, [progress?.version, message]);
-
-  const onMarkDone = () => {
-    if (!next) return;
-    const result = progress.markDone(next.courseId, next.id);
-    setMessage(result?.message || '');
-    focusNext.current = 'undo';
-  };
-
-  const onUndo = () => {
-    progress.undo();
-    setMessage('');
-    focusNext.current = 'mark';
-  };
 
   // One polite sentence per minute for screen readers (the digits are hidden).
   const spoken = useMemo(() => {
@@ -174,15 +178,17 @@ function About({ desk }) {
   const forRecords = copy.forYourRecords;
 
   return (
-    <section className={clsx(styles.root, empty && styles.empty)} aria-labelledby="desk-next-heading" data-next-course={course?.id || undefined}>
-      <div className={clsx(styles.nameContainer, 'layout-block-inner')}>
-        <AppearTitle isFooter key={ready ? 'ready' : 'static'}>
-          <h2 id="desk-next-heading" className={clsx('h1', 'medium')}>
-            {NEXT_UP}
-          </h2>
-          <p className={clsx('h1', 'medium', styles.itemTitle)}>{title}</p>
-        </AppearTitle>
-      </div>
+    <section className={clsx(styles.root, embedded && styles.embedded, empty && styles.empty)} aria-labelledby="desk-next-heading" data-next-course={course?.id || undefined}>
+      {!embedded && (
+        <div className={clsx(styles.nameContainer, 'layout-block-inner')}>
+          <AppearTitle isFooter key={ready ? 'ready' : 'static'}>
+            <h2 id="desk-next-heading" className={clsx('h1', 'medium')}>
+              {NEXT_UP}
+            </h2>
+            <p className={clsx('h1', 'medium', styles.itemTitle)}>{title}</p>
+          </AppearTitle>
+        </div>
+      )}
 
       <div className={clsx(styles.container, 'layout-grid-inner')}>
         {!empty &&
@@ -195,7 +201,7 @@ function About({ desk }) {
             <div className={styles.imageContainer} aria-hidden="true" />
           ))}
         <div className={clsx(styles.descWrapperBottom)}>
-          {ready && next ? <Deadline item={next} still={still} alsoDue={desk.alsoDue} /> : <p className="p-l">{empty ? EMPTY_TEXT : DESK_TEXT.nextStatic}</p>}
+          {ready && next ? <Deadline item={next} still={still} alsoDue={embedded ? [] : desk.alsoDue} /> : <p className="p-l">{empty ? EMPTY_TEXT : DESK_TEXT.nextStatic}</p>}
           {ready && next && (
             <AppearTitle isFooter key={`bottom-${next.courseId}-${next.id}`}>
               {next.requirement && <p className="h6">{next.requirement}</p>}
@@ -220,6 +226,20 @@ function About({ desk }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// Only the agenda winner has a countdown and completion tools. Mount the badge on demand.
+export function WeekDetails({ desk, actions, open, onToggle }) {
+  return (
+    <>
+      <button type="button" id="desk-next-heading" className={styles.detailsToggle} data-desk-week-details aria-expanded={open} aria-controls="desk-week-details-panel" onClick={onToggle}>
+        Details and progress<span className="sr-only"> for {desk.next?.title}</span>
+      </button>
+      <div id="desk-week-details-panel" hidden={!open}>
+        {open && <About desk={desk} actions={actions} embedded />}
+      </div>
+    </>
   );
 }
 

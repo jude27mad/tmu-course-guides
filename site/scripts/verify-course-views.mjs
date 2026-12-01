@@ -5,8 +5,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
-import { createProgress, deadlines, nextDeadline } from '../src/lib/index.js';
+import { createProgress, deadlines, deskAgenda, deskSnapshot, nextDeadline } from '../src/lib/index.js';
 import { memoryStorage } from '../tests/helpers.mjs';
+import { measureDeskBadge, openDeskDetails } from './desk-details.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,11 +113,41 @@ try {
       await page.screenshot({ path: path.join(report, `${course}-last-view-removed.png`) });
     }
   });
+  await check('Desk groups the December 2 deadlines and keeps the quiz window separate', async () => {
+    const desk = await context.newPage();
+    try {
+      await desk.clock.setFixedTime(new Date('2026-12-02T04:59:00Z')); // December 1 in Toronto
+      await desk.goto(url);
+      const week = desk.getByRole('region', { name: 'This week', exact: true });
+      const day = week.getByRole('region', { name: 'Tomorrow · Wed, Dec 2' });
+      await day.waitFor();
+      assert.deepEqual(await day.getByRole('heading', { level: 4 }).allTextContents(), ['3:00 PM', '11:59 PM', 'Time to confirm']);
+      for (const [time, assignments] of [
+        ['3:00 PM', ['y6']],
+        ['11:59 PM', ['y8', 'm8', 'y5', 'm7']],
+        ['Time to confirm', ['m6']],
+      ]) {
+        const slot = day.locator(`[data-desk-time="${time}"]`);
+        const links = await slot.getByRole('link').evaluateAll(rows => rows.map(row => row.getAttribute('href')));
+        assert.deepEqual(links, assignments.map(id => `${basePath}/cen100/#assignment-${id}`));
+      }
+      assert.match(await day.locator('[data-desk-time="Time to confirm"]').innerText(), /Check D2L for your time/);
+      const quiz = week.locator(`a[href="${basePath}/mth141/#assessment-quiz-5"]`);
+      assert.equal(await quiz.count(), 1);
+      const windows = week.getByRole('region', { name: 'Scheduled windows' });
+      assert.equal(await windows.getByRole('link').count(), 1);
+      assert.equal(await windows.getByRole('link').getAttribute('href'), await quiz.getAttribute('href'));
+      assert.match(await quiz.innerText(), /Nov 30–Dec 4 · during your assigned lab/);
+    } finally { await desk.close(); }
+  });
   await check('Desk badge follows cross-course Mark done and Undo with slow textures', async () => {
     let fixture;
     for (let day = 0; day < 90 && !fixture; day++) {
       const now = new Date(Date.UTC(2026, 8, 1 + day, 16));
       const storage = memoryStorage();
+      const { weekItems } = deskAgenda(deskSnapshot({ now, storage }), { now, storage });
+      if (!weekItems.length) continue;
+      const inWeek = (candidate) => weekItems.some(item => item.courseId === candidate.courseId && item.id === candidate.id);
       const progress = createProgress(storage, { events: null });
       for (let step = 0; step < 100; step++) {
         const from = nextDeadline({ now, storage });
@@ -124,7 +155,7 @@ try {
         const initial = Object.fromEntries(storage.data);
         progress.markDone(from.courseId, from.id);
         const to = nextDeadline({ now, storage });
-        if (to && to.courseId !== from.courseId) { fixture = { now: now.toISOString(), initial, from, to }; break; }
+        if (to && to.courseId !== from.courseId && inWeek(from) && inWeek(to)) { fixture = { now: now.toISOString(), initial, from, to }; break; }
       }
       progress.dispose?.();
     }
@@ -144,6 +175,13 @@ try {
         };
       }, fixture.initial);
       await desk.goto(url);
+      const disclosure = desk.locator('button[data-desk-week-details]');
+      await disclosure.waitFor();
+      assert.equal(await disclosure.count(), 1);
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+      assert.equal(await desk.locator('[data-desk-deadline]').isVisible(), false);
+      await openDeskDetails(desk);
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
       const badge = desk.locator('[data-badge-instance="desk-next"]');
       const courseLink = desk.locator('[data-desk-course-link]');
       const assertCourseLink = async (courseId) => {
@@ -154,28 +192,14 @@ try {
       };
       const captureBadge = async (name) => {
         await badge.scrollIntoViewIfNeeded();
-        let light = 0;
+        let colors;
         for (let attempt = 0; attempt < 12; attempt++) {
           // Scrolling the DOM window and drawing the shared canvas are separate
           // frames. Require actual printed badge pixels before capturing it.
           await desk.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           const png = await badge.screenshot({ path: path.join(report, `${name}-badge.png`) });
-          light = await desk.evaluate(async base64 => {
-            const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-            const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-            const canvas = document.createElement('canvas'); canvas.width = bitmap.width; canvas.height = bitmap.height;
-            const ctx = canvas.getContext('2d'); ctx.drawImage(bitmap, 0, 0);
-            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-            let count = 0;
-            for (let y = Math.ceil(canvas.height * 0.1); y < canvas.height * 0.9; y++) {
-              for (let x = Math.ceil(canvas.width * 0.1); x < canvas.width * 0.9; x++) {
-                const i = (y * canvas.width + x) * 4;
-                if (Math.min(data[i], data[i + 1], data[i + 2]) > 150) count++;
-              }
-            }
-            bitmap.close(); return count;
-          }, png.toString('base64'));
-          if (light > 30) break;
+          colors = await desk.evaluate(measureDeskBadge, png.toString('base64'));
+          if (colors.painted) break;
           await desk.waitForTimeout(150);
         }
         const pose = await badge.evaluate(element => {
@@ -184,7 +208,7 @@ try {
           const entry = fiber?.memoizedProps.value.getState().entries.find(entry => entry.id === 'desk-next');
           return { visible: entry?.visible, position: entry?.body.card.current?.translation(), rendered: element.dataset.badgeRendered };
         });
-        assert.ok(light > 30, `badge face must be drawn, not just flagged ready: ${JSON.stringify({ light, pose })}`);
+        assert.ok(colors.painted, `the badge shows its printed stock and dark surround: ${JSON.stringify({ colors, pose })}`);
         await desk.screenshot({ path: path.join(report, `${name}.png`) });
       };
 
@@ -196,6 +220,7 @@ try {
       await desk.locator('[aria-labelledby="desk-next-heading"]').getByRole('button', { name: /Mark.*done/i }).click();
       await desk.waitForFunction(course => document.querySelector('[data-badge-instance="desk-next"]')?.dataset.courseBadge === course, fixture.to.courseId);
       assert.equal(await badge.count(), 1);
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
       await assertCourseLink(fixture.to.courseId);
       await badge.locator('[data-badge-fallback]').waitFor({ state: 'visible' });
       assert.match(await badge.textContent(), new RegExp(fixture.to.courseId, 'i'));
@@ -206,6 +231,7 @@ try {
       await desk.getByRole('button', { name: 'UNDO', exact: true }).click();
       await desk.waitForFunction(course => document.querySelector('[data-badge-instance="desk-next"]')?.dataset.courseBadge === course, fixture.from.courseId);
       await badge.locator('[data-badge-fallback]').waitFor({ state: 'hidden' });
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
       await captureBadge('desk-next-course-after-undo');
       await assertCourseLink(fixture.from.courseId);
       const emptyStorage = memoryStorage(fixture.initial);

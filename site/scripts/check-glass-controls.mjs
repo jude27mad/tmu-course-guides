@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
+import { openDeskDetails } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const engine = process.env.QA_BROWSER || 'chromium';
@@ -126,6 +127,7 @@ try {
     });
     await page.goto(url);
     await ready(page);
+    await openDeskDetails(page);
     const section = page.locator('[aria-labelledby="desk-next-heading"]');
     const deadline = section.locator('[data-desk-deadline="reflection-1"]');
     const link = section.getByRole('link', { name: 'Open CEN100 course guide', exact: true });
@@ -165,6 +167,7 @@ try {
     await ready(page);
     await page.goto(url);
     await ready(page);
+    await openDeskDetails(page);
     await link.scrollIntoViewIfNeeded();
     await link.focus();
     await page.keyboard.press('Tab');

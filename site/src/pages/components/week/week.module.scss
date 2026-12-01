@@ -8,6 +8,13 @@
   padding: clamp(18px, 3vw, 40px) var(--layout-margin) clamp(16px, 3vw, 40px);
   overflow-wrap: anywhere;
 
+  // An expanded course pass is drawn on the shared canvas behind the page.
+  // Its frame paints the paper around the opening, clipped to this agenda.
+  &:has([data-desk-week-details][aria-expanded='true']) {
+    overflow: clip;
+    background: transparent;
+  }
+
   [hidden] {
     display: none;
   }
@@ -119,36 +126,67 @@
   }
 }
 
-.next,
+.day {
+  padding: 0;
+  box-shadow: none;
+}
+
+.day + .day {
+  margin-top: clamp(16px, 2.4vw, 30px);
+}
+
+.dayHeading {
+  @include type.role(title);
+  border-bottom: 1px solid var(--borderStrong, var(--border));
+  padding: 8px 0;
+}
+
+.slot {
+  display: grid;
+  grid-template-columns: minmax(7.75rem, 0.15fr) minmax(0, 1fr);
+  align-items: start;
+  column-gap: 16px;
+
+  h4 {
+    @include type.role(label);
+    font-variant-numeric: tabular-nums;
+    padding-block: 11px;
+  }
+
+  + .slot {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.list {
+  min-width: 0;
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
 .row {
   display: grid;
-  grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1fr) 1.1rem;
-  align-items: center;
-  gap: 5px 16px;
-  padding: 12px 16px;
-  min-height: 48px;
+  grid-template-columns: 4.75rem minmax(0, 1fr) 1rem;
+  align-items: baseline;
+  gap: 8px;
+  padding: 11px 4px;
+  min-height: 44px;
+
   &:hover .name,
   &:focus-visible .name {
     text-decoration: underline;
   }
 }
 
-.next {
-  border: 1px solid var(--borderStrong, var(--border));
-  border-radius: 12px;
-  background: var(--card);
-}
-
 .code {
   @include type.role(context);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
 }
 
-.nextLabel {
-  color: var(--accent);
+.rowCopy {
+  display: grid;
+  gap: 2px;
 }
 
 .name {
@@ -159,10 +197,6 @@
 .arrow {
   color: var(--accent);
   justify-self: end;
-}
-
-.list li {
-  border-bottom: 1px solid var(--border);
 }
 
 .backup {
@@ -185,23 +219,35 @@
 }
 
 @media (max-width: 700px) {
-  .next,
-  .row {
-    grid-template-columns: 1fr 1rem;
-    grid-template-areas: 'code arrow' 'name arrow' 'when arrow';
-    gap: 2px 8px;
-    padding: 10px 12px;
+  .header {
+    align-items: flex-start;
   }
+
+  .slot {
+    display: block;
+    h4 {
+      @include type.role(meta);
+      font-weight: 600;
+      color: var(--accent);
+      padding: 10px 0 2px;
+    }
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) 1rem;
+    grid-template-areas: 'code arrow' 'copy arrow';
+    gap: 2px 6px;
+    padding: 7px 4px;
+  }
+
   .code {
     grid-area: code;
   }
-  .name {
-    grid-area: name;
-  }
-  .when {
-    grid-area: when;
+  .rowCopy {
+    grid-area: copy;
   }
   .arrow {
     grid-area: arrow;
+    align-self: center;
   }
 }

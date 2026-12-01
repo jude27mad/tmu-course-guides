@@ -26,6 +26,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
+import { openDeskDetails } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const engine = process.env.QA_BROWSER || 'chromium';
@@ -120,13 +121,18 @@ const waitForDrawnBadge = (page) => page.waitForFunction(() => document.querySel
 async function inspect(page, route, scenario, tracker, motion) {
   const reduced = motion === 'reduce';
   const label = `${scenario.name} ${route}${reduced ? ' (reduced motion)' : ''}`;
+  const where = route === '/404.html' ? '/' : route;
+  if (where === '/') await page.clock.setFixedTime(new Date('2026-10-20T16:00:00Z'));
   await page.goto(url(route), { waitUntil: 'load' });
   // the 404 page sends the reader to the Desk once it has hydrated
   if (route === '/404.html') await page.waitForURL((address) => !address.pathname.endsWith('/404.html'), { timeout: 15000 });
   await ready(page);
+  if (where === '/') {
+    await openDeskDetails(page);
+    await page.locator('[data-desk-course-link]').scrollIntoViewIfNeeded();
+  }
   // the three.js layer mounts right after hydration; give a failing canvas time to fail
   await page.waitForTimeout(1500);
-  const where = route === '/404.html' ? '/' : route;
   const state = await pageState(page);
   assert.ok(!ERROR_SCREEN.test(state.text), `${label}: Next.js application error screen`);
   assert.ok(state.heading, `${label}: the page has its heading`);
@@ -184,8 +190,11 @@ async function inspect(page, route, scenario, tracker, motion) {
 // WebGL goes away after the page has loaded. `restore`: the contexts come back (a GPU reset) instead of staying lost.
 async function inspectGpuLoss(page, tracker, { restore }) {
   const label = restore ? 'gpu-reset /' : 'gpu-lost /';
+  await page.clock.setFixedTime(new Date('2026-10-20T16:00:00Z'));
   await page.goto(url('/'), { waitUntil: 'load' });
   await ready(page);
+  await openDeskDetails(page);
+  await page.locator('[data-desk-course-link]').scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelectorAll('canvas[data-engine]').length >= 3, null, { timeout: 15000 });
   await waitForDrawnBadge(page);
   const before = await pageState(page);

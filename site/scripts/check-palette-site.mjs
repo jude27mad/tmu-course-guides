@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import { extname, join, relative } from 'node:path';
 import { STATUS, TOKENS, rgbOf } from '../src/lib/palette.mjs';
 import { servePages } from './pages-server.mjs';
+import { openDeskDetails } from './desk-details.mjs';
 
 const folder = process.argv[2];
 if (!folder) {
@@ -285,9 +286,12 @@ async function checkBrowser(site) {
 
   try {
     // The Desk: the before set's spots, then the checks.
+    await page.clock.setFixedTime(new Date('2026-10-20T16:00:00Z'));
     await visit('');
+    await scrollTo(null);
+    await shot('01-desk-top');
+    await openDeskDetails(page);
     for (const [name, selector, offset] of [
-      ['01-desk-top', null, 0],
       ['02-desk-next-up', '[class*="about_container"]', -70],
       ['03-desk-course-badge', '[class*="about_imageContainer"]', -70],
     ]) {

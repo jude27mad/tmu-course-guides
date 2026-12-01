@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
+import { measureDeskBadge, openDeskDetails } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, webkit, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -453,6 +454,7 @@ try {
       await observeCanvasStores(page);
       await page.goto(base);
       await ready(page);
+      await openDeskDetails(page);
       await page.locator('[data-course-badge]').first().scrollIntoViewIfNeeded();
       await page.locator('[data-badge-rendered="true"]').first().waitFor();
       const evidence = await page.evaluate(async () => {
@@ -816,6 +818,7 @@ try {
         for (const route of ['', 'cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/', 'courses/']) {
           await page.goto(base + route);
           await ready(page);
+          if (!route) await openDeskDetails(page);
           const badge = page.locator('[data-course-badge]').first();
           await badge.scrollIntoViewIfNeeded();
           await page.locator('[data-course-badge][data-badge-rendered="true"]').first().waitFor();
@@ -890,22 +893,8 @@ try {
             });
             await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
             const png = await badge.screenshot({ path: path.join(report, `${label}-badge-delayed-observer.png`) });
-            const printedPixels = await page.evaluate(async base64 => {
-              const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-              const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-              const canvas = document.createElement('canvas'); canvas.width = bitmap.width; canvas.height = bitmap.height;
-              const ctx = canvas.getContext('2d'); ctx.drawImage(bitmap, 0, 0);
-              const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-              let count = 0;
-              for (let y = Math.ceil(canvas.height * 0.1); y < canvas.height * 0.9; y++) {
-                for (let x = Math.ceil(canvas.width * 0.1); x < canvas.width * 0.9; x++) {
-                  const i = (y * canvas.width + x) * 4;
-                  if (Math.min(data[i], data[i + 1], data[i + 2]) > 150) count++;
-                }
-              }
-              bitmap.close(); return count;
-            }, png.toString('base64'));
-            assert.ok(printedPixels > 30, `the badge face remains drawn while visibility is delayed: ${printedPixels} printed pixels`);
+            const colors = await page.evaluate(measureDeskBadge, png.toString('base64'));
+            assert.ok(colors.painted, `the badge remains drawn while visibility is delayed: ${JSON.stringify(colors)}`);
             assert.equal(await page.evaluate(() => window.delayedBadgeEntry.body.card.current.isEnabled()), true, 'visibility does not disable the original simulation');
             assert.equal(await page.evaluate(() => window.delayedBadgeRegistry.getState().entries.find(item => item.id === window.delayedBadgeEntry.id).visible), false);
             await page.evaluate(() => window.delayedBadgeRegistry.update(window.delayedBadgeEntry.id, { visible: true, swing: true }));

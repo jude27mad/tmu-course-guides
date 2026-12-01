@@ -20,6 +20,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { DARK, TOKENS, rgbOf } from '../src/lib/palette.mjs';
 import { servePages } from './pages-server.mjs';
+import { openDeskDetails } from './desk-details.mjs';
 
 const folder = process.argv[2];
 if (!folder) {
@@ -266,6 +267,7 @@ async function main() {
     [1440, 900, 'desktop', { deviceScaleFactor: 1 }],
   ]) {
     const page = await open({ viewport: { width, height }, colorScheme: 'dark', ...extra });
+    await page.clock.setFixedTime(new Date('2026-10-20T16:00:00Z'));
     for (const [name, path] of ROUTES) {
       await check(`${label} ${name}: dark page`, async () => {
         await visit(page, path);
@@ -308,11 +310,16 @@ async function main() {
           assert.deepEqual(desk, { corner: 0, edged: true, viewBox: null }, 'the Desk field and its edged windows');
           if (label === 'desktop') await deskEdges(page);
           // Next up's primary action (MARK DONE) is the one filled shape: TMU Blue with a white label.
+          await openDeskDetails(page);
           const primary = await page.evaluate(() => {
             const node = document.querySelector('main [class*="buttonLink_primary"]');
             return node && [getComputedStyle(node).backgroundColor, getComputedStyle(node).color];
           });
           assert.deepEqual(primary, [rgb(DARK.accentFill), rgb(DARK.onAccentFill)], 'the primary action');
+          await page.evaluate(() => {
+            const scroller = document.documentElement.dataset.scrollMode === 'document' ? document.scrollingElement : document.querySelector('main');
+            scroller.scrollTo({ top: 0, behavior: 'instant' });
+          });
         }
         if (name === 'courses' && label === 'desktop') {
           // The Courses card is a window onto the artwork: its light bands show, and its darkest is the page's ink
