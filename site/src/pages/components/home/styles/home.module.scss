@@ -33,6 +33,17 @@
   overflow: hidden;
 }
 
+// Keep the links usable while textures load, within the space reserved for the gallery.
+.root[data-infinite-menu-state='loading'] .scene {
+  grid-row: 2;
+  visibility: hidden;
+}
+
+.scene + .courses {
+  grid-row: 2;
+  align-self: center;
+}
+
 .controls {
   @include type.role(meta);
   display: flex;

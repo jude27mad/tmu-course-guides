@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 
 import InfiniteMenu from '@src/components/infiniteMenu/InfiniteMenu';
 import { COURSES, DESK_TEXT } from '@src/lib';
@@ -22,6 +23,7 @@ const items = COURSES.map(({ id, code, name, href }) => ({
 
 function CoursePicker({ animated, detecting }) {
   const router = useRouter();
+  const section = useRef(null);
   const [status, setStatus] = useState('loading');
   const [activeCourse, setActiveCourse] = useState(items[0].id);
   const [listOpen, setListOpen] = useState(false);
@@ -32,8 +34,24 @@ function CoursePicker({ animated, detecting }) {
   const state = animated || detecting ? status : 'fallback';
   const ready = state === 'ready';
 
+  // The sphere and the course list have different heights. Remeasure the scroll
+  // animations below them whenever their document position changes.
+  useEffect(() => {
+    if (!window.ResizeObserver) return undefined;
+    let frame;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => ScrollTrigger.refresh());
+    });
+    observer.observe(section.current);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
   return (
-    <section className={styles.root} data-course-menu data-infinite-menu-state={state} data-active-course={activeCourse}>
+    <section ref={section} className={styles.root} data-course-menu data-infinite-menu-state={state} data-active-course={activeCourse}>
       <h1 className={styles.heading}>TMU Course Companion</h1>
       <p className={styles.introduction} data-desk-introduction>
         {DESK_TEXT.lede.replace('. ', '.\n')}

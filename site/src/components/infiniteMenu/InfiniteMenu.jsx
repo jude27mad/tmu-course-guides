@@ -782,11 +782,13 @@ const InfiniteMenu = ({
     };
 
     const onKeyDown = event => {
+      // Only the carousel itself owns arrow keys; the course link keeps its normal keyboard behavior.
+      if (event.target !== root || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       const directions = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
       if (directions[event.key]) {
         event.preventDefault();
         goTo(neighbor(state.target >= 0 ? state.target : state.front, directions[event.key]));
-      } else if (event.key === 'Enter' && event.target === root) {
+      } else if (event.key === 'Enter') {
         event.preventDefault();
         activate(state.front);
       }
