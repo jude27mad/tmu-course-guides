@@ -1,5 +1,11 @@
 # Code provenance and licences
 
+## React Bits Infinite Menu
+
+The front-page course picker uses David Haz’s [Infinite Menu JSX and CSS](https://github.com/DavidHDev/react-bits/tree/249231e58bac4a16e209634509ace340beab6e6e/src/content/Components/InfiniteMenu).
+The guide provides local course artwork and links, loads the component as a CSS Module, and falls back to course links if rendering fails.
+The [React Bits licence](React-Bits-Lanyard.txt) covers both Infinite Menu and Lanyard.
+
 ## React Bits course passes
 
 The rounded pass, hardware, and woven strap surface are adapted from David Haz's

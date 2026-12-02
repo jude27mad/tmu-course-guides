@@ -26,7 +26,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
-import { openDeskDetails } from './desk-details.mjs';
+import { checkCourseMenuLinks, openDeskDetails, openMenuCourseList } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const engine = process.env.QA_BROWSER || 'chromium';
@@ -128,6 +128,10 @@ async function inspect(page, route, scenario, tracker, motion) {
   if (route === '/404.html') await page.waitForURL((address) => !address.pathname.endsWith('/404.html'), { timeout: 15000 });
   await ready(page);
   if (where === '/') {
+    if (scenario.name === 'disabled' || scenario.name === 'blocked') {
+      await page.locator('[data-course-menu][data-infinite-menu-state="fallback"]').waitFor();
+      await checkCourseMenuLinks(page, url('/'));
+    }
     await openDeskDetails(page);
     await page.locator('[data-desk-course-link]').scrollIntoViewIfNeeded();
   }
@@ -297,8 +301,9 @@ try {
               null,
               { polling: 300, timeout: 10000 },
             );
-            await page.locator(`main a[href="${basePath}/cen100/"]`).first().click();
-            await page.waitForURL(/\/(cen100|mth140|mth141|chy102|pcs211)\/$/);
+            await openMenuCourseList(page);
+            await page.locator('[data-course-menu-links]').getByRole('link', { name: /CEN100/i }).click();
+            await page.waitForURL(url('/cen100/'));
             await ready(page);
             await page.waitForSelector('main h1');
             await page.goBack();

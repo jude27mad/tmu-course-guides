@@ -1,176 +1,86 @@
 @use '@src/styles/typography' as type;
-@import '@src/styles/functions';
 
 .root {
-  z-index: 4;
-  // Keep the artwork as a masthead and leave the agenda in the first viewport.
-  height: clamp(21rem, 46vh, 34rem);
-  height: clamp(21rem, 46svh, 34rem);
   position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(14rem, 1fr);
+  align-items: end;
+  gap: 1rem 2rem;
+  padding: calc(var(--layout-columns-gap) + max(3.1vw, 44px) + 0.75rem) var(--layout-margin) 1.5rem;
+  background: var(--white);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.heading {
+  @include type.role(display);
+  text-wrap: balance;
+}
+
+.introduction {
+  @include type.role(body);
+  white-space: pre-line;
+}
+
+.scene, .controls, .courses { grid-column: 1 / -1; }
+
+.scene {
+  height: clamp(21rem, 56vh, 38rem);
+  height: clamp(21rem, 56svh, 38rem);
+  background: var(--menuColor);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+// Keep the links usable while textures load, within the space reserved for the gallery.
+.root[data-infinite-menu-state='loading'] .scene {
+  grid-row: 2;
+  visibility: hidden;
+}
+
+.scene + .courses {
+  grid-row: 2;
+  align-self: center;
+}
+
+.controls {
+  @include type.role(meta);
   display: flex;
-  flex-direction: column;
-  padding: calc(var(--layout-columns-gap) + 3.1vw) var(--layout-margin)
-    calc(var(--layout-columns-gap) * 2);
+  align-items: center;
+  justify-content: space-between;
+}
 
-  box-shadow:
-    inset 0 calc(var(--layout-columns-gap) + 3.2vw) 0 0 var(--white),
-    inset calc(var(--layout-margin) * -1.05) 0 0 0 var(--white),
-    inset 0 calc(var(--layout-columns-gap) * -1.0065 * 2) 0 0 var(--white),
-    inset calc(var(--layout-margin) * 1.05) 0 0 0 var(--white);
+.controls button {
+  color: inherit;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 
-  @include mobile {
-    height: clamp(19rem, 38vh, 24rem);
-    height: clamp(19rem, 38svh, 24rem);
-    padding: calc(var(--layout-columns-gap) + 6.5vw) var(--layout-margin)
-      calc(var(--layout-columns-gap) * 2);
-    box-shadow:
-      inset 0 calc(var(--layout-columns-gap) + 6.6vw) 0 0 var(--white),
-      inset calc(var(--layout-margin) * -1.1001) 0 0 0 var(--white),
-      inset 0 calc(var(--layout-columns-gap) * -1.04 * 2) 0 0 var(--white),
-      inset calc(var(--layout-margin) * 1.1001) 0 0 0 var(--white);
-  }
-  // Dark mode: the field is clear (the artwork shows through its windows), so the paper painted a little into it
-  // by the side margins and the bottom band would show as an ink rim inside every window on the field's edge. The
-  // margins stop exactly at the field.
-  @media screen and (prefers-color-scheme: dark) {
-    box-shadow:
-      inset 0 calc(var(--layout-columns-gap) + 3.2vw) 0 0 var(--white),
-      inset calc(var(--layout-margin) * -1) 0 0 0 var(--white),
-      inset 0 calc(var(--layout-columns-gap) * -2) 0 0 var(--white),
-      inset var(--layout-margin) 0 0 0 var(--white);
-    @include mobile {
-      box-shadow:
-        inset 0 calc(var(--layout-columns-gap) + 6.6vw) 0 0 var(--white),
-        inset calc(var(--layout-margin) * -1) 0 0 0 var(--white),
-        inset 0 calc(var(--layout-columns-gap) * -2) 0 0 var(--white),
-        inset var(--layout-margin) 0 0 0 var(--white);
-    }
-  }
-  .introduction {
+.courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0 1.25rem;
+
+  &[hidden] { display: none; }
+
+  a {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem 0;
+    border-top: 1px solid var(--border);
     @include type.role(body);
-    white-space: pre-line;
-  }
-  .deskTitle {
-    @include type.role(display);
-    max-width: 13ch;
-    text-wrap: balance;
-  }
-  .topContainer {
-    padding: var(--layout-columns-gap) 0px;
-    flex: 0 1 auto;
-    background-color: var(--white);
-    align-items: center;
-    box-shadow: 0 0 0 calc(var(--layout-columns-gap) * 0.04) var(--white);
-    @include mobile {
-      padding: 0.5rem 0;
-      box-shadow: 0 0 0 calc(var(--layout-columns-gap) * 0.04) var(--white);
-    }
-    .leftContainer {
-      grid-column: 1 / 9;
-      height: auto;
-      display: flex;
-      flex-direction: column;
-      @include mobile {
-        width: 100%;
-      }
-    }
-    .rightContainer {
-      height: auto;
-      grid-column: 11 / 17;
-      // phones show the lede below the window instead
-      @include mobile {
-        display: none;
-      }
-    }
   }
 
-  .bottomContainer {
-    position: relative;
-    flex: 1 1 auto;
-    height: 1px;
-    width: 100%;
-    box-shadow: 0 0 0 1vw var(--white);
+  a:hover strong { text-decoration: underline; }
+}
 
-    border-radius: var(--layout-columns-gap);
-
-    @include mobile {
-      width: 100%;
-      flex: 1 1 auto;
-      min-height: 0;
-      height: auto;
-      box-shadow: 0 0 0 2vw var(--white);
-      border-radius: calc(var(--layout-columns-gap) * 0.5);
-    }
-    .svgWrapper {
-      width: 100.1%;
-      height: 100%;
-      position: absolute;
-      top: 0;
-      left: 0;
-
-      > svg {
-        display: block;
-      }
-      .mask1 {
-        fill: white;
-      }
-      .mask2 {
-        fill: var(--white);
-
-        -webkit-mask: url(#mask);
-        mask: url(#mask);
-      }
-    }
-    // Dark mode: the windows have an edge (Index.jsx draws it with the paper). The paper and its edges stop 1px
-    // outside the field, on a curve concentric with its rounded corners, so the clip's soft edge falls on ink;
-    // where a window meets the field's own border, the field's edge shows instead (signalField.module.scss).
-    @media screen and (prefers-color-scheme: dark) {
-      .svgWrapper {
-        clip-path: inset(-1px calc(0.1% - 1px) -1px -1px round calc(var(--layout-columns-gap) + 1px));
-      }
-      // The paper may reach past the svg's own box, up to the clip above. It is drawn through the edge filter
-      // here rather than in the markup, so a page printed from a dark device leaves it out and prints light.
-      .edged {
-        overflow: visible;
-      }
-      .edged > g {
-        filter: url(#desk-window-edge);
-      }
-      // Each hole grows half a pixel on every side, so touching windows overlap and leave no seam of paper
-      // between them, which the edge would turn into a line.
-      .edged mask rect[data-cell] {
-        stroke: #000;
-        stroke-width: 1px;
-      }
-      @include mobile {
-        // Phones' tighter corners clip to the field's own curve, so the straight edges end cleanly on it.
-        overflow: hidden;
-        .svgWrapper {
-          clip-path: inset(-1px calc(0.1% - 1px) -1px -1px round calc(var(--layout-columns-gap) * 0.5 + 1px));
-        }
-      }
-    }
-  }
-
-  .rightContainerMobile {
-    display: none;
-    background-color: var(--white);
-    @include mobile {
-      display: block;
-      height: auto;
-      padding-top: var(--layout-columns-gap);
-      box-shadow: 0 0 0 calc(var(--layout-columns-gap) * 0.04) var(--white);
-    }
-  }
-  .infiniteContainer {
-    position: absolute;
-    width: 100%;
-    left: 0;
-    bottom: 0;
-    background-color: var(--white);
-    overflow: hidden;
-    height: calc(var(--layout-columns-gap) * 2);
-    left: var(--layout-margin);
-    width: calc(100% - 2 * var(--layout-margin));
-  }
+@media (max-width: 750px) {
+  .root { grid-template-columns: 1fr; gap: 0.65rem; padding-top: calc(var(--layout-columns-gap) + max(6.5vw, 44px) + 0.5rem); }
+  .heading { grid-row: 1; }
+  .introduction { grid-row: 5; }
+  .scene { grid-row: 2; height: clamp(17rem, 51vh, 30rem); height: clamp(17rem, 51svh, 30rem); }
+  .controls { grid-row: 3; }
+  .courses { grid-row: 4; }
 }

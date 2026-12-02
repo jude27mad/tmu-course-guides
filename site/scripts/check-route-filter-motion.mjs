@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
-import { measureDeskBadge, openDeskDetails } from './desk-details.mjs';
+import { measureDeskBadge, openDeskDetails, openMenuCourseList } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, webkit, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -49,6 +49,8 @@ const assertPageWidth = async (page) => {
 // These are compiled page-geometry checks. Linux WebKit does not render the
 // real iPhone browser bars; physical Safari still supplies final visual evidence.
 const assertSafariDocumentShell = async (page, darkEnd = false) => {
+  // The page can finish its entrance before the shared WebGL canvas mounts.
+  await page.locator('#viewCanvas').waitFor({ state: 'attached' });
   const state = await page.evaluate(() => {
     const root = document.documentElement;
     const main = document.querySelector('main');
@@ -578,8 +580,9 @@ try {
           assert.equal(await page.evaluate(() => window.routeDocument), true, `${label}: client-side navigation`);
           routes.push({ label, frames: frames.length, worstExposure: Math.max(...frames.map((frame) => frame.exposure)) });
         };
-        // A link on the Desk, at the top of the page.
-        await follow('desk-to-course', 'cen100/', 'Intro to Engineering', () => page.evaluate(() => document.querySelector('main a[href$="/cen100/"]').click()));
+        // Tap a real course link in the Infinite Menu.
+        await openMenuCourseList(page);
+        await follow('desk-to-course', 'cen100/', 'Intro to Engineering', () => page.locator('[data-course-menu-links]').getByRole('link', { name: /CEN100/i }).tap());
         // Between courses (the quick fade).
         await follow('course-to-course', 'mth140/', 'Calculus I', () => page.evaluate(() => window.next.router.push('/mth140/', undefined, { scroll: false })));
         // The footer's Desk link at the end of the page, header scrolled away.

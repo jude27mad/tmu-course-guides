@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 
 const source = new URL('../src/components/artwork/signalField.mjs', import.meta.url);
 async function implementation() {
@@ -124,12 +124,4 @@ test('missing canvas support leaves the static fallback and no subscriptions', a
   assert.equal(f.host.listeners.size, 0);
   assert.equal(f.doc.listeners.size, 0);
   assert.equal(f.observers.length, 0);
-});
-
-test('the existing moving mask contains one continuous signal canvas and no sphere/physics mount', () => {
-  const home = readFileSync(new URL('../src/pages/components/home/Index.jsx', import.meta.url), 'utf8');
-  assert.equal((home.match(/<SignalField\b/g) || []).length, 1);
-  assert.match(home, /<mask id="mask"/);
-  assert.match(home, /\{renderRects\}/);
-  assert.doesNotMatch(home, /FloatingMeshes|FloatRigidBody|<Physics/);
 });

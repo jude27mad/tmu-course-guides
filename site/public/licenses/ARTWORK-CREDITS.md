@@ -1,7 +1,18 @@
 # Course artwork credits
 
-These three existing photographs were selected for engineering, calculus and
-linear algebra. They are illustrative photographs, not TMU campus photographs or
+## Chemistry and mechanics menu photographs
+
+Both photographs were cropped to a square, resized to 640 × 640 and encoded as WebP.
+Each adapted image is available under the same [Creative Commons Attribution-ShareAlike 4.0 International licence](https://creativecommons.org/licenses/by-sa/4.0/) as its original.
+
+| Course | Local image | Photograph and creator |
+| --- | --- | --- |
+| CHY102 | `images/courses/chemistry-menu.webp` | [Copper Sulfate Crystals](https://commons.wikimedia.org/wiki/File:Copper_Sulfate_Crystals.jpg) by Crystal Titan |
+| PCS211 | `images/courses/mechanics-menu.webp` | [Newtons Cradle](https://commons.wikimedia.org/wiki/File:Newtons_Cradle.jpg) by The Dean of Physics |
+
+## Engineering, calculus and linear algebra photographs
+
+These three existing photographs are illustrative photographs, not TMU campus photographs or
 official course material. No location, person, handwriting or printed equation
 shown here is represented as belonging to Toronto Metropolitan University.
 

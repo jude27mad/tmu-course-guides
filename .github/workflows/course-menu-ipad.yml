@@ -1,0 +1,41 @@
+name: Course menu on iPad Safari
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/course-menu-ipad.yml'
+      - 'site/scripts/check-course-menu-ipad.mjs'
+      - 'site/src/components/infiniteMenu/**'
+      - 'site/src/pages/components/home/**'
+      - 'site/public/images/courses/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: course-menu-ipad-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      SITE_BASE_PATH: /tmu-course-guides
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Build the production export
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+      - name: Exercise the course menu in Simulator Safari
+        run: node site/scripts/check-course-menu-ipad.mjs
