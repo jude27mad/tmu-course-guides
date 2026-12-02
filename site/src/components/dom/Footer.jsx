@@ -48,7 +48,13 @@ function Footer() {
   const courseId = courseIdFromPath(router.asPath);
   const courseLinks = useCourseLinks(courseId);
   const showCourseLinks = !['/', '/courses/', '/privacy/', '/updates/'].includes(pathKey(router.pathname));
-  const refreshFooter = () => triggerRef.current?.refresh();
+  const refreshFooter = () => {
+    const trigger = triggerRef.current;
+    if (trigger) {
+      trigger.refresh();
+      trigger.update();
+    }
+  };
 
   useIsomorphicLayoutEffect(() => {
     if (still || isLoading) return undefined;
@@ -76,6 +82,8 @@ function Footer() {
     // Refresh geometry in place for content, font, and real viewport changes.
     // Neither this nor a credit toggle tears down the reveal or its layout.
     const observer = new ResizeObserver(refreshFooter);
+    // A course filter or deadline disclosure moves the footer even when its own size stays the same.
+    observer.observe(footer.closest('#mainContainer'), { box: 'border-box' });
     observer.observe(footer);
     observer.observe(viewportRef.current);
     return () => {

@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
+import { openDeskDetails } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -47,6 +48,7 @@ try {
       const { context, page } = await open(width);
       try {
         await ready(page, '');
+        await openDeskDetails(page);
         const deadline = page.locator('[data-desk-deadline]');
         await deadline.waitFor();
         const text = await deadline.locator('.p-l').evaluateAll((nodes) => nodes.map((e) => ({ text: e.textContent.trim(), size: parseFloat(getComputedStyle(e).fontSize) })));

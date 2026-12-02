@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { pagesServer, BASE } from './pages-server.mjs';
+import { openDeskDetails } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -96,6 +97,7 @@ await check('offline: a link to another course opens it', async () => {
 
 await check('offline: the Desk and a folder address without its slash open', async () => {
   await page.goto(site, { waitUntil: 'load' });
+  await openDeskDetails(page);
   await page.locator('#desk-next-heading, [data-desk-deadline]').first().waitFor({ timeout: 15000 });
   await page.goto(`${site}privacy`, { waitUntil: 'load' });
   assert.equal(await heading(), 'Privacy');

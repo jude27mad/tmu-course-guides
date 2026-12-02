@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deadlines, deadlineItem, nextDeadline, countdown, deskSnapshot, deskAgenda, buckets, weeklyChecklist, createProgress, assignmentList } from '../src/lib/index.js';
+import { deadlines, deadlineItem, nextDeadline, countdown, deskSnapshot, deskAgenda, groupDeskWeek, buckets, weeklyChecklist, createProgress, assignmentList } from '../src/lib/index.js';
 import { oldModule, oldCall, memoryStorage, toronto, termClocks } from './helpers.mjs';
 
 const OLD_TARGETS = await oldModule('night/targets.mjs');
@@ -27,6 +27,38 @@ const cen = (now, section = 0, completed = {}) => nextDeadline({ now, courseId: 
 const math = (course, now, section = 0, completed = {}) => nextDeadline({ now, courseId: course, storage: mathStore(course, section, completed) });
 
 const agenda = (now, courseIds, storage = null) => deskAgenda(deskSnapshot({ now, storage }), { now, courseIds, storage });
+
+test('the weekly list groups Toronto days and shared times without assigning times to day-only events', () => {
+  const now = at('2026-12-02T04:59:00Z'); // Dec 1 in Toronto
+  const { weekItems, next } = agenda(now);
+  const { days, windows } = groupDeskWeek(weekItems, now);
+  assert.deepEqual(days.map(({ date, label }) => [date, label]), [
+    ['2026-12-02', 'Tomorrow · Wed, Dec 2'],
+    ['2026-12-07', 'Mon, Dec 7'],
+  ]);
+  assert.deepEqual(days[0].slots.map(({ time, items }) => [time, items.map((item) => item.id)]), [
+    ['3:00 PM', ['notebook-2']],
+    ['11:59 PM', ['exit', 'peer', 'reflection-2', 'report']],
+    ['Time to confirm', ['presentation-2']],
+  ]);
+  assert.equal(groupDeskWeek(weekItems, at('2026-12-02T05:00:00Z')).days[0].label, 'Today · Wed, Dec 2');
+  assert.deepEqual(windows.map((item) => item.id), ['quiz-5']);
+  assert.equal(next.id, 'quiz-5', 'the existing Desk resolver still returns the quiz window');
+  assert.equal(windows[0].when, 'Nov 30–Dec 4 · during your assigned lab');
+});
+
+test('the window list preserves the separate dates and instructions of ongoing labs and future wrappers', () => {
+  const now = toronto('2026-11-18', '12:00');
+  const { weekItems } = agenda(now, ['pcs211', 'chy102']);
+  const { days, windows } = groupDeskWeek(weekItems, now);
+  assert.deepEqual(windows.map((item) => [item.id, item.target.range]), [
+    ['lab-5', 'Nov 9–20'], ['tutorial-5', 'Nov 9–20'], ['wrapper-2', 'Nov 24–30'],
+  ]);
+  assert.match(windows[0].when, /your session/);
+  assert.match(windows[2].when, /due within these dates/);
+  assert.deepEqual(days.map((day) => day.date), ['2026-11-20', '2026-11-23']);
+  assert.deepEqual(groupDeskWeek([], now), { days: [], windows: [] });
+});
 
 test('the public Desk includes all courses; the optional filter scopes the headline, ties and weekly rows', () => {
   const now = toronto('2026-12-01', '12:00');

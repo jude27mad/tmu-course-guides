@@ -1,11 +1,12 @@
 /* eslint-disable react/jsx-props-no-spreading */
-import About from '@src/pages/components/about/Index';
+import About, { WeekDetails, useDeskActions } from '@src/pages/components/about/Index';
 import CustomHead from '@src/components/dom/CustomHead';
 import { DESK_TEXT } from '@src/lib';
 import DeskWeek, { useDeskCourses } from '@src/pages/components/week/DeskWeek';
 import Home from '@src/pages/components/home/Index';
 import useDesk from '@src/pages/components/useDesk';
 import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
+import { useState } from 'react';
 import { useStore } from '@src/store';
 import { withBasePath } from '@src/utils/basePath';
 
@@ -40,13 +41,25 @@ function Page() {
   useLegacyForward();
   const [selectedCourseIds, setSelectedCourseIds] = useDeskCourses();
   const desk = useDesk(selectedCourseIds);
+  const actions = useDeskActions(desk);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const nextInWeek = desk.weekItems.some((item) => item.courseId === desk.next?.courseId && item.id === desk.next.id);
+  const selectCourses = (ids) => {
+    setDetailsOpen(false);
+    setSelectedCourseIds(ids);
+  };
 
   return (
     <>
       <CustomHead {...seo} />
       <Home />
-      <DeskWeek desk={desk} selectedCourseIds={selectedCourseIds} onSelectionChange={setSelectedCourseIds} />
-      {selectedCourseIds.length > 0 && <About desk={desk} />}
+      <DeskWeek
+        desk={desk}
+        selectedCourseIds={selectedCourseIds}
+        onSelectionChange={selectCourses}
+        nextDetails={<WeekDetails desk={desk} actions={actions} open={detailsOpen} onToggle={() => setDetailsOpen(!detailsOpen)} />}
+      />
+      {selectedCourseIds.length > 0 && !nextInWeek && <About desk={desk} actions={actions} />}
     </>
   );
 }

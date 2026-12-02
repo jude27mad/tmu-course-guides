@@ -590,6 +590,40 @@ function deskAgendaNow(courses, { courseIds = COURSE_IDS, now, storage } = {}) {
   return { next, alsoDue, weekItems };
 }
 
+/** Group the Desk's open seven-day list, keeping uncertain date ranges intact. */
+export function groupDeskWeek(weekItems, now) {
+  const todayDate = today(new Date(toMs(now)));
+  const tomorrow = addDays(todayDate, 1);
+  const byDate = new Map();
+  const windows = [];
+  for (const item of weekItems) {
+    if (item.precision === 'week') {
+      windows.push(item);
+      continue;
+    }
+    if (!item.date) continue;
+    if (!byDate.has(item.date)) byDate.set(item.date, new Map());
+    const times = byDate.get(item.date);
+    // sortKey uses the displayed 11:59 PM for end-of-day work; the countdown runs to midnight.
+    const at = item.precision === 'exact' ? item.sortKey : Infinity;
+    if (!times.has(at)) times.set(at, []);
+    times.get(at).push(item);
+  }
+
+  const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit', hour12: true });
+  const days = Array.from(byDate.keys()).sort().map((date) => {
+    let label = `${dayLabel(date).slice(0, 3)}, ${dateLabel(date)}`;
+    if (date === todayDate) label = `Today · ${label}`;
+    else if (date === tomorrow) label = `Tomorrow · ${label}`;
+    const slots = Array.from(byDate.get(date)).sort(([a], [b]) => a - b).map(([at, items]) => ({
+      time: Number.isFinite(at) ? clock.format(at) : 'Time to confirm',
+      items,
+    }));
+    return { date, label, slots };
+  });
+  return { days, windows };
+}
+
 /* MATH.workRows() for CHY102 / PCS211: open work dated (or in a window starting) within the next 7 days, or all of it. */
 function scienceWorkRows(course, progress, range, now) {
   const day = today(now);

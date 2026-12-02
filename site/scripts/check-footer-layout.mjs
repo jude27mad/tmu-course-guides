@@ -27,6 +27,10 @@ async function ready(page, route) {
       getComputedStyle(loader).display === 'none' && !document.querySelector('.lenis-stopped');
   });
   await page.evaluate(() => document.fonts.ready);
+  await reachFooter(page);
+}
+
+async function reachFooter(page) {
   // Start each case at the browser's actual scroll limit. End can use a stale
   // smooth-scroll limit while the footer's ResizeObserver finishes initializing.
   // Repeat native input until both layout and the reveal have settled.
@@ -114,6 +118,8 @@ try {
           page.on('pageerror', error => errors.push(error.message));
           const evidence = [];
           try {
+            // Use a known week with several CEN100 deadlines. Keep the motion and scroll clocks running.
+            if (label === 'webkit-android-desk') await page.clock.install({ time: new Date('2026-12-01T17:00:00Z') });
             await ready(page, route);
             const moving = options.reducedMotion !== 'reduce';
             if (moving) {
@@ -122,6 +128,22 @@ try {
               assert.ok(before.scroll > 0, 'exercise the end of the page');
               assert.ok(Math.abs(before.top - before.wrapperTop) <= 2, `footer is fully uncovered at the reachable end: ${JSON.stringify(before)}`);
               evidence.push(await stable(page, before, 'idle'));
+            }
+            if (label === 'webkit-android-desk') {
+              // Shorten the content above the footer without resizing the viewport or the footer itself.
+              const main = page.locator('main');
+              const originalHeight = await main.evaluate(el => el.scrollHeight);
+              const filters = page.getByRole('button', { name: 'My courses' });
+              await filters.click();
+              await page.locator('#desk-select-cen100').uncheck();
+              await filters.click();
+              const reducedHeight = await main.evaluate(el => el.scrollHeight);
+              assert.ok(reducedHeight < originalHeight, 'changing the agenda reduced the reachable scroll distance');
+              await reachFooter(page);
+              evidence.push({ label: 'shorter-agenda', originalHeight, reducedHeight });
+              await filters.click();
+              await page.getByRole('button', { name: 'Show all courses' }).click();
+              await reachFooter(page);
             }
             for (const [index, open] of [true, false, true, false].entries()) {
               const before = await monitor(page);

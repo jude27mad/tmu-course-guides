@@ -1,6 +1,6 @@
-import { COURSE_IDS, COURSES, STORAGE_KEYS, getCourse, normalizeDeskCourses, subscribeKeys } from '@src/lib';
+import { COURSE_IDS, COURSES, STORAGE_KEYS, getCourse, groupDeskWeek, normalizeDeskCourses, subscribeKeys } from '@src/lib';
 import { readJSON, writeJSON, writeRaw } from '@src/lib/storage.mjs';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import BackupActions from '@src/pages/components/backup/BackupActions';
 import Link from 'next/link';
@@ -30,26 +30,41 @@ export function useDeskCourses() {
   return [selected, change];
 }
 
-function DeadlineLink({ item, next = false, inWeek = false }) {
+function rowTiming(item) {
+  if (item.precision === 'week') return item.when;
+  if (item.precision === 'day' && /D2L/i.test(item.label)) return 'Check D2L for your time.';
+  // A sitting has an end as well as the starting time shown in its group heading.
+  if (item.target?.end > item.target?.at) return item.timeLabel;
+  return '';
+}
+
+function DeadlineRows({ items, next, nextDetails, describedBy }) {
   return (
-    <Link href={item.href} scroll={false} className={next ? styles.next : styles.row} data-desk-week-item={inWeek ? item.id : undefined} data-course-id={item.courseId}>
-      <span className={styles.code}>
-        {next && <span className={styles.nextLabel}>Next up</span>}
-        {getCourse(item.courseId).code}
-      </span>
-      <span className={styles.name}>{item.title}</span>
-      <span className={styles.when}>
-        {item.when}
-        {item.precision === 'day' && item.label && ` · ${item.label}`}
-      </span>
-      <span className={styles.arrow} aria-hidden="true">
-        ↗
-      </span>
-    </Link>
+    <ul className={styles.list}>
+      {items.map((item) => {
+        const timing = rowTiming(item);
+        const id = `desk-week-${item.courseId}-${item.id}`;
+        return (
+          <li id={id} key={id}>
+            <Link href={item.href} scroll={false} className={styles.row} aria-describedby={describedBy} data-desk-week-item={item.id} data-course-id={item.courseId}>
+              <span className={styles.code}>{getCourse(item.courseId).code}</span>
+              <span className={styles.rowCopy}>
+                <span className={styles.name}>{item.title}</span>
+                {timing && <span className={styles.when}>{timing}</span>}
+              </span>
+              <span className={styles.arrow} aria-hidden="true">
+                ↗
+              </span>
+            </Link>
+            {item.courseId === next?.courseId && item.id === next?.id && nextDetails}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange }) {
+export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, nextDetails }) {
   const [editing, setEditing] = useState(false);
   const filterButton = useRef(null);
   const showAll = () => {
@@ -64,9 +79,7 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange })
   else if (count === 1) scope = getCourse(selectedCourseIds[0]).code;
   else if (!count) scope = 'No courses selected';
 
-  const isNext = (item) => item.courseId === next?.courseId && item.id === next?.id;
-  const nextInWeek = weekItems.some(isNext);
-  const otherItems = weekItems.filter((item) => !isNext(item));
+  const { days, windows } = useMemo(() => groupDeskWeek(weekItems, desk.now), [weekItems, desk.now]);
 
   return (
     <section className={styles.week} id="desk-week" aria-labelledby="desk-week-heading">
@@ -75,7 +88,7 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange })
           <div>
             <h2 id="desk-week-heading">This week</h2>
             <p className={styles.scope} role="status">
-              Next 7 days · {scope}
+              Next 7 days · {scope} · Toronto time
             </p>
           </div>
           {ready && (
@@ -126,15 +139,27 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange })
           </p>
         )}
         {ready && count > 0 && !weekItems.length && <p className={styles.message}>No open deadlines in the next 7 days.</p>}
-        {ready && next && <DeadlineLink item={next} next inWeek={nextInWeek} />}
-        {ready && otherItems.length > 0 && (
-          <ul className={styles.list} aria-label="Upcoming work in the next 7 days">
-            {otherItems.map((item) => (
-              <li key={`${item.courseId}-${item.id}`}>
-                <DeadlineLink item={item} inWeek />
-              </li>
-            ))}
-          </ul>
+        {ready &&
+          days.map((day) => (
+            <section key={day.date} className={styles.day} aria-labelledby={`desk-day-${day.date}`} data-desk-day={day.date}>
+              <h3 id={`desk-day-${day.date}`} className={styles.dayHeading}>
+                <time dateTime={day.date}>{day.label}</time>
+              </h3>
+              {day.slots.map((slot, index) => (
+                <div key={slot.time} className={styles.slot} data-desk-time={slot.time}>
+                  <h4 id={`desk-time-${day.date}-${index}`}>{slot.time}</h4>
+                  <DeadlineRows items={slot.items} next={next} nextDetails={nextDetails} describedBy={`desk-day-${day.date} desk-time-${day.date}-${index}`} />
+                </div>
+              ))}
+            </section>
+          ))}
+        {ready && windows.length > 0 && (
+          <section className={styles.day} aria-labelledby="desk-windows-heading" data-desk-windows>
+            <h3 id="desk-windows-heading" className={styles.dayHeading}>
+              Scheduled windows
+            </h3>
+            <DeadlineRows items={windows} next={next} nextDetails={nextDetails} />
+          </section>
         )}
         {ready && (
           <details className={styles.backup}>
