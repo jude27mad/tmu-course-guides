@@ -578,8 +578,8 @@ try {
           assert.equal(await page.evaluate(() => window.routeDocument), true, `${label}: client-side navigation`);
           routes.push({ label, frames: frames.length, worstExposure: Math.max(...frames.map((frame) => frame.exposure)) });
         };
-        // Follow the same CEN100 cover a visitor opens from the Desk.
-        await follow('desk-to-course', 'cen100/', 'Intro to Engineering', () => page.locator('[data-course-book="cen100"]').tap());
+        // A link on the Desk, at the top of the page.
+        await follow('desk-to-course', 'cen100/', 'Intro to Engineering', () => page.evaluate(() => document.querySelector('main a[href$="/cen100/"]').click()));
         // Between courses (the quick fade).
         await follow('course-to-course', 'mth140/', 'Calculus I', () => page.evaluate(() => window.next.router.push('/mth140/', undefined, { scroll: false })));
         // The footer's Desk link at the end of the page, header scrolled away.

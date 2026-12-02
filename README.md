@@ -10,7 +10,7 @@ No account, installation or download is needed.
 
 ## Getting started
 
-1. **Start at the Desk.** Open a book on the Math, Science or CEN shelf to go straight to its guide. **This week** shows open coursework for the next seven days across all five courses. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
+1. **Start at the Desk.** **This week** shows open coursework for the next seven days across all five courses. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
 2. **Open a guide.** Tap the Desk's next deadline, tap a course card on **Courses**, or use the **Menu**.
 3. **Find your lab details.** MTH140 and MTH141 show the published quiz weeks. Check D2L for your lab date and room. In CEN100, you can select your Innovation Challenge group for group-specific submission instructions.
 4. **Open your work.** Each guide starts with a compact **Work** list. Use **Open**, **All** or **Done**, then open an assignment for its dates, requirements, checklist and notes. **Back** restores your filter and place in the list. Past-due and undated work stay visible.
@@ -22,7 +22,7 @@ No account, installation or download is needed.
 
 | Page | What it shows |
 |---|---|
-| **Desk** | Five course books on three subject shelves, the next seven days and your next deadline. All courses appear by default, with an optional course filter saved in this browser. |
+| **Desk** | The next seven days and your next deadline. All courses appear by default, with an optional course filter saved in this browser. |
 | **Courses** | All five course guides in one list, each with its next date. |
 | **CEN100, MTH140, MTH141** | Work, Schedule, Grades and Course info, with Study in the math courses. Each assignment has its own detail view. |
 | **CHY102, PCS211** | The same views as the math guides, written from the Fall 2026 outlines: CHY102's Mastering Chemistry homework, both midterms and exam wrappers; PCS211's labs and tutorials in their two-week windows and the midterm. Course info lists the class times. |
@@ -84,7 +84,7 @@ After one visit, the website keeps a copy of its own pages in your browser, so t
 - The 3D effects need WebGL. If it is turned off or unavailable in your browser, the website still opens and works: the background's slow drift, the pointer effect and the pre-footer game are left out, and each course badge shows a plain card with the course code and name.
 - Pinch zoom, text selection, keyboard navigation and visible focus all work.
 - Without JavaScript, course information, rules, grading and contacts are still readable; deadlines, countdowns, checklists and item details need JavaScript.
-- The website follows your device's light or dark setting. In dark mode everything is one black, with light text, a lighter TMU Blue and brighter deadline colours; cards, pills and the calendar are outlined with thin grey lines. The course badges, the Courses card and the footer look onto the same slowly moving light bands as in light mode. The Desk shelves have a dark backdrop and keep each book’s cover colours. The selected tab is blue, and the main button (Mark done) stays TMU Blue. There is no separate switch, and printing stays light.
+- The website follows your device's light or dark setting. In dark mode everything is one black, with light text, a lighter TMU Blue and brighter deadline colours; cards, pills and the calendar are outlined with thin grey lines. The course badges, the Courses card and the footer look onto the same slowly moving light bands as in light mode, and the windows on the Desk now do too, each with a thin edge. The selected tab is blue, and the main button (Mark done) stays TMU Blue. There is no separate switch, and printing stays light.
 
 ## Privacy
 
