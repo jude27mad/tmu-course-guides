@@ -1,3 +1,26 @@
+import assert from 'node:assert/strict';
+
+export const menuCourseIds = ['mth140', 'mth141', 'chy102', 'pcs211', 'cen100'];
+
+export async function openMenuCourseList(page) {
+  const menu = page.locator('[data-course-menu]:is([data-infinite-menu-state="ready"], [data-infinite-menu-state="fallback"])');
+  await menu.waitFor();
+  if (!(await menu.locator('[data-course-menu-links]').isVisible())) {
+    await menu.getByRole('button', { name: 'Course list', exact: true }).click();
+  }
+}
+
+// Exercise the exposed links, including the initial HTML with JavaScript disabled.
+export async function checkCourseMenuLinks(page, site) {
+  const links = page.locator('main [data-course-menu] [data-course-menu-links]');
+  assert.equal(await links.getByRole('link').count(), menuCourseIds.length);
+  for (const id of menuCourseIds) {
+    const link = links.getByRole('link', { name: new RegExp(id, 'i') });
+    assert.ok(await link.isVisible(), `${id} is visible in the course menu`);
+    assert.equal(await link.evaluate(element => element.href), new URL(id + '/', site).href);
+  }
+}
+
 // Wait for the live agenda before choosing between the weekly row and the standalone panel.
 export async function openDeskDetails(page) {
   await page.locator('#desk-week button[aria-controls="desk-course-options"]').waitFor({ state: 'attached' });

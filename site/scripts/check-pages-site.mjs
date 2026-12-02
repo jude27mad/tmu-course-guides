@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { servePages } from './pages-server.mjs';
+import { checkCourseMenuLinks, menuCourseIds } from './desk-details.mjs';
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -171,6 +172,10 @@ async function checkLocal(folder) {
           const response = await page.goto(`${site}${path}`, { waitUntil: 'networkidle' });
           assert.equal(response.status(), 200);
           assert.equal(await page.title(), title);
+          if (path === '') {
+            assert.ok(await page.getByRole('heading', { level: 1, name: 'TMU Course Companion', exact: true }).isVisible());
+            await checkCourseMenuLinks(page, site);
+          }
           assert.equal(await page.locator('#__next').count(), 1, 'Next root');
           assert.equal(await page.locator('meta[name="color-scheme"]').getAttribute('content'), 'light dark', "follows the device's light or dark setting");
           assert.deepEqual(await page.locator('meta[name="theme-color"]').evaluateAll((metas) => metas.map((meta) => meta.getAttribute('media'))), ['(prefers-color-scheme: light)', '(prefers-color-scheme: dark)'], 'one theme-color per scheme, light first');
@@ -182,6 +187,67 @@ async function checkLocal(folder) {
         });
       }
     }
+
+    await check('the keyboard opens the selected course and Back returns to the Desk', async () => {
+      const { context, page, errors } = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
+      try {
+        const supportsWebGL = await page.evaluate(() => {
+          const gl = document.createElement('canvas').getContext('webgl2');
+          const supported = Boolean(gl && !gl.isContextLost());
+          gl?.getExtension('WEBGL_lose_context')?.loseContext();
+          return supported;
+        });
+        await page.goto(site);
+        const menu = page.locator('[data-course-menu]');
+        let destination;
+        if (supportsWebGL) {
+          await page.locator('[data-course-menu][data-infinite-menu-state="ready"]').waitFor();
+          const carousel = menu.locator('[aria-roledescription="carousel"]');
+          const action = carousel.locator('[data-infinite-menu-open]');
+          await carousel.focus();
+          const first = await action.getAttribute('href');
+          await page.keyboard.press('ArrowRight');
+          await page.waitForFunction(before => {
+            const link = document.querySelector('[data-infinite-menu-open]');
+            return link?.hasAttribute('href') && link.getAttribute('href') !== before;
+          }, first);
+          const selected = await menu.getAttribute('data-active-course');
+          assert.ok(menuCourseIds.includes(selected), 'the selection names a course');
+          destination = selected + '/';
+          assert.equal(await action.evaluate(link => link.href), new URL(destination, site).href);
+        } else {
+          await page.locator('[data-course-menu][data-infinite-menu-state="fallback"]').waitFor();
+          await checkCourseMenuLinks(page, site);
+          await menu.getByRole('link', { name: /MTH140/i }).focus();
+          destination = 'mth140/';
+        }
+        await page.keyboard.press('Enter');
+        await landed(page, destination);
+        await page.goBack();
+        await landed(page, '');
+        await menu.waitFor();
+        assert.deepEqual(errors, [], 'page errors');
+      } finally {
+        await context.close();
+      }
+    });
+
+    await check('all five course guides open from the Desk without JavaScript', async () => {
+      const { context, page } = await open({ javaScriptEnabled: false });
+      try {
+        await page.goto(site);
+        await checkCourseMenuLinks(page, site);
+        for (const id of menuCourseIds) {
+          await page.locator('[data-course-menu-links]').getByRole('link', { name: new RegExp(id, 'i') }).click();
+          await landed(page, id + '/');
+          assert.match(await page.title(), new RegExp(id, 'i'));
+          await page.goBack();
+          await landed(page, '');
+        }
+      } finally {
+        await context.close();
+      }
+    });
 
     for (const [from, to] of FORWARDS) {
       await check(`/${from} -> /${to}`, async () => {

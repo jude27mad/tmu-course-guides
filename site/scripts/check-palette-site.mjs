@@ -153,17 +153,7 @@ async function checkBrowser(site) {
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
       const hit = (area) => x >= area.left && x <= area.right && y >= area.top && y <= area.bottom;
-      let over = Array.from(document.querySelectorAll('[data-surface="dark"]')).some((node) => hit(node.getBoundingClientRect()));
-      const grid = Array.from(document.querySelectorAll('[data-surface="cells"]')).find((node) => hit(node.getBoundingClientRect()));
-      if (!over && grid) {
-        const area = grid.getBoundingClientRect();
-        const part = (cell, name, size) => (parseFloat(cell.getAttribute(name)) / 100) * size;
-        over = Array.from(grid.querySelectorAll('[data-cell]')).some((cell) => {
-          const left = area.left + part(cell, 'x', area.width);
-          const top = area.top + part(cell, 'y', area.height);
-          return hit({ left, top, right: left + part(cell, 'width', area.width), bottom: top + part(cell, 'height', area.height) });
-        });
-      }
+      const over = Array.from(document.querySelectorAll('[data-surface="dark"]')).some((node) => hit(node.getBoundingClientRect()));
       const style = getComputedStyle(button);
       return { over, background: style.backgroundColor, shadow: style.boxShadow, label: getComputedStyle(button.querySelector('p:not([aria-hidden])')).color };
     });
