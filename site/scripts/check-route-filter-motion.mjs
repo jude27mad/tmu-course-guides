@@ -49,6 +49,8 @@ const assertPageWidth = async (page) => {
 // These are compiled page-geometry checks. Linux WebKit does not render the
 // real iPhone browser bars; physical Safari still supplies final visual evidence.
 const assertSafariDocumentShell = async (page, darkEnd = false) => {
+  // The page can finish its entrance before the shared WebGL canvas mounts.
+  await page.locator('#viewCanvas').waitFor({ state: 'attached' });
   const state = await page.evaluate(() => {
     const root = document.documentElement;
     const main = document.querySelector('main');
