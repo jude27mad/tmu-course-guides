@@ -82,7 +82,7 @@ function useSheet(rootRef, titleRef, roomRef) {
     const root = rootRef.current;
     const title = titleRef.current;
     const room = roomRef.current;
-    if (!root || !title || !room || typeof ResizeObserver === 'undefined') return undefined;
+    if (!root || !title || !room) return undefined;
     let alive = true;
     const measure = () => {
       if (!alive) return;
@@ -103,14 +103,13 @@ function useSheet(rootRef, titleRef, roomRef) {
       setSheet((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
     };
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    observer.observe(title);
-    observer.observe(room);
+    // Measured once even where nothing can watch the sizes, so the deck is never left waiting to be shown.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    [root, title, room].forEach((element) => observer?.observe(element));
     document.fonts?.ready.then(measure, measure);
     return () => {
       alive = false;
-      observer.disconnect();
+      observer?.disconnect();
     };
   }, [rootRef, titleRef, roomRef]);
   return sheet;
