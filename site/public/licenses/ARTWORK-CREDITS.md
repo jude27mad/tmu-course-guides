@@ -87,5 +87,5 @@ formulae or stamped course labels were used. Responsive frames may crop the
 photographs further for their available dimensions.
 
 All six files are served locally; no third-party image request is made at runtime.
-This file covers image assets only. Existing Giats, Kairo and Atelier North code
+This file covers image assets only. Existing Giats, React Bits and Atelier North code
 credits and licence notices are retained separately.

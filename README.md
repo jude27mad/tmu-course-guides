@@ -98,7 +98,7 @@ This is an **unofficial student-built companion**, not a replacement for D2L or 
 
 - Design based on the open-source portfolio by Evangelos Giatsidis ([giats.me](https://giats.me)), used under the MIT licence. See [`site/LICENSE`](site/LICENSE).
 - Typeface: Inter Display, SIL Open Font License 1.1.
-- Signal field: Pixels71’s Kairo; pixel reveal: Kaisei Sadatoki’s Atelier North for Codrops. See [code notices and provenance](site/public/licenses/README.md).
+- The Desk's drafting-sheet heading, ribbon and course card deck, and the course passes: David Haz’s React Bits (Tech Text, Text Loop, Card Swap, Lanyard); pixel reveal: Kaisei Sadatoki’s Atelier North for Codrops. See [code notices and provenance](site/public/licenses/README.md).
 - Course photographs: Tj Holowaychuk (engineering), Jeswin Thomas (calculus) and Antoine Dautry (linear algebra), under the Unsplash License. See [individual sources and permissions](site/public/licenses/ARTWORK-CREDITS.md).
 
 ## More

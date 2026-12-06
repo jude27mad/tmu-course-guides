@@ -1,0 +1,26 @@
+.root {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.draggable {
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.text {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.measure {
+  visibility: hidden;
+  pointer-events: none;
+}

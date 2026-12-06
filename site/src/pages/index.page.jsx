@@ -8,7 +8,7 @@ import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect'
 import { useStore } from '@src/store';
 import { withBasePath } from '@src/utils/basePath';
 
-// The Desk (old index.html) on the original Home: masthead (hero), the next item
+// The Desk (old index.html): the drafting-sheet masthead with the course deck (Home), then the next item
 // across the courses (About). Layout owns the one closing companion statement.
 const seo = {
   title: DESK_TEXT.title,
@@ -43,7 +43,7 @@ function Page() {
   return (
     <>
       <CustomHead {...seo} />
-      <Home />
+      <Home desk={desk} />
       <About desk={desk} />
     </>
   );

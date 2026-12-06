@@ -19,7 +19,7 @@ The data layer every page uses. Pages import from `@src/lib` (plain functions) a
 | `science.mjs` | CHY102 / PCS211 deadline rules in the vendored target shape: due vs starts, week windows, their calendar file. |
 | `deadlines.mjs` | `deadlines`, `buckets`, `nextDeadline`, `countdown`, `weeklyChecklist`, `assessments`, `deskSnapshot`, `workList`. |
 | `assignments.mjs` | `assignmentList`, `calendarEvents`: one entry per content item and one event per dated deadline row. |
-| `weeks.mjs` | `currentTermWeek`: this Toronto day's term week and its label, or null outside the term. |
+| `weeks.mjs` | `currentTermWeek`: this Toronto day's term week and its label, or null outside the term. `TERM_WEEKS`: how many weeks the term has. |
 | `info.mjs` | `courseInfo`. |
 | `grades.mjs` | The grade calculator: `gradePlan`, `gradeStanding`, `gradeNeeded`, the TMU letter scale, mark parsing and the calculator's own saved marks. |
 | `progress.mjs` | `createProgress` (Mark done, Undo, ticks, notes, targets, subscribe). |

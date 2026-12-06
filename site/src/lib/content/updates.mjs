@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-06-desk-drafting-sheet",
+  "date": "December 6, 2026",
+  "title": "A new first screen for the Desk",
+  "text": "The Desk now opens on a drafting sheet: the name is drawn large, and you can pick up a letter to see it outlined and measured. Under it, your five courses are dealt as a deck of cards, with the course that has the next deadline in front and how long is left. Tap the front card to open its guide, or flick it away to see the next one.",
+  "items": []
+ },
+ {
   "id": "2026-11-23-course-passes",
   "date": "November 23, 2026",
   "title": "A pass for each course",
