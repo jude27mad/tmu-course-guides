@@ -3,7 +3,7 @@
  * Adapted from React Bits' Card Swap, src/content/Components/CardSwap/CardSwap.jsx at
  * a30a9da9b40a91c5672fc8cd77785719e8e5b1e6. Copyright (c) 2026 David Haz. MIT + Commons Clause;
  * see public/licenses/React-Bits-CardSwap.txt.
- * The site's changes: a CSS module; the demo's default cards, its icon dependency and its two inline colour themes are removed (the site supplies its own cards, and the colours come from its palette in the stylesheet); Pause motion (still) holds it; each card's resting place is also in the stylesheet, so the exported page shows the stack before the script runs; Enter on the stack opens the front card (onOpen) and a card can be brought forward by index (show); the stack's label is a prop.
+ * The site's changes: a CSS module; the demo's default cards, its icon dependency and its two inline colour themes are removed (the site supplies its own cards, and the colours come from its palette in the stylesheet); Pause motion (still) holds it; each card's resting place is also in the stylesheet, so the exported page shows the stack before the script runs; Enter on the stack opens the front card (onOpen) and a card can be brought forward by index (show); the up and down arrows are left to the page, so only left and right deal the stack; the stack's label is a prop.
  */
 import {
   Children,
@@ -675,11 +675,13 @@ const CardSwap = forwardRef(
       apiRef.current?.refresh();
     });
 
+    // The site's: only the sideways arrows deal the stack. Up and down stay the page's, which scrolls with them
+    // from any focused link (upstream takes all four).
     const onKeyDown = event => {
-      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      if (event.key === 'ArrowRight') {
         event.preventDefault();
         apiRef.current?.next();
-      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
         apiRef.current?.prev();
       } else if (event.key === 'Enter' && event.target === event.currentTarget && onOpen) {
