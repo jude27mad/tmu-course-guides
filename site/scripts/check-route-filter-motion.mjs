@@ -1220,7 +1220,19 @@ try {
         await page.reload();
         await ready(page);
         await position(1.02);
-        await page.waitForFunction(() => Number(document.querySelector('[data-game-discs]')?.dataset.gameDiscs) > 0);
+        // On reload WebKit can restore a scroll offset after the first scroll,
+        // leaving the footer on screen. Play the game with its stage in view.
+        await page.waitForFunction(() => {
+          const stage = document.querySelector('[data-companion-statement]')?.firstElementChild;
+          if (!stage) return false;
+          const box = stage.getBoundingClientRect();
+          if (box.bottom < innerHeight / 2 || box.top > innerHeight / 2) {
+            stage.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return false;
+          }
+          return document.querySelector('[data-companion-game]')?.dataset.active === 'true' &&
+            Number(document.querySelector('[data-game-discs]')?.dataset.gameDiscs) > 0;
+        });
         assert.equal(await page.locator('[data-game-score]').isVisible(), false, 'a saved best does not reveal the game early');
         await page.evaluate(() => {
           window.gameCelebrations = 0;
