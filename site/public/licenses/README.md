@@ -61,6 +61,24 @@ themes are removed; its cards are the site's links to the five guides, and their
 resting places are also in the stylesheet, so the exported page shows the deck
 before any script runs. No React Bits demo content, font or brand is reused.
 
+## React Bits Courses sphere
+
+The sphere of course tiles on the Courses page is adapted from David Haz's
+[Infinite Menu](https://github.com/DavidHDev/react-bits/blob/a30a9da9b40a91c5672fc8cd77785719e8e5b1e6/src/content/Components/InfiniteMenu/InfiniteMenu.jsx),
+fetched at revision `a30a9da9b40a91c5672fc8cd77785719e8e5b1e6` and checked on
+2026-12-06. The upstream MIT + Commons Clause notice applies to the adapted
+portions and is reproduced in [`React-Bits-InfiniteMenu.txt`](React-Bits-InfiniteMenu.txt).
+
+The adaptations are listed at the top of `src/components/courseSphere/InfiniteMenu.jsx`.
+In short: the styles are the site's module and the colours its palette; a tile's
+face is drawn by the page (a course's line drawing and code) instead of loaded as
+an image; the sphere keeps a tile for each course of the degree, and a tile without
+a guide is an empty outline that cannot be chosen; the component's own title,
+description and button are removed, since the page shows the facing course itself;
+Pause motion and reduced motion stop its glide; a vertical swipe still scrolls the
+page; and where WebGL2 is missing the page is its plain list of guides. No React
+Bits demo content, image, font or brand is reused.
+
 ## Atelier North pixel reveal
 
 - Project: [codrops/atelier-north](https://github.com/codrops/atelier-north).

@@ -94,7 +94,7 @@ export function watchColorScheme() {
 // page that ends light. The paper stays until the page is 480px from its start
 // or end, so a fast fling, scrolled by Safari ahead of this script, still finds
 // it in place. It steps aside sooner where a dark panel is that close (the
-// cards start 173px into /courses/): the panel shows the artwork through its
+// sphere's window starts about 150px into /courses/): the panel shows the artwork through its
 // ink, and would turn grey over the paper under the bar. The rest of every page
 // is opaque, so the paper is never seen inside a page.
 const EDGE_SWITCH = 480;

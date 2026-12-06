@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-06-courses-sphere",
+  "date": "December 6, 2026",
+  "title": "Courses is a sphere",
+  "text": "The Courses page now shows a sphere with a tile for every course of the degree: 45 in all. The five with a guide are filled in, and the rest are outlines for the courses still to come. Drag the sphere, or use the left and right arrow keys, to bring a course to the front; its next date and its pass appear beside it. Press the front tile or Open guide to open it. The same guides are listed under the sphere.",
+  "items": []
+ },
+ {
   "id": "2026-12-06-desk-drafting-sheet",
   "date": "December 6, 2026",
   "title": "A new first screen for the Desk",

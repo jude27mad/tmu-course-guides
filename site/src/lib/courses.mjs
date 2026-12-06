@@ -17,6 +17,8 @@ export function normalizeDeskCourses(value) {
   if (value.length && !ids.length) return COURSE_IDS;
   return ids.length === COURSE_IDS.length ? COURSE_IDS : ids;
 }
+/** The courses of the whole degree. The Courses page keeps a place for each; the ones above have a guide so far. */
+export const DEGREE_COURSES = 45;
 /** The math-style page copy: the old site's MTH140/MTH141 pages and the CHY102/PCS211 pages written here. */
 export const MATH_PAGE = { ...OLD_MATH_PAGE, ...SCIENCE_PAGES };
 

@@ -314,15 +314,31 @@ async function main() {
           });
         }
         if (name === 'courses' && label === 'desktop') {
-          // The Courses card is a window onto the artwork: its light bands show, and its darkest is the page's ink
-          // (the artwork is floored at it). Measured against a bare stretch of the page beside the title.
-          const card = await page.evaluate(() => {
-            const node = document.querySelector('main [class*="projects_innerContainer"]');
-            const box = node.getBoundingClientRect();
-            return { x: box.x + 8, y: box.y + 8, width: Math.min(box.width - 16, 1200), height: Math.min(innerHeight - box.y - 16, 400), edge: getComputedStyle(node).boxShadow };
+          // The Courses stage is a window onto the artwork: its light bands show, and its darkest is the page's ink
+          // (the artwork is floored at it). Measured in the window's bare stretches (above and below the facing
+          // course's words, and above and below the pass's frame) against a bare stretch of the page beside the title.
+          await page.locator('[data-courses-window][data-drawn]').waitFor();
+          const stage = await page.evaluate(() => {
+            const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+            const window = box('main [data-courses-window]');
+            const words = box('[data-courses-facing] > div');
+            const column = box('[data-courses-facing]');
+            const sphere = box('[data-courses-sphere]');
+            const frame = box('[data-courses-pass]');
+            const bottom = Math.min(window.bottom, innerHeight) - 8;
+            const bare = [
+              { x: column.left + 8, y: window.top + 60, width: column.width - 16, height: words.top - 12 - (window.top + 60) },
+              { x: column.left + 8, y: words.bottom + 12, width: column.width - 16, height: bottom - (words.bottom + 12) },
+              { x: sphere.right + 8, y: window.top + 8, width: window.right - sphere.right - 16, height: frame.top - 8 - (window.top + 8) },
+              { x: sphere.right + 8, y: frame.bottom + 8, width: window.right - sphere.right - 16, height: bottom - (frame.bottom + 8) },
+            ].filter((area) => area.width >= 40 && area.height >= 24);
+            return { bare, edge: getComputedStyle(document.querySelector('main [data-courses-window]')).boxShadow };
           });
-          assert.ok(card.edge.startsWith(`${rgb(DARK.windowEdge)} 0px 0px 0px 1px inset`), `the Courses window's edge: ${card.edge}`);
-          const inside = await levels(page, { x: card.x, y: card.y, width: card.width, height: card.height });
+          assert.ok(stage.edge.startsWith(`${rgb(DARK.windowEdge)} 0px 0px 0px 1px inset`), `the Courses window's edge: ${stage.edge}`);
+          assert.ok(stage.bare.length >= 3, `bare stretches of the window to measure: ${JSON.stringify(stage.bare)}`);
+          const measured = [];
+          for (const area of stage.bare) measured.push(await levels(page, area));
+          const inside = { low: Math.min(...measured.map((level) => level.low)), high: Math.max(...measured.map((level) => level.high)) };
           const bare = await levels(page, { x: 700, y: 120, width: 600, height: 60 });
           assert.ok(Math.abs(inside.low - bare.low) <= 2, `the window's darkest (${inside.low}) is the page's ink (${bare.low})`);
           assert.ok(inside.high >= bare.high + 12, `the window shows the artwork's light (${inside.high} against ${bare.high})`);
