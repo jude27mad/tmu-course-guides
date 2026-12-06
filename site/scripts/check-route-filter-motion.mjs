@@ -765,51 +765,67 @@ try {
           'scrolling and toolbar resizing retain animation state without position-only canvas updates');
         return evidence;
       });
-      if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-directory-continuous-swing`, async (page) => {
+      // The Courses page hangs one pass beside its sphere: as the facing course changes, the next course's pass
+      // takes over on the same lanyard, with a drawn pass in the frame at every frame.
+      if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-courses-pass-one-lanyard`, async (page) => {
         await page.goto(base + 'courses/');
         await ready(page);
-        await page.locator('[data-badge-rendered="true"]').first().waitFor();
-        const samples = await page.evaluate(async () => {
-          const element = document.querySelector('[data-badge-instance="directory-cen100"]');
+        await page.locator('[data-courses-window][data-drawn]').waitFor();
+        await page.locator('[data-courses-pass]').scrollIntoViewIfNeeded();
+        await page.locator('[data-courses-pass] [data-badge-rendered="true"]').first().waitFor();
+        const courses = ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211'];
+        const first = await page.evaluate(() => {
+          const frame = document.querySelector('[data-courses-pass]');
+          const element = frame.querySelector('[data-course-badge]');
           let fiber = element[Object.keys(element).find(key => key.startsWith('__reactFiber$'))];
           while (fiber && !fiber.memoizedProps?.value?.register) fiber = fiber.return;
           const registry = fiber.memoizedProps.value;
-          const entries = registry.getState().entries.filter(entry => entry.id.startsWith('directory-'));
+          const mine = () => registry.getState().entries.filter(entry => entry.id.startsWith('courses-facing-'));
           const keys = ['fixed', 'j1', 'j2', 'j3', 'card'];
-          const bodies = keys.map(key => entries[0].body[key].current);
-          const scroller = document.documentElement.dataset.scrollMode === 'document' ? window : document.querySelector('main');
-          const scrollTop = scroller === window ? scrollY : scroller.scrollTop;
-          const centres = entries.map(entry => {
-            const clip = entry.element.closest('[data-badge-clip]').getBoundingClientRect();
-            return Math.max(0, scrollTop + clip.top + clip.height / 2 - innerHeight / 2);
-          });
+          const bodies = keys.map(key => mine()[0].body[key].current);
           const records = [];
-          for (let frame = 0; frame <= 120; frame++) {
-            const progress = frame <= 60 ? frame / 60 : (120 - frame) / 60;
-            scroller.scrollTo(0, centres[0] + (centres.at(-1) - centres[0]) * progress);
-            await new Promise(requestAnimationFrame);
-            const current = registry.getState().entries.filter(entry => entry.id.startsWith('directory-'));
+          let sampling = true;
+          const sample = () => {
+            if (!sampling) return;
+            const current = mine();
             const anchor = bodies[0].translation();
             const card = bodies[4].translation();
             const velocity = bodies[4].linvel();
-            records.push({ frame, x: card.x - anchor.x, velocity: [velocity.x, velocity.y, velocity.z],
-              same: current.every(entry => keys.every((key, i) => entry.body[key].current === bodies[i] && bodies[i].isValid())),
-              shown: current.filter(entry => {
-                const clip = entry.element.closest('[data-badge-clip]').getBoundingClientRect();
-                return clip.top < innerHeight / 2 && clip.bottom > innerHeight / 2;
-              }).map(entry => entry.courseId) });
-          }
-          return records;
+            records.push({ x: card.x - anchor.x, velocity: [velocity.x, velocity.y, velocity.z], mounted: current.map(entry => entry.courseId),
+              same: current.length > 0 && current.every(entry => keys.every((key, i) => entry.body[key].current === bodies[i] && bodies[i].isValid())),
+              drawn: frame.querySelectorAll('[data-course-badge][data-badge-rendered="true"]').length, shown: frame.dataset.coursesPass });
+            requestAnimationFrame(sample);
+          };
+          requestAnimationFrame(sample);
+          window.coursesPassSamples = () => { sampling = false; return records; };
+          return frame.dataset.coursesPass;
         });
-        await writeFile(path.join(report, `${label}-directory-continuous-swing.json`), JSON.stringify(samples));
-        assert.ok(samples.every(sample => sample.same), 'every directory window reads the same live bodies through both scroll directions');
-        assert.ok(samples.every(sample => [sample.x, ...sample.velocity].every(Number.isFinite)), 'the shared pose and momentum remain finite');
-        for (const frames of [samples.slice(0, 61), samples.slice(60)]) {
-          assert.deepEqual([...new Set(frames.flatMap(sample => sample.shown))].sort(), ['cen100', 'chy102', 'mth140', 'mth141', 'pcs211'], 'cross every course in each direction');
+        assert.ok(courses.includes(first), `a course faces the front: ${first}`);
+        await page.locator('[data-courses-sphere] [role="group"]').focus();
+        const order = [first];
+        for (let step = 0; step < courses.length; step++) {
+          const next = courses[(courses.indexOf(order.at(-1)) + 1) % courses.length];
+          await page.keyboard.press('ArrowRight');
+          await page.waitForFunction((want) => {
+            const frame = document.querySelector('[data-courses-pass]');
+            const passes = frame.querySelectorAll('[data-course-badge]');
+            return document.querySelector('[data-courses-facing]').dataset.coursesFacing === want && frame.dataset.coursesPass === want
+              && passes.length === 1 && passes[0].dataset.courseBadge === want && passes[0].dataset.badgeRendered === 'true';
+          }, next);
+          order.push(next);
         }
-        assert.ok(Math.max(...samples.map(sample => sample.x)) - Math.min(...samples.map(sample => sample.x)) > 0.01, 'the continuous rig is swinging');
+        const samples = await page.evaluate(() => window.coursesPassSamples());
+        await writeFile(path.join(report, `${label}-courses-pass-one-lanyard.json`), JSON.stringify(samples));
+        assert.equal(order.at(-1), first, 'the sideways arrow goes round every course and back');
+        assert.ok(samples.length > 30, `sampled every frame: ${samples.length}`);
+        assert.ok(samples.every(sample => sample.same), 'every course\'s pass hangs on the same live bodies');
+        assert.ok(samples.every(sample => [sample.x, ...sample.velocity].every(Number.isFinite)), 'the shared pose and momentum remain finite');
+        assert.ok(samples.every(sample => sample.drawn >= 1), 'a drawn pass is in the frame at every frame, also while the course changes');
+        assert.ok(samples.every(sample => sample.mounted.length <= 2), 'at most the pass on show and the one taking over');
+        assert.deepEqual([...new Set(samples.map(sample => sample.shown))].sort(), [...courses].sort(), 'the pass wore every course');
         await assertPageWidth(page);
-        return { frames: samples.length, courses: 5, directions: 2 };
+        await page.screenshot({ path: path.join(report, `${label}-courses-pass-one-lanyard.png`) });
+        return { frames: samples.length, courses: courses.length, order };
       });
       if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-badge-rapid-scroll`, async (page) => {
         const routes = [];

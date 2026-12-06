@@ -4,7 +4,7 @@
 //      is allowed only in Schedule-X's own
 //      calendar theme (its dialog shadows and --sx-* shadow variables); those third-party hits are listed in
 //      the report, not failed.
-//   2. In Chromium as a 390 px phone: the five course cards are identical, the pills, round button and
+//   2. In Chromium as a 390 px phone: the Courses page's five guide cards are identical, the pills, round button and
 //      countdown follow the palette, the MENU pill leaves with the header, the accent stays on
 //      small elements, and no page shows an old colour, a yellow or a second accent.
 //   3. Screenshots of the Desk (badges, course cards), the course list and the five course pages; 01–12 are named as
@@ -181,23 +181,46 @@ async function checkBrowser(site) {
     assert.ok(pillFits(state), `MENU pill on light: ${JSON.stringify(state)}`);
   };
 
-  const courseCards = async () => {
-    const cards = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('[data-badge-instance^="directory-"]'), (badge) => {
-        const fallback = badge.querySelector('[data-badge-fallback]');
-        const panel = badge.closest('a').querySelector('[data-badge-backing]');
-        return { course: badge.dataset.courseBadge, background: getComputedStyle(badge.parentElement).backgroundColor,
-          fallback: getComputedStyle(fallback).backgroundColor, ink: getComputedStyle(fallback).color, panel: getComputedStyle(panel).backgroundColor };
-      }),
-    );
-    assert.deepEqual(cards.map(card => card.course), ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211']);
-    for (const card of cards) {
-      assert.deepEqual({ background: card.background, fallback: card.fallback, ink: card.ink, panel: card.panel },
-        { background: 'rgba(0, 0, 0, 0)', fallback: CARD, ink: INK, panel: INK }, `course badge ${card.course}`);
-      await scrollTo(`[data-badge-instance="directory-${card.course}"]`, -160);
-      await page.locator(`[data-badge-instance="directory-${card.course}"][data-badge-rendered="true"]`).waitFor();
-      await shot(`directory-badge-${card.course}`);
+  // The Courses page: the sphere's window (tinted with the ink), one pass in its frame for the course facing the
+  // front, and under it the five guides as cards that differ only in their text.
+  const coursesPage = async () => {
+    await page.locator('[data-courses-window][data-drawn]').waitFor();
+    await page.locator('[data-courses-pass] [data-badge-rendered="true"]').waitFor();
+    const found = await page.evaluate(() => {
+      const paint = (node) => {
+        const style = getComputedStyle(node);
+        return [style.backgroundColor, style.color, style.boxShadow, style.borderRadius, style.fontSize, style.fontWeight].join(' | ');
+      };
+      const badges = Array.from(document.querySelectorAll('[data-courses-pass] [data-course-badge]'));
+      const fallback = badges[0]?.querySelector('[data-badge-fallback]');
+      return {
+        facing: document.querySelector('[data-courses-facing]')?.getAttribute('data-courses-facing'),
+        passes: badges.map((badge) => badge.dataset.courseBadge),
+        pass: badges[0] && { background: getComputedStyle(badges[0].parentElement).backgroundColor, fallback: getComputedStyle(fallback).backgroundColor, ink: getComputedStyle(fallback).color },
+        panel: getComputedStyle(document.querySelector('[data-courses-window] [data-badge-backing]')).backgroundColor,
+        count: document.querySelector('[data-courses-window] p')?.textContent,
+        cards: Array.from(document.querySelectorAll('[data-courses-list] a'), (link) => ({
+          course: link.getAttribute('href').split('/').filter(Boolean).pop(),
+          background: getComputedStyle(link).backgroundColor,
+          ink: getComputedStyle(link).color,
+          paint: [paint(link), ...Array.from(link.children, paint)],
+        })),
+      };
+    });
+    const courses = ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211'];
+    assert.equal(found.count, '5 of 45 courses');
+    assert.ok(courses.includes(found.facing), `a course faces the front: ${found.facing}`);
+    assert.deepEqual(found.passes, [found.facing], 'one pass, the facing course\'s');
+    assert.deepEqual({ ...found.pass, panel: found.panel }, { background: 'rgba(0, 0, 0, 0)', fallback: CARD, ink: INK, panel: INK }, `the pass and its window (${found.facing})`);
+    assert.deepEqual(found.cards.map((card) => card.course), courses);
+    for (const card of found.cards) {
+      assert.deepEqual([card.background, card.ink], [CARD, INK], `guide card ${card.course}`);
+      assert.deepEqual(card.paint, found.cards[0].paint, `guide card ${card.course} is drawn as the first is`);
     }
+    await scrollTo('[data-courses-pass]', -160);
+    await shot(`courses-pass-${found.facing}`);
+    await scrollTo('[data-courses-list]', -120);
+    await shot('courses-guide-cards');
   };
 
   const pills = async () => {
@@ -288,7 +311,7 @@ async function checkBrowser(site) {
     await check('Desk: MENU does not cover the badge window', () => menuLeavesContent('[class*="about_imageContainer"]'));
     await check('Desk: the MENU pill is ink again back on the light page', menuOnLight);
     await check('Desk: no duplicated course directories or photographs', async () => {
-      assert.equal(await page.locator('[data-badge-instance^="directory-"], [data-course-artwork]').count(), 0);
+      assert.equal(await page.locator('[data-courses-stage], [data-courses-list], [data-badge-instance^="courses-facing-"], [data-course-artwork]').count(), 0);
       assert.ok(await page.locator('[data-badge-instance="desk-next"]').count() <= 1);
       assert.ok(await page.getByRole('link', { name: 'ALL COURSES', exact: true }).count());
     });
@@ -335,7 +358,7 @@ async function checkBrowser(site) {
 
     await visit('courses/');
     await shot('08-courses-page');
-    await check('Courses: the five course cards are identical apart from their text', courseCards);
+    await check('Courses: one pass for the facing course, and five guide cards identical apart from their text', coursesPage);
     await check('Courses: the MENU pill is ink on the light page', menuOnLight);
     await check('Courses: only palette colours', () => sweep('Courses'));
 

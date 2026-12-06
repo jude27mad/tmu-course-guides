@@ -144,7 +144,7 @@ function Navbar() {
     };
     // Pages that end in the dark footer continue it below their end; course
     // pages end light. The top of every page is light, but a dark panel can
-    // start close to it (the cards on /courses/). Also run straight from the
+    // start close to it (the sphere's window on /courses/). Also run straight from the
     // scroll event, so a route change's reset to the top paints with its paper.
     // Only the document scroll mode (iPhone, iPad) reaches under browser bars.
     const edges = () => {

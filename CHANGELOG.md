@@ -2,6 +2,17 @@
 
 Latest first. Students see course changes under **Course updates** in each guide's Guide tools, and website changes on the **Website updates** page. Older entries record the behaviour at the time; later releases supersede them.
 
+## Unreleased — The Courses sphere
+
+- **Courses is a sphere.** The five stacked cards, each with its own hanging pass, are replaced by one window holding a sphere with a tile for every course of the degree: 45. The five courses with a guide are filled in, each with its pass's line drawing and its code; the other 40 are empty outlines, to be filled as guides are added ("5 of 45 courses").
+- **The facing course.** The course with the next deadline faces the front first, in TMU Blue. Drag the sphere, press another course's tile, or use the left and right arrow keys to turn it; it always comes to rest on a course with a guide. Beside it are that course's next date, name and summary, and an Open guide link. Pressing the front tile, or Enter, opens the guide too.
+- **One pass, not five.** A single pass hangs beside the sphere and wears the facing course's face. When the course changes, the next course's pass is hung on the same lanyard behind the one on show and takes over once it has drawn, so the pass keeps its swing and the frame is never empty. It can still be pulled. Each course page keeps its own pass, and the Desk keeps the pass for the next deadline.
+- **The plain list.** Under the window, every guide is a card with its next date, code, name and summary. That list is the whole page without JavaScript, in the exported HTML, and where WebGL 2 is unavailable or lost: no empty window and no pass are shown then.
+- **Touch, keys and motion.** A vertical swipe over the sphere scrolls the page and a sideways one turns it; the up and down arrows stay the page's. Pause motion and reduced motion turn the sphere without its glide or its opening spin.
+- **Dark mode.** The window is edged like every window and shows the artwork untinted; the tiles are the ink with hairline outlines, and the facing tile is the one filled shape.
+- **How.** React Bits' Infinite Menu (MIT with the Commons Clause, revision `a30a9da9b40a91c5672fc8cd77785719e8e5b1e6`) is adapted in `src/components/courseSphere/`: the faces are drawn by the page as coverage and coloured from the palette, tiles without an item are outlines that cannot be chosen, its own title and button are removed, and it reports the facing item to the page. Its notice is `public/licenses/React-Bits-InfiniteMenu.txt`. `DEGREE_COURSES` (45) is new in `src/lib/courses.mjs`. `pages/components/projects/` (CourseCards and its stylesheet) is removed.
+- `tests/courses-page.test.mjs` covers the tile faces, the touch filter, the course line and the page's no-WebGL rules. The Pages checks follow the new page: the dark-mode check measures the window's bare stretches, the palette check compares the five guide cards and the one pass, and the motion check steps through every course and requires the same live lanyard and a drawn pass in every frame.
+
 ## Unreleased — The Desk's drafting sheet
 
 - **The Desk has a new first screen.** The grid of moving squares, the signal field behind it and the scrolling strip of course names are replaced by a drafting sheet with the term's course cards dealt under it (beside it on a wide screen). The sheet line gives the term and its week ("Week 13 of 16").
