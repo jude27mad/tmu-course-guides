@@ -87,7 +87,12 @@ export function assemble({ out, dest, base }) {
   if (!existsSync(join(out, 'index.html'))) throw new Error(`${out} has no index.html: run \`next build\` first.`);
   if (existsSync(dest) && readdirSync(dest).length) throw new Error(`${dest} is not empty; refusing to write into it.`);
   cpSync(out, dest, { recursive: true });
-  const forwarders = planForwarders({ base, routes: exportedRoutes(out) });
+  const routes = exportedRoutes(out);
+  const forwarders = planForwarders({ base, routes });
+  const root = `https://jude27mad.github.io${normalizeBase(base)}/`;
+  const addresses = [root, ...routes.map((route) => `${root}${encodeURIComponent(route)}/`)];
+  const entries = addresses.map((address) => `  <url><loc>${address}</loc></url>`).join('\n');
+  writeFileSync(join(dest, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`);
   for (const { file, dest: to } of forwarders) {
     const path = join(dest, file);
     if (existsSync(path)) throw new Error(`The export already has ${file}; a forwarder would replace it.`);
@@ -131,6 +136,7 @@ export function checkSite({ dir, base }) {
     bytes += stat.size;
     if (!stat.isFile() || !file.endsWith('.html')) continue;
     const html = readFileSync(path, 'utf8');
+    if (/^google[0-9a-f]+\.html$/.test(file) && html === `google-site-verification: ${file}`) continue;
     if (html.includes('id="__NEXT_DATA__"')) {
       if (!html.includes(`"${root}/_next/static/`)) problems.push(`${file} was not built for ${root || '/'}.`);
       if (html.includes(`${root}/next/`)) problems.push(`${file} links to the old /next/ preview.`);

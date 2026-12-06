@@ -353,6 +353,18 @@ async function checkLive(url, buildId) {
       console.log(`FAIL ${name}\n     ${error.message}`);
     }
   };
+  await expect('Google ownership verification file is public', async () => {
+    const file = 'google3912a738200fdbdf.html';
+    const response = await fetch(fresh(file));
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), `google-site-verification: ${file}`);
+  });
+  await expect('sitemap lists every public page', async () => {
+    const response = await fetch(fresh('sitemap.xml'));
+    assert.equal(response.status, 200);
+    const urls = [...(await response.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+    assert.deepEqual(urls.sort(), PAGES.map(([page]) => new URL(page, site).href).sort());
+  });
   const path = new URL(site).pathname;
   for (const [page] of PAGES) {
     await expect(`/${page} is the new design`, async () => {
