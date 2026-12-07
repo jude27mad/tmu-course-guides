@@ -3,7 +3,7 @@
  * Adapted from React Bits' Infinite Menu, src/content/Components/InfiniteMenu/InfiniteMenu.jsx at
  * a30a9da9b40a91c5672fc8cd77785719e8e5b1e6. Copyright (c) 2026 David Haz. MIT + Commons Clause;
  * see public/licenses/React-Bits-InfiniteMenu.txt.
- * The site's changes: a CSS module; each face is drawn by the page in its own colours (drawItem) instead of loaded as an image, on a tile of the items' proportions (itemAspect), in its own layer of a texture array, the faces together within 2048 x 2048 texels; the window's shade, the empty tiles' outlines and the faces' rim are the site's palette (colors); one tile per item in order, the remaining tiles being empty outlines that cannot face the front, be pressed or be stepped to; the built-in title, description and button are removed, since the page shows the facing item itself; Pause motion (still) stops the glide, the intro and autoplay; only the left and right arrows turn the sphere and a vertical swipe still scrolls the page; nothing is opened from here (onItemClick is the page's); the first item to face the front is a prop (lead); where WebGL2 is missing or lost the component removes itself (onLost), and onReady reports the first frame; a tile's number is rounded in the shader before it picks its face; the context is released when the component leaves the page; a pen waits, as a finger does, to learn whether its stroke is the page's; a mouse whose release went elsewhere lets go; a press counts anywhere on a tile's rounded rectangle; and a turn asked for while the sphere is out of sight is made at once.
+ * The site's changes: a CSS module; each face is drawn by the page in its own colours (drawItem) instead of loaded as an image, on a tile of the items' proportions (itemAspect), in its own layer of a texture array, the faces together within 2048 x 2048 texels; the window's shade, the empty tiles' outlines and the faces' rim are the site's palette (colors); one tile per item in order, the remaining tiles being empty outlines that cannot face the front, be pressed or be stepped to; the built-in title, description and button are removed, since the page shows the facing item itself; Pause motion (still) stops the glide, the intro and autoplay; only the left and right arrows turn the sphere and a vertical swipe still scrolls the page; nothing is opened from here (onItemClick is the page's); the first item to face the front is a prop (lead); where WebGL2 is missing or lost the component removes itself (onLost), and onReady reports the first frame; a tile's number is rounded in the shader before it picks its face; the context is released when the component leaves the page; a pen waits, as a finger does, to learn whether its stroke is the page's; a mouse whose release went elsewhere lets go; a press counts anywhere on a tile's rounded rectangle, and where tiles overlap it is the one drawn on top; a face that cannot be printed leaves the page its list; and a turn asked for while the sphere is out of sight is made at once.
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -408,14 +408,24 @@ const InfiniteMenu = ({
       gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, atlas.width, atlas.height, total, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       const ctx = atlas.canvas.getContext('2d');
       const draw = callbacksRef.current.drawItem;
-      if (ctx && draw) {
-        list.forEach((item, index) => {
-          ctx.clearRect(0, 0, atlas.width, atlas.height);
-          ctx.save();
-          draw(ctx, item, atlas.width, atlas.height, index);
-          ctx.restore();
-          gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, index, atlas.width, atlas.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
-        });
+      // A face that cannot be printed (a browser without a drawing call the page uses) stops the sphere, as a lost
+      // context does, and the page shows its list instead.
+      try {
+        if (ctx && draw) {
+          list.forEach((item, index) => {
+            ctx.clearRect(0, 0, atlas.width, atlas.height);
+            ctx.save();
+            draw(ctx, item, atlas.width, atlas.height, index);
+            ctx.restore();
+            gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, index, atlas.width, atlas.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
+          });
+        }
+      } catch (error) {
+        alive = false;
+        cancelAnimationFrame(raf);
+        clearTimeout(timer);
+        giveUp('unavailable');
+        return;
       }
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
       // A redrawn face (a typeface arriving) leaves the sphere where it is; only a different number of items lays
@@ -520,7 +530,7 @@ const InfiniteMenu = ({
         return [(point[0] * scale) / (depth * span), (point[1] * scale) / (depth * span)];
       };
       let best = -1;
-      let bestDistance = Infinity;
+      let bestZ = -Infinity;
       for (let i = 0; i < state.tiles.length; i++) {
         // The site's: an empty tile takes no press.
         if (state.assign[i] < 0) continue;
@@ -546,9 +556,10 @@ const InfiniteMenu = ({
         const qx = Math.abs((px * vy - py * vx) / det) * itemAspect - (itemAspect - corner);
         const qy = Math.abs((ux * py - uy * px) / det) - (1 - corner);
         if (Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) > corner) continue;
-        const distance = Math.hypot(px, py);
-        if (distance < bestDistance) {
-          bestDistance = distance;
+        // The site's: where tiles overlap, the press is the one drawn on top, the one nearer the front (upstream takes
+        // the nearest middle, which can be a tile hidden underneath).
+        if (c[2] > bestZ) {
+          bestZ = c[2];
           best = i;
         }
       }

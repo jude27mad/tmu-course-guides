@@ -10,7 +10,7 @@ import { BADGE } from '../../lib/palette.mjs';
 // in its half-height, the sphere's measure of a tile.
 export const CARD_ASPECT = CARD_WIDTH / CARD_HEIGHT;
 export const CARD_ROUNDNESS = 34 / (CARD_HEIGHT / 2);
-// The slot the lanyard's clip goes through, as the stand-in prints it.
+// The slot the lanyard's clip goes through, as the stand-in prints it: a bar with round ends.
 const SLOT = { x: 202, y: 31, width: 108, height: 22, radius: 11 };
 // The typefaces the card is printed in (its print lines' weights).
 export const CARD_FONTS = [750, 650, 600, 550].map((weight) => `${weight} 32px ${PRINT_FONT}`);
@@ -35,9 +35,12 @@ export function drawCourseCard(ctx, look, width, height) {
   ctx.scale(width / CARD_WIDTH, height / CARD_HEIGHT);
   ctx.fillStyle = look.background;
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  // Its round ends are arcs: some browsers that draw the sphere (Safari 15) have no roundRect.
   ctx.fillStyle = look.strap;
   ctx.beginPath();
-  ctx.roundRect(SLOT.x, SLOT.y, SLOT.width, SLOT.height, SLOT.radius);
+  ctx.arc(SLOT.x + SLOT.radius, SLOT.y + SLOT.radius, SLOT.radius, Math.PI / 2, (3 * Math.PI) / 2);
+  ctx.arc(SLOT.x + SLOT.width - SLOT.radius, SLOT.y + SLOT.radius, SLOT.radius, -Math.PI / 2, Math.PI / 2);
+  ctx.closePath();
   ctx.fill();
   ctx.fillStyle = look.color;
   ctx.globalAlpha = 0.36;
