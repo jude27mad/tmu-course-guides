@@ -1,58 +1,89 @@
-// The face of a course's tile on the Courses sphere: the line drawing from its pass over its code. It is drawn as
-// coverage only (how much ink, in the palette's white): the sphere colours the tile itself, so a tile turning to
-// face the front can change colour without being drawn again. Relative imports: the unit tests load this in Node.
-import { PRINT_FONT, subjectArt } from '../courseBadge/badgePrint.mjs';
-import { TOKENS } from '../../lib/palette.mjs';
+// The face of a course's tile on the Courses sphere: the course's pass card, printed as its pass prints it. The
+// layout is the pass's own (badgePrint.mjs), the one its 3D texture (badgeTextures.js) and its stand-in without
+// WebGL (StaticPass.jsx) are printed from. The dark-mode rim is the sphere's hairline round the tile, not printed
+// here. Relative imports: the unit tests load this in Node.
+import { DRAWING, FONT_MARGIN, FOOTER_Y, PRINT_FONT, TEXT_WIDTH, printLines, subjectArt } from '../courseBadge/badgePrint.mjs';
+import { CARD_HEIGHT, CARD_WIDTH } from '../courseBadge/badgeRim.mjs';
+import { BADGE } from '../../lib/palette.mjs';
 
-// The face's own units: a square of 512, the drawing's 400 x 180 artboard across its upper half.
-const FACE = 512;
-const MARGIN = 56;
-const ART = { width: 400, top: 96 };
-const CODE = { baseline: 428, size: 96, weight: 750 };
-// The pass prints its drawing a quarter the size of a facing tile's, so the tile's lines are drawn heavier.
-const HEAVIER = 1.3;
+// The card's proportions, and how round its corners are (34 card units, as its rim is drawn in badgeTextures.js)
+// in its half-height, the sphere's measure of a tile.
+export const CARD_ASPECT = CARD_WIDTH / CARD_HEIGHT;
+export const CARD_ROUNDNESS = 34 / (CARD_HEIGHT / 2);
+// The slot the lanyard's clip goes through, as the stand-in prints it.
+const SLOT = { x: 202, y: 31, width: 108, height: 22, radius: 11 };
+// The typefaces the card is printed in (its print lines' weights).
+export const CARD_FONTS = [750, 650, 600, 550].map((weight) => `${weight} 32px ${PRINT_FONT}`);
 
-export const TILE_FONT = `${CODE.weight} ${CODE.size}px ${PRINT_FONT}`;
+// What a course's pass prints: its code and name over its drawing, and its next deadline in the blue strip, worded
+// as CourseBadge.jsx words it once the saved state has been read.
+export function cardLook(course, date) {
+  return {
+    ...BADGE,
+    code: course.code,
+    name: course.name,
+    nextLabel: date ? 'NEXT DEADLINE' : 'COURSE GUIDE',
+    nextValue: date || 'No upcoming deadlines',
+  };
+}
 
-export function drawCourseTile(ctx, course, size) {
-  const room = FACE - 2 * MARGIN;
+// The date a pass prints for a course's next deadline (its day, or when it is, such as "Date pending"), or ''.
+export const nextDate = (next) => next?.dateLabel || next?.when || '';
+
+export function drawCourseCard(ctx, look, width, height) {
   ctx.save();
-  ctx.scale(size / FACE, size / FACE);
-  ctx.fillStyle = TOKENS.onAccent;
-  ctx.strokeStyle = TOKENS.onAccent;
+  ctx.scale(width / CARD_WIDTH, height / CARD_HEIGHT);
+  ctx.fillStyle = look.background;
+  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  ctx.fillStyle = look.strap;
+  ctx.beginPath();
+  ctx.roundRect(SLOT.x, SLOT.y, SLOT.width, SLOT.height, SLOT.radius);
+  ctx.fill();
+  ctx.fillStyle = look.color;
+  ctx.globalAlpha = 0.36;
+  ctx.fillRect(FONT_MARGIN, 132, CARD_WIDTH - 2 * FONT_MARGIN, 2);
+  ctx.globalAlpha = 1;
+
+  ctx.save();
+  ctx.translate(DRAWING.x, DRAWING.y);
+  ctx.scale(DRAWING.scale, DRAWING.scale);
+  ctx.fillStyle = look.accent;
+  ctx.strokeStyle = look.accent;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-
-  ctx.save();
-  ctx.translate(MARGIN, ART.top);
-  ctx.scale(room / ART.width, room / ART.width);
-  subjectArt(course.code).forEach((layer) => {
+  subjectArt(look.code).forEach((layer) => {
     const outline = new Path2D(layer.path);
     ctx.globalAlpha = layer.opacity ?? 1;
     if (layer.fill) {
       ctx.fill(outline);
     } else {
-      ctx.lineWidth = layer.weight * HEAVIER;
+      ctx.lineWidth = layer.weight;
       ctx.stroke(outline);
     }
   });
   ctx.restore();
 
   ctx.globalAlpha = 1;
-  ctx.font = TILE_FONT;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  const { width } = ctx.measureText(course.code);
-  ctx.translate(MARGIN, CODE.baseline);
-  if (width > room) ctx.scale(room / width, 1);
-  ctx.fillText(course.code, 0, 0);
+  ctx.fillStyle = look.accent;
+  ctx.fillRect(0, FOOTER_Y, CARD_WIDTH, CARD_HEIGHT - FOOTER_Y);
+  printLines(look).forEach((line) => {
+    ctx.fillStyle = line.ink;
+    ctx.textAlign = line.end ? 'right' : 'left';
+    ctx.font = `${line.weight} ${line.size}px ${PRINT_FONT}`;
+    const { width: measured } = ctx.measureText(line.text);
+    ctx.save();
+    ctx.translate(line.x, line.y);
+    if (measured) ctx.scale((line.fitWidth ?? Math.min(measured, TEXT_WIDTH)) / measured, 1);
+    ctx.fillText(line.text, 0, 0);
+    ctx.restore();
+  });
   ctx.restore();
 }
 
-// The code's typeface, so a tile drawn before it arrived can be drawn again. Resolves either way.
-export async function loadTileFont() {
+// The card's typefaces, so cards printed before they arrived can be printed again. Resolves either way.
+export async function loadCardFonts() {
   try {
-    if (typeof document !== 'undefined' && document.fonts?.load) await document.fonts.load(TILE_FONT, 'CEN100');
+    if (typeof document !== 'undefined' && document.fonts?.load) await Promise.all(CARD_FONTS.map((font) => document.fonts.load(font, 'CEN100 Engineering Wed Oct 21')));
   } catch (error) {
     // The system typeface stands in.
   }

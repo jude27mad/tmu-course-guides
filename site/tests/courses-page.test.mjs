@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { COURSES, COURSE_IDS, DEGREE_COURSES } from '../src/lib/index.js';
-import { TILE_FONT, drawCourseTile, loadTileFont } from '../src/components/courseSphere/courseTile.mjs';
+import { CARD_ASPECT, CARD_FONTS, CARD_ROUNDNESS, cardLook, drawCourseCard, loadCardFonts, nextDate } from '../src/components/courseSphere/courseTile.mjs';
+import { CARD_HEIGHT, CARD_WIDTH } from '../src/components/courseBadge/badgeRim.mjs';
+import { FOOTER_Y, printLines } from '../src/components/courseBadge/badgePrint.mjs';
 import { claimSphereTouch, isSphereTouch } from '../src/components/courseSphere/sphereTouch.mjs';
 import { NO_DEADLINES, kickerFor } from '../src/pages/components/courses/kicker.mjs';
 import { createTouchScrollFilter } from '../src/utils/touch-scroll.mjs';
-import { TOKENS } from '../src/lib/palette.mjs';
+import { BADGE, TOKENS } from '../src/lib/palette.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
@@ -67,7 +69,7 @@ function recorder(textWidth) {
   return { calls, context };
 }
 
-test("a course tile's face is the pass's line drawing over the course code, as white coverage", async () => {
+test("a course's tile is its pass's card, printed from the pass's own layout and worded as the pass words it", async () => {
   const had = globalThis.Path2D;
   globalThis.Path2D = class {
     constructor(outline) {
@@ -75,39 +77,51 @@ test("a course tile's face is the pass's line drawing over the course code, as w
     }
   };
   try {
+    const course = { code: 'CEN100', name: 'Introduction to Engineering' };
+    const look = cardLook(course, 'Mon Dec 7');
+    assert.deepEqual(look, { ...BADGE, code: 'CEN100', name: 'Introduction to Engineering', nextLabel: 'NEXT DEADLINE', nextValue: 'Mon Dec 7' });
+    assert.equal(cardLook(course, '').nextLabel, 'COURSE GUIDE');
+    assert.equal(cardLook(course, '').nextValue, 'No upcoming deadlines');
+    // The date is the one the pass prints: the deadline's day, or when it is.
+    assert.equal(nextDate({ dateLabel: 'Mon Dec 7', when: 'Mon Dec 7 · 3:00 PM Toronto' }), 'Mon Dec 7');
+    assert.equal(nextDate({ when: 'Date pending' }), 'Date pending');
+    assert.equal(nextDate(null), '');
+    // The pass words it the same way once the saved state has been read (CourseBadge.jsx).
+    const badge = await read('../src/components/courseBadge/CourseBadge.jsx');
+    assert.match(badge, /nextLabel: ready && \(next\?\.dateLabel \|\| next\?\.when\) \? 'NEXT DEADLINE' : 'COURSE GUIDE',/);
+    assert.match(badge, /nextValue: ready \? next\?\.dateLabel \|\| next\?\.when \|\| 'No upcoming deadlines' : 'Open guide',/);
+
     const { calls, context } = recorder(300);
-    drawCourseTile(context, { code: 'CEN100' }, 256);
+    drawCourseCard(context, look, 256, 360);
     assert.deepEqual(calls[0], ['save']);
-    assert.deepEqual(calls[1], ['scale', 0.5, 0.5], 'the face is laid out on 512 units and scaled to its cell');
-    const colours = calls.filter(([kind, key]) => kind === 'set' && (key === 'fillStyle' || key === 'strokeStyle')).map(([, , value]) => value);
-    assert.deepEqual([...new Set(colours)], [TOKENS.onAccent], 'coverage only: the sphere colours the tile');
-    const drawn = calls.filter(([kind]) => kind === 'fill' || kind === 'stroke');
+    assert.deepEqual(calls[1], ['scale', 256 / CARD_WIDTH, 360 / CARD_HEIGHT], "the card is laid out in the pass's units and scaled to its tile");
+    assert.deepEqual(calls[2], ['set', 'fillStyle', BADGE.background]);
+    assert.deepEqual(calls[3], ['fillRect', 0, 0, CARD_WIDTH, CARD_HEIGHT], 'the stock runs to the edge (the sphere rounds the corners)');
+    assert.ok(calls.some(([kind, ...args]) => kind === 'roundRect' && args.join() === '202,31,108,22,11'), 'the slot, as the stand-in prints it');
+    assert.ok(calls.some(([kind, ...args]) => kind === 'fillRect' && args.join() === [0, FOOTER_Y, CARD_WIDTH, CARD_HEIGHT - FOOTER_Y].join()), 'the blue strip');
+    const drawn = calls.filter(([kind]) => kind === 'fill' || kind === 'stroke').filter(([, outline]) => typeof outline === 'string');
     assert.ok(drawn.length >= 2, 'the drawing has its layers');
-    assert.ok(
-      drawn.every(([, outline]) => typeof outline === 'string' && outline.length > 10),
-      'each layer is a path',
-    );
-    assert.deepEqual(calls.at(-2), ['fillText', 'CEN100', 0, 0]);
-    assert.deepEqual(calls.at(-1), ['restore']);
-    assert.ok(calls.some(([kind, key, value]) => kind === 'set' && key === 'font' && value === TILE_FONT));
+    const printed = calls.filter(([kind]) => kind === 'fillText').map(([, text]) => text);
+    assert.deepEqual(printed, printLines(look).map((line) => line.text));
+    assert.deepEqual(printed, ['GUIDES', 'COURSE PASS', 'CEN100', 'Introduction to Engineering', 'NEXT DEADLINE', 'Mon Dec 7']);
+    const inks = new Set(calls.filter(([kind, key]) => kind === 'set' && (key === 'fillStyle' || key === 'strokeStyle')).map(([, , value]) => value));
+    assert.deepEqual([...inks].sort(), [BADGE.background, BADGE.strap, BADGE.color, BADGE.accent, BADGE.onAccent].sort(), "the pass's own colours");
     assert.equal(calls.filter(([kind]) => kind === 'save').length, calls.filter(([kind]) => kind === 'restore').length);
+    assert.ok(CARD_FONTS.every((font) => calls.some(([kind, key, value]) => kind === 'set' && key === 'font' && value.startsWith(font.split(' ')[0]))), 'printed in the typefaces it loads');
 
-    // A code too wide for the face is narrowed to fit it.
-    const wide = recorder(800);
-    drawCourseTile(wide.context, { code: 'CEN100' }, 512);
-    const at = wide.calls.findIndex(([kind]) => kind === 'fillText');
-    assert.deepEqual(wide.calls[at - 1], ['scale', 400 / 800, 1]);
-
-    // A course without a drawing yet still gets its code, and nothing throws.
+    // A course without a drawing yet still gets its card, and nothing throws.
     const plain = recorder(300);
-    drawCourseTile(plain.context, { code: 'ELE202' }, 256);
-    assert.equal(plain.calls.filter(([kind]) => kind === 'fill' || kind === 'stroke').length, 0);
+    drawCourseCard(plain.context, cardLook({ code: 'ELE202', name: 'Circuits' }, ''), 256, 360);
+    assert.equal(plain.calls.filter(([kind, outline]) => (kind === 'fill' || kind === 'stroke') && typeof outline === 'string').length, 0);
     assert.ok(plain.calls.some(([kind, text]) => kind === 'fillText' && text === 'ELE202'));
   } finally {
     globalThis.Path2D = had;
   }
-  // Without a document (or where the typeface cannot be loaded) the tiles are still drawn.
-  await loadTileFont();
+  // The tile has the card's proportions and its corners (34 card units) in the tile's half-height.
+  assert.equal(CARD_ASPECT, 512 / 720);
+  assert.equal(CARD_ROUNDNESS, 34 / 360);
+  // Without a document (or where the typefaces cannot be loaded) the cards are still printed.
+  await loadCardFonts();
 });
 
 test('the Courses page is its title, the sphere and the plain list of guides', async () => {
@@ -136,8 +150,13 @@ test('the stage is drawn only where the sphere can be, and its pass only with it
   // With motion paused the shared 3D layer draws only when asked; hanging a new pass asks it for frames.
   assert.match(stage, /\/\/ With motion paused the 3D layer draws only when asked: the new pass needs a few frames to be drawn\.\s*requestFrames\(\);/);
   assert.match(await read('../src/components/canvas/DemandDriver.jsx'), /window\.addEventListener\(DRAW_REQUEST, kick\);/);
-  // The window's colours are the dark panels' in either theme.
-  assert.match(stage, /face: TOKENS\.ink,\s*ink: TOKENS\.panelText,\s*edge: TOKENS\.mutedOnDark,\s*lead: TOKENS\.accent,\s*onLead: TOKENS\.onAccent,/);
+  // The tiles are the passes' cards, of their proportions, shaded into the window's ink as they turn away; the blank
+  // cards are the window edge's hairlines; in dark mode the cards have the passes' rim.
+  assert.match(stage, /const TILE_COLORS = Object\.freeze\(\{ shade: TOKENS\.ink, edge: TOKENS\.mutedOnDark \}\);/);
+  assert.match(stage, /const TILE_COLORS_DARK = Object\.freeze\(\{ \.\.\.TILE_COLORS, rim: BADGE_DARK\.rim \}\);/);
+  assert.match(stage, /itemAspect=\{CARD_ASPECT\}\s*roundness=\{CARD_ROUNDNESS\}/);
+  assert.match(stage, /colors=\{dark \? TILE_COLORS_DARK : TILE_COLORS\}/);
+  assert.match(stage, /drawCourseCard\(ctx, looks\.get\(course\.id\), width, height\)/);
   // Opening a guide is the page's router, with the site's scroll handling.
   assert.match(stage, /router\.push\(course\.href, undefined, \{ scroll: false \}\)/);
 
@@ -173,8 +192,14 @@ test("the sphere is React Bits' Infinite Menu, adapted, with its notice", async 
   // A hold whose release went elsewhere ends on the next move with no button down, or when the capture is lost.
   assert.match(menu, /if \(event\.pointerType === 'mouse' && event\.buttons === 0\) \{\s*letGo\(event\.pointerId\);/);
   assert.match(menu, /canvas\.addEventListener\('lostpointercapture', onLostCapture\);/);
-  // A press counts anywhere on a tile's rounded square, the shape the fragment shader draws.
+  // A press counts anywhere on a tile's rounded rectangle (the items' proportions), the shape the fragment shader draws.
+  assert.match(menu, /const qx = Math\.abs\(\(px \* vy - py \* vx\) \/ det\) \* itemAspect - \(itemAspect - corner\);/);
   assert.match(menu, /Math\.min\(Math\.max\(qx, qy\), 0\) > corner\) continue;/);
+  assert.match(menu, /vec3 offset = \(tangent \* aCorner\.x \* uAspect \+ bitangent \* aCorner\.y\) \* uTileRadius/);
+  assert.match(menu, /vec2 q = abs\(p\) - \(vec2\(uAspect, 1\.0\) - corner\);/);
+  // Each face is in its own layer of a texture array, so none bleeds into the next when drawn small.
+  assert.match(menu, /vec3 face = texture\(uFaces, vec3\(local, item\)\)\.rgb;/);
+  assert.match(menu, /gl\.texSubImage3D\(gl\.TEXTURE_2D_ARRAY, 0, 0, 0, index, atlas\.width, atlas\.height, 1, gl\.RGBA, gl\.UNSIGNED_BYTE, atlas\.canvas\);/);
   // A turn asked for while the sphere is out of sight is made at once.
   assert.equal(menu.match(/if \(!visible\) snap\(\);/g)?.length, 2);
   // The filter that keeps the page scroll off a sideways turn.
