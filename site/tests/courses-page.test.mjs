@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { COURSES, COURSE_IDS, DEGREE_COURSES } from '../src/lib/index.js';
 import { CARD_ASPECT, CARD_FONTS, CARD_ROUNDNESS, cardLook, drawCourseCard, loadCardFonts, nextDate } from '../src/components/courseSphere/courseTile.mjs';
 import { CARD_HEIGHT, CARD_WIDTH } from '../src/components/courseBadge/badgeRim.mjs';
-import { FOOTER_Y, printLines } from '../src/components/courseBadge/badgePrint.mjs';
+import { FOOTER_Y, PRINT_FONT, printLines } from '../src/components/courseBadge/badgePrint.mjs';
 import { claimSphereTouch, isSphereTouch } from '../src/components/courseSphere/sphereTouch.mjs';
 import { NO_DEADLINES, kickerFor } from '../src/pages/components/courses/kicker.mjs';
 import { createTouchScrollFilter } from '../src/utils/touch-scroll.mjs';
@@ -97,7 +97,14 @@ test("a course's tile is its pass's card, printed from the pass's own layout and
     assert.deepEqual(calls[1], ['scale', 256 / CARD_WIDTH, 360 / CARD_HEIGHT], "the card is laid out in the pass's units and scaled to its tile");
     assert.deepEqual(calls[2], ['set', 'fillStyle', BADGE.background]);
     assert.deepEqual(calls[3], ['fillRect', 0, 0, CARD_WIDTH, CARD_HEIGHT], 'the stock runs to the edge (the sphere rounds the corners)');
-    assert.ok(calls.some(([kind, ...args]) => kind === 'roundRect' && args.join() === '202,31,108,22,11'), 'the slot, as the stand-in prints it');
+    // The slot, as the stand-in prints it (202, 31, 108 x 22, round ends of 11), in arcs.
+    const slot = calls.findIndex(([kind, ...args]) => kind === 'arc' && args.join() === [213, 42, 11, Math.PI / 2, (3 * Math.PI) / 2].join());
+    assert.ok(slot > 0, 'the slot');
+    assert.deepEqual(calls.slice(slot - 2, slot + 4), [['set', 'fillStyle', BADGE.strap], ['beginPath'], calls[slot], ['arc', 299, 42, 11, -Math.PI / 2, Math.PI / 2], ['closePath'], ['fill']]);
+    // Printed with drawing calls every browser that draws the sphere has (roundRect, for one, came with Safari 16).
+    const used = new Set(calls.map(([kind]) => kind));
+    const known = ['save', 'restore', 'scale', 'translate', 'set', 'fillRect', 'beginPath', 'arc', 'closePath', 'fill', 'stroke', 'measureText', 'fillText'];
+    assert.deepEqual([...used].filter((kind) => !known.includes(kind)), []);
     assert.ok(calls.some(([kind, ...args]) => kind === 'fillRect' && args.join() === [0, FOOTER_Y, CARD_WIDTH, CARD_HEIGHT - FOOTER_Y].join()), 'the blue strip');
     const drawn = calls.filter(([kind]) => kind === 'fill' || kind === 'stroke').filter(([, outline]) => typeof outline === 'string');
     assert.ok(drawn.length >= 2, 'the drawing has its layers');
@@ -107,7 +114,11 @@ test("a course's tile is its pass's card, printed from the pass's own layout and
     const inks = new Set(calls.filter(([kind, key]) => kind === 'set' && (key === 'fillStyle' || key === 'strokeStyle')).map(([, , value]) => value));
     assert.deepEqual([...inks].sort(), [BADGE.background, BADGE.strap, BADGE.color, BADGE.accent, BADGE.onAccent].sort(), "the pass's own colours");
     assert.equal(calls.filter(([kind]) => kind === 'save').length, calls.filter(([kind]) => kind === 'restore').length);
-    assert.ok(CARD_FONTS.every((font) => calls.some(([kind, key, value]) => kind === 'set' && key === 'font' && value.startsWith(font.split(' ')[0]))), 'printed in the typefaces it loads');
+    // Printed in exactly the typefaces it loads, so the reprint once they arrive changes every line.
+    const weights = (fonts) => [...new Set(fonts.map((font) => font.split(' ')[0]))].sort();
+    const fonts = calls.filter(([kind, key]) => kind === 'set' && key === 'font').map(([, , value]) => value);
+    assert.deepEqual(weights(fonts), weights(CARD_FONTS));
+    assert.ok(fonts.every((font) => font.endsWith(`px ${PRINT_FONT}`)));
 
     // A course without a drawing yet still gets its card, and nothing throws.
     const plain = recorder(300);
@@ -139,6 +150,9 @@ test('the stage is drawn only where the sphere can be, and its pass only with it
   const stage = await read('../src/pages/components/courses/CourseSphere.jsx');
   assert.match(stage, /if \(webgl === false \|\| gone\) return null;/, 'no WebGL, or a sphere lost twice: the list is the page');
   assert.match(stage, /\{webgl && desk\?\.ready && \(\s*<InfiniteMenu\s/, 'no canvas in the exported page, before WebGL is known, or before the next deadline is');
+  // The cards are no taller on the sphere than the square tiles were (0.82 of the spacing), so neighbours clear each
+  // other at rest; the zoom alone sets the front card's size on screen.
+  assert.match(stage, /wide: \{ zoom: [\d.]+, tileSize: 0\.82 \},\s*stacked: \{ zoom: [\d.]+, tileSize: 0\.82 \},/);
   assert.match(stage, /lead=\{attempt > 0 && facing !== null \? facing : lead\}/, 'a sphere drawn again keeps the chosen course');
   assert.match(stage, /<FacingPass courseId=\{webgl && course \? course\.id : null\} desk=\{desk\} \/>/, 'no pass is mounted without the sphere');
   assert.match(stage, /items=\{COURSES\}\s*count=\{DEGREE_COURSES\}/);
@@ -195,6 +209,11 @@ test("the sphere is React Bits' Infinite Menu, adapted, with its notice", async 
   // A press counts anywhere on a tile's rounded rectangle (the items' proportions), the shape the fragment shader draws.
   assert.match(menu, /const qx = Math\.abs\(\(px \* vy - py \* vx\) \/ det\) \* itemAspect - \(itemAspect - corner\);/);
   assert.match(menu, /Math\.min\(Math\.max\(qx, qy\), 0\) > corner\) continue;/);
+  // Where tiles overlap, the press is the one drawn on top (the nearer the front), not a tile hidden underneath.
+  assert.match(menu, /if \(c\[2\] > bestZ\) \{\s*bestZ = c\[2\];\s*best = i;/);
+  assert.doesNotMatch(menu, /bestDistance/);
+  // A face that cannot be printed leaves the page its list rather than taking the page down.
+  assert.match(menu, /\} catch \(error\) \{\s*alive = false;\s*cancelAnimationFrame\(raf\);\s*clearTimeout\(timer\);\s*giveUp\('unavailable'\);\s*return;\s*\}\s*gl\.generateMipmap/);
   assert.match(menu, /vec3 offset = \(tangent \* aCorner\.x \* uAspect \+ bitangent \* aCorner\.y\) \* uTileRadius/);
   assert.match(menu, /vec2 q = abs\(p\) - \(vec2\(uAspect, 1\.0\) - corner\);/);
   // Each face is in its own layer of a texture array, so none bleeds into the next when drawn small.

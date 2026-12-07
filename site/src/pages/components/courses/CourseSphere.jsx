@@ -29,12 +29,13 @@ const TILE_COLORS_DARK = Object.freeze({ ...TILE_COLORS, rim: BADGE_DARK.rim });
 // How strongly the hairlines are drawn: the muted light at this strength over the ink is the window edge's grey.
 const OUTLINE = 0.55;
 // Side by side with the facing course's details and pass, the whole sphere fits its column; stacked above them
-// (a phone, a narrow window) it is drawn larger than its frame, which crops it. The cards are nearly as tall as the
-// spacing between them, so the narrow cards read at the size the square tiles did.
+// (a phone, a narrow window) it is drawn larger than its frame, which crops it. The cards are no taller on the sphere
+// than the square tiles were, so neighbouring cards clear each other at rest; the front card's size on screen is the
+// zoom's alone.
 const WIDE_QUERY = '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
 const VIEW = Object.freeze({
-  wide: { zoom: 0.65, tileSize: 0.95 },
-  stacked: { zoom: 0.72, tileSize: 0.95 },
+  wide: { zoom: 0.6, tileSize: 0.82 },
+  stacked: { zoom: 0.68, tileSize: 0.82 },
 });
 // How far the cards turned away from the front are shaded into the window.
 const DIM = 0.5;
