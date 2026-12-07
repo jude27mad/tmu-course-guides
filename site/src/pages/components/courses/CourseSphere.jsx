@@ -1,12 +1,12 @@
 /* eslint-disable import/extensions */
-import { COURSES, DEGREE_COURSES } from '@src/lib';
-import { drawCourseTile, loadTileFont } from '@src/components/courseSphere/courseTile.mjs';
+import { BADGE_DARK, COURSES, DEGREE_COURSES } from '@src/lib';
+import { CARD_ASPECT, CARD_ROUNDNESS, cardLook, drawCourseCard, loadCardFonts, nextDate } from '@src/components/courseSphere/courseTile.mjs';
+import { DARK_QUERY, TOKENS } from '@src/lib/palette.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import ButtonLink from '@src/components/animationComponents/buttonLink/Index';
 import CourseBadge from '@src/components/courseBadge/CourseBadge';
 import InfiniteMenu from '@src/components/courseSphere/InfiniteMenu';
-import { TOKENS } from '@src/lib/palette.mjs';
 import clsx from 'clsx';
 import { entryFor } from '@src/pages/components/useDesk';
 import { kickerFor } from '@src/pages/components/courses/kicker.mjs';
@@ -18,28 +18,26 @@ import useStill from '@src/hooks/useStill';
 import useWebGL from '@src/hooks/useWebGL';
 
 // The Courses stage: one window onto the artwork. A sphere holds a tile for every course of the degree
-// (DEGREE_COURSES): a course with a guide has its pass's drawing and code on its tile, and the rest are empty
-// outlines still to come. The course facing the front has its details beside the sphere, and one pass hangs there
-// wearing that course's face.
+// (DEGREE_COURSES): a course with a guide is its pass's card, printed as the pass prints it, next deadline and all,
+// and the rest are the outlines of blank cards still to come. The course facing the front has its details beside
+// the sphere, and its pass hangs there on its lanyard.
 //
-// The window is dark in either theme (it shows the artwork), so the tiles take the dark panels' colours in both:
-// ink cards with light drawings, hairline outlines, and TMU Blue for the one facing the front.
-const TILE_COLORS = Object.freeze({
-  face: TOKENS.ink,
-  ink: TOKENS.panelText,
-  edge: TOKENS.mutedOnDark,
-  lead: TOKENS.accent,
-  onLead: TOKENS.onAccent,
-});
+// The window is dark in either theme (it shows the artwork): the cards turning away from the front are shaded into
+// its ink, the blank cards are hairlines, and in dark mode the cards have the passes' light rim (BADGE_DARK).
+const TILE_COLORS = Object.freeze({ shade: TOKENS.ink, edge: TOKENS.mutedOnDark });
+const TILE_COLORS_DARK = Object.freeze({ ...TILE_COLORS, rim: BADGE_DARK.rim });
 // How strongly the hairlines are drawn: the muted light at this strength over the ink is the window edge's grey.
 const OUTLINE = 0.55;
 // Side by side with the facing course's details and pass, the whole sphere fits its column; stacked above them
-// (a phone, a narrow window) it is drawn larger than its frame, which crops it.
+// (a phone, a narrow window) it is drawn larger than its frame, which crops it. The cards are nearly as tall as the
+// spacing between them, so the narrow cards read at the size the square tiles did.
 const WIDE_QUERY = '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
 const VIEW = Object.freeze({
-  wide: { zoom: 0.56, tileSize: 0.82 },
-  stacked: { zoom: 0.62, tileSize: 0.82 },
+  wide: { zoom: 0.65, tileSize: 0.95 },
+  stacked: { zoom: 0.72, tileSize: 0.95 },
 });
+// How far the cards turned away from the front are shaded into the window.
+const DIM = 0.5;
 // A lost graphics context is given one new canvas; a second loss leaves the plain list.
 const RETRY_MS = 1500;
 
@@ -96,6 +94,7 @@ function CourseSphere({ desk }) {
   const still = useStill();
   const router = useRouter();
   const wide = useMediaQuery(WIDE_QUERY);
+  const dark = useMediaQuery(DARK_QUERY);
   // The course the sphere last came to rest on; null until it first has.
   const [facing, setFacing] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -103,17 +102,24 @@ function CourseSphere({ desk }) {
   const [drawn, setDrawn] = useState(false);
   const [typeface, setTypeface] = useState(false);
 
-  // The tiles are drawn at once, and again when the code's typeface has arrived.
+  // The cards are printed at once, and again when the print's typefaces have arrived or a course's next deadline
+  // changes (each card prints its own, as its pass does).
   useEffect(() => {
     let live = true;
-    loadTileFont().then(() => {
+    loadCardFonts().then(() => {
       if (live) setTypeface(true);
     });
     return () => {
       live = false;
     };
   }, []);
-  const drawItem = useMemo(() => (typeface ? (ctx, course, size) => drawCourseTile(ctx, course, size) : drawCourseTile), [typeface]);
+  const dates = COURSES.map((course) => nextDate(entryFor(desk, course.id)?.next)).join('\n');
+  const drawItem = useMemo(() => {
+    const looks = new Map(dates.split('\n').map((date, index) => [COURSES[index].id, cardLook(COURSES[index], date)]));
+    const draw = (ctx, course, width, height) => drawCourseCard(ctx, looks.get(course.id), width, height);
+    // A new function once the typefaces have arrived, so the sphere prints its cards again.
+    return typeface ? (...print) => draw(...print) : draw;
+  }, [dates, typeface]);
 
   // The course with the next deadline faces the front first, as it leads the Desk's deck.
   const lead = useMemo(() => {
@@ -159,12 +165,13 @@ function CourseSphere({ desk }) {
               count={DEGREE_COURSES}
               zoom={view.zoom}
               tileSize={view.tileSize}
-              roundness={0.16}
-              dim={0.5}
+              itemAspect={CARD_ASPECT}
+              roundness={CARD_ROUNDNESS}
+              dim={DIM}
               outline={OUTLINE}
               still={still}
               drawItem={drawItem}
-              colors={TILE_COLORS}
+              colors={dark ? TILE_COLORS_DARK : TILE_COLORS}
               // A sphere drawn again after a lost context comes back on the course the visitor had chosen.
               lead={attempt > 0 && facing !== null ? facing : lead}
               label={SPHERE_LABEL}

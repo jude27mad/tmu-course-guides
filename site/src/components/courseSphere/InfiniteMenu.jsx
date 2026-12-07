@@ -3,7 +3,7 @@
  * Adapted from React Bits' Infinite Menu, src/content/Components/InfiniteMenu/InfiniteMenu.jsx at
  * a30a9da9b40a91c5672fc8cd77785719e8e5b1e6. Copyright (c) 2026 David Haz. MIT + Commons Clause;
  * see public/licenses/React-Bits-InfiniteMenu.txt.
- * The site's changes: a CSS module; each face is drawn by the page as coverage (drawItem) instead of loaded as an image, and is coloured from the site's palette (colors), with the sheet of faces kept within 2048 pixels; one tile per item in order, the remaining tiles being empty outlines that cannot face the front, be pressed or be stepped to; the built-in title, description and button are removed, since the page shows the facing item itself; Pause motion (still) stops the glide, the intro and autoplay; only the left and right arrows turn the sphere and a vertical swipe still scrolls the page; nothing is opened from here (onItemClick is the page's); the first item to face the front is a prop (lead); where WebGL2 is missing or lost the component removes itself (onLost), and onReady reports the first frame; a tile's number is rounded in the shader before it picks its face; the context is released when the component leaves the page; a pen waits, as a finger does, to learn whether its stroke is the page's; a mouse whose release went elsewhere lets go; a press counts anywhere on a tile's rounded square; and a turn asked for while the sphere is out of sight is made at once.
+ * The site's changes: a CSS module; each face is drawn by the page in its own colours (drawItem) instead of loaded as an image, on a tile of the items' proportions (itemAspect), in its own layer of a texture array, the faces together within 2048 x 2048 texels; the window's shade, the empty tiles' outlines and the faces' rim are the site's palette (colors); one tile per item in order, the remaining tiles being empty outlines that cannot face the front, be pressed or be stepped to; the built-in title, description and button are removed, since the page shows the facing item itself; Pause motion (still) stops the glide, the intro and autoplay; only the left and right arrows turn the sphere and a vertical swipe still scrolls the page; nothing is opened from here (onItemClick is the page's); the first item to face the front is a prop (lead); where WebGL2 is missing or lost the component removes itself (onLost), and onReady reports the first frame; a tile's number is rounded in the shader before it picks its face; the context is released when the component leaves the page; a pen waits, as a finger does, to learn whether its stroke is the page's; a mouse whose release went elsewhere lets go; a press counts anywhere on a tile's rounded rectangle; and a turn asked for while the sphere is out of sight is made at once.
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -18,6 +18,7 @@ uniform mat4 uProjection;
 uniform float uCamera;
 uniform float uRadius;
 uniform float uTileRadius;
+uniform float uAspect;
 uniform vec4 uSpin;
 uniform float uStretch;
 uniform float uShift;
@@ -36,7 +37,8 @@ void main() {
   vec3 tangent = normalize(cross(reference, center));
   vec3 bitangent = cross(center, tangent);
   float front = max(center.z, 0.0);
-  vec3 offset = (tangent * aCorner.x + bitangent * aCorner.y) * uTileRadius * mix(0.5, 1.0, front);
+  // The site's: a tile is uAspect as wide as it is high, the items' own proportions (upstream's are square).
+  vec3 offset = (tangent * aCorner.x * uAspect + bitangent * aCorner.y) * uTileRadius * mix(0.5, 1.0, front);
   vec3 motion = cross(uSpin.xyz, center);
   float sweep = length(motion);
   if (sweep > 0.0001) {
@@ -54,48 +56,49 @@ void main() {
 
 const FRAGMENT = `#version 300 es
 precision highp float;
-uniform sampler2D uAtlas;
-uniform float uCells;
-uniform float uInset;
+precision mediump sampler2DArray;
+uniform sampler2DArray uFaces;
+uniform float uAspect;
 uniform float uRoundness;
 uniform float uDim;
 uniform float uReveal;
-uniform float uSettle;
 uniform float uLine;
 uniform float uOutline;
-uniform vec3 uFace;
-uniform vec3 uInk;
+uniform float uRim;
+uniform vec3 uShade;
 uniform vec3 uEdge;
-uniform vec3 uLead;
-uniform vec3 uOnLead;
+uniform vec3 uRimColor;
 in vec2 vUv;
 in float vFront;
 in float vItem;
 out vec4 outColor;
 
 void main() {
-  float corner = clamp(uRoundness, 0.0, 1.0);
-  vec2 q = abs(vUv) - (1.0 - corner);
+  // The site's: a tile is a rounded rectangle uAspect wide and 1 high, measured from its middle in its half-height,
+  // its corners uRoundness round.
+  vec2 p = vec2(vUv.x * uAspect, vUv.y);
+  float corner = clamp(uRoundness, 0.0, min(uAspect, 1.0));
+  vec2 q = abs(p) - (vec2(uAspect, 1.0) - corner);
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
   float aa = max(fwidth(d), 0.0001);
   float mask = 1.0 - smoothstep(-aa, aa, d);
-  // The site's: a tile with an item is a card in the palette's colours, its drawing read from the sheet as coverage,
-  // and the one facing the front takes the lead colour once the sphere rests. A tile without one is only its
-  // outline. Every tile has a hairline just inside its edge, uLine device pixels wide.
+  // A tile with an item shows its face as the page drew it, from its own layer of the faces, shaded towards the
+  // window (uShade) as it turns away from the front. A tile without one is only its outline. Every tile has a
+  // hairline just inside its edge, uLine device pixels wide: an empty tile's outline, or a face's rim (uRim strong,
+  // none at 0).
   // A tile's number is interpolated across it and can arrive a hair short of whole: it is rounded before it picks
-  // a cell of the sheet (upstream reads it as it comes, which speckles the first tile of each row).
+  // its face (upstream reads it as it comes, which speckles the first tile of each row).
   float filled = step(-0.5, vItem);
   float item = floor(max(vItem, 0.0) + 0.5);
-  vec2 cell = vec2(mod(item, uCells), floor(item / uCells));
   vec2 local = vec2(vUv.x, -vUv.y) * 0.5 + 0.5;
-  float cover = filled * texture(uAtlas, (cell + uInset + local * (1.0 - 2.0 * uInset)) / uCells).a;
+  vec3 face = texture(uFaces, vec3(local, item)).rgb;
   float near = smoothstep(0.35, 0.98, vFront);
   float depth = 1.0 - uDim * (1.0 - near);
-  float focus = smoothstep(0.93, 0.997, vFront) * uSettle * filled;
   float halfLine = 0.5 * uLine * aa;
   float line = 1.0 - smoothstep(halfLine - 0.5 * aa, halfLine + 0.5 * aa, abs(d + aa + halfLine));
-  vec3 color = mix(mix(uFace, uLead, focus), mix(uInk, uOnLead, focus), cover * mix(depth, 1.0, focus));
-  color = mix(color, mix(uEdge, uLead, focus), line * mix(uOutline, 1.0, focus));
+  vec3 card = mix(uShade, mix(face, uRimColor, line * uRim), depth);
+  vec3 blank = mix(uShade, uEdge, line * uOutline);
+  vec3 color = mix(blank, card, filled);
   float body = mix(line * uOutline * depth, 1.0, filled);
   float alpha = mask * body * smoothstep(0.02, 0.4, vFront) * uReveal;
   if (alpha < 0.002) discard;
@@ -152,13 +155,15 @@ const paint = hex => {
   if (Number.isNaN(n)) return [0.5, 0.5, 0.5];
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
+// The site's colours: shade (the window the tiles turn away into), edge (an empty tile's outline) and rim (a face's
+// hairline, none when it is not given).
 const PAINTS = [
-  ['uFace', 'face'],
-  ['uInk', 'ink'],
+  ['uShade', 'shade'],
   ['uEdge', 'edge'],
-  ['uLead', 'lead'],
-  ['uOnLead', 'onLead']
+  ['uRimColor', 'rim']
 ];
+// How strongly a face's rim is drawn (the site's passes print theirs at this strength).
+const RIM = 0.7;
 // The site's: the fastest the sphere turns by itself (radians a second), so a long way back to an item is a calm one.
 const MAX_TURN = 2.8;
 
@@ -187,6 +192,7 @@ const InfiniteMenu = ({
   intro = true,
   still = false,
   drawItem,
+  itemAspect = 1,
   colors,
   lead = 0,
   label = 'Infinite menu',
@@ -214,6 +220,7 @@ const InfiniteMenu = ({
     autoplay: Math.max(0, autoplay),
     dim: clamp(dim, 0, 1),
     outline: clamp(outline, 0, 1),
+    itemAspect: clamp(itemAspect, 0.25, 4),
     intro,
     still,
     colors,
@@ -265,20 +272,17 @@ const InfiniteMenu = ({
       'uSpin',
       'uStretch',
       'uShift',
-      'uAtlas',
-      'uCells',
-      'uInset',
+      'uAspect',
+      'uFaces',
       'uRoundness',
       'uDim',
       'uReveal',
-      'uSettle',
       'uLine',
       'uOutline',
-      'uFace',
-      'uInk',
+      'uRim',
+      'uShade',
       'uEdge',
-      'uLead',
-      'uOnLead'
+      'uRimColor'
     ]) {
       uniforms[name] = gl.getUniformLocation(program, name);
     }
@@ -314,20 +318,22 @@ const InfiniteMenu = ({
     gl.vertexAttribDivisor(tileLocation, 1);
     gl.bindVertexArray(null);
 
+    // The site's: the faces are the layers of one texture array, so none bleeds into the next when the sphere draws
+    // them small (upstream packs them into one image).
     const atlasTexture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
-    gl.uniform1i(uniforms.uAtlas, 0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, atlasTexture);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+    gl.uniform1i(uniforms.uFaces, 0);
 
     // The site's: its Pause motion counts as reduced motion, and can change during a visit.
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const calm = () => prefersReduced || Boolean(settingsRef.current.still);
-    const atlas = { canvas: document.createElement('canvas'), cells: 1, cell: 512, request: 0, dirty: false };
+    const atlas = { canvas: document.createElement('canvas'), width: 1, height: 1 };
     const drag = { active: false, pending: false, pen: false, id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: 0, start: 0 };
     const state = {
       width: 1,
@@ -387,38 +393,31 @@ const InfiniteMenu = ({
       state.target = first;
     };
 
-    const uploadAtlas = () => {
-      atlas.dirty = false;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
-      gl.generateMipmap(gl.TEXTURE_2D);
-    };
-
     // The site's: each face is drawn here by the page (drawItem), not loaded as an image, so nothing is requested and
-    // every face is ready at once. The sheet stays within 2048 pixels, the size every WebGL2 device must take.
+    // every face is ready at once. Each has its own layer, of the items' proportions (itemAspect), and the faces
+    // together stay within 2048 x 2048 texels.
     const loadItems = list => {
       const total = Math.max(1, list.length);
-      atlas.cells = Math.ceil(Math.sqrt(total));
-      atlas.cell = clamp(Math.floor(2048 / atlas.cells), 64, 512);
-      atlas.canvas.width = atlas.cells * atlas.cell;
-      atlas.canvas.height = atlas.cells * atlas.cell;
+      const aspect = settingsRef.current.itemAspect;
+      atlas.height = clamp(Math.floor(Math.sqrt((2048 * 2048) / (total * aspect))), 64, Math.round(512 / Math.min(1, aspect)));
+      atlas.width = Math.max(1, Math.round(atlas.height * aspect));
+      atlas.canvas.width = atlas.width;
+      atlas.canvas.height = atlas.height;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, atlasTexture);
+      gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, atlas.width, atlas.height, total, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       const ctx = atlas.canvas.getContext('2d');
-      ctx?.clearRect(0, 0, atlas.canvas.width, atlas.canvas.height);
       const draw = callbacksRef.current.drawItem;
       if (ctx && draw) {
-        const size = atlas.cell;
         list.forEach((item, index) => {
+          ctx.clearRect(0, 0, atlas.width, atlas.height);
           ctx.save();
-          ctx.translate((index % atlas.cells) * size, Math.floor(index / atlas.cells) * size);
-          ctx.beginPath();
-          ctx.rect(0, 0, size, size);
-          ctx.clip();
-          draw(ctx, item, size, index);
+          draw(ctx, item, atlas.width, atlas.height, index);
           ctx.restore();
+          gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, index, atlas.width, atlas.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
         });
       }
-      uploadAtlas();
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
       // A redrawn face (a typeface arriving) leaves the sphere where it is; only a different number of items lays
       // the tiles out again.
       if (list.length !== state.items) {
@@ -509,8 +508,9 @@ const InfiniteMenu = ({
       const x = (((clientX - rect.left) / rect.width) * 2 - 1) * aspect;
       const y = 1 - ((clientY - rect.top) / rect.height) * 2 - state.shift;
       const radius = tileRadius();
-      const corner = clamp(settingsRef.current.roundness, 0, 1);
-      // The site's: a press counts anywhere on the rounded square a tile is drawn as (upstream takes only the circle
+      const itemAspect = settingsRef.current.itemAspect;
+      const corner = clamp(settingsRef.current.roundness, 0, Math.min(itemAspect, 1));
+      // The site's: a press counts anywhere on the rounded rectangle a tile is drawn as (upstream takes only the circle
       // inside it, so a tile's corners took no press). The tile's middle and its two half-axes are placed as the
       // vertex shader places them and seen from the camera; the press is then measured in the tile's own terms.
       const place = (center, offset) => {
@@ -531,7 +531,7 @@ const InfiniteMenu = ({
         const bitangent = cross(c, tangent);
         const half = radius * (0.5 + 0.5 * c[2]);
         const middle = place(c, [0, 0, 0]);
-        const across = place(c, tangent.map(value => value * half));
+        const across = place(c, tangent.map(value => value * half * itemAspect));
         const up = place(c, bitangent.map(value => value * half));
         const ux = across[0] - middle[0];
         const uy = across[1] - middle[1];
@@ -541,8 +541,9 @@ const InfiniteMenu = ({
         if (Math.abs(det) < 1e-9) continue;
         const px = x - middle[0];
         const py = y - middle[1];
-        // From -1 to 1 across the tile and up it, then the fragment shader's rounded square.
-        const qx = Math.abs((px * vy - py * vx) / det) - (1 - corner);
+        // From -1 to 1 across the tile and up it, then the fragment shader's rounded rectangle, in the tile's
+        // half-height.
+        const qx = Math.abs((px * vy - py * vx) / det) * itemAspect - (itemAspect - corner);
         const qy = Math.abs((ux * py - uy * px) / det) - (1 - corner);
         if (Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) > corner) continue;
         const distance = Math.hypot(px, py);
@@ -580,7 +581,6 @@ const InfiniteMenu = ({
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
       last = now;
       layout();
-      if (atlas.dirty) uploadAtlas();
       const reduce = calm();
       if (state.started) state.reveal = Math.min(1, state.reveal + dt / (reduce ? 0.01 : 0.7));
       const minSide = Math.min(state.width, state.height);
@@ -665,7 +665,6 @@ const InfiniteMenu = ({
         Math.abs(target - state.camera) > 0.001 ||
         Math.abs((moving ? 0 : 1) - state.settle) > 0.002 ||
         state.reveal < 1 ||
-        atlas.dirty ||
         !state.started;
       if (busy) raf = requestAnimationFrame(frame);
       else {
@@ -717,18 +716,17 @@ const InfiniteMenu = ({
       gl.uniform4f(uniforms.uSpin, state.axis[0], state.axis[1], state.axis[2], calm() ? 0 : state.speed);
       gl.uniform1f(uniforms.uStretch, s.stretch);
       gl.uniform1f(uniforms.uShift, state.shift);
-      gl.uniform1f(uniforms.uCells, atlas.cells);
-      gl.uniform1f(uniforms.uInset, 2 / atlas.cell);
+      gl.uniform1f(uniforms.uAspect, s.itemAspect);
       gl.uniform1f(uniforms.uRoundness, s.roundness);
       gl.uniform1f(uniforms.uDim, s.dim * (0.45 + 0.55 * state.settle));
       gl.uniform1f(uniforms.uReveal, state.reveal);
       // The site's: the palette's colours, and a hairline one CSS pixel wide.
-      gl.uniform1f(uniforms.uSettle, state.settle);
       gl.uniform1f(uniforms.uLine, canvas.width / state.width);
       gl.uniform1f(uniforms.uOutline, s.outline);
+      gl.uniform1f(uniforms.uRim, s.colors?.rim ? RIM : 0);
       for (const [name, key] of PAINTS) gl.uniform3fv(uniforms[name], paint(s.colors?.[key]));
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, atlasTexture);
       gl.bindVertexArray(vao);
       gl.drawElementsInstanced(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0, state.tiles.length);
       gl.bindVertexArray(null);

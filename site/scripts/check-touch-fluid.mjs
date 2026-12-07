@@ -254,8 +254,8 @@ async function assertDeskPalette(page) {
   assert.equal(shown.menuInk, 'rgb(250, 250, 250)');
   assert.equal(shown.theme.toLowerCase(), shown.footerReachesBottom ? '#18181b' : '#f4f4f5');
   assert.equal(shown.browserSurface, shown.footerReachesBottom ? 'dark' : 'light');
-  // No route opens on a tinted panel: the Courses page's cards are now its sphere's tiles, drawn in the dark panels'
-  // colours (CourseSphere.jsx), and a course page's next-course card is at its end.
+  // No route opens on a tinted panel: the Courses page's cards are now its sphere's tiles, its passes' cards
+  // (CourseSphere.jsx), and a course page's next-course card is at its end.
   assert.deepEqual(shown.panels, [], 'tinted panels at the top of the page');
   assert.equal(shown.blend, 'difference');
   assert.equal(shown.fluidBackground, 'rgb(0, 0, 0)');
