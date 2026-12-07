@@ -14,7 +14,7 @@ The data layer every page uses. Pages import from `@src/lib` (plain functions) a
 |---|---|
 | `index.js` | The public API (re-exports). |
 | `react.js` | Hooks: `useNow`, `useProgress`, `useSection`, `useMotionPaused`, `useGrades`. |
-| `courses.mjs` | `COURSES`, palettes, links and the saved CEN100 project group. |
+| `courses.mjs` | `COURSES`, `DEGREE_COURSES`, palettes, links and the saved CEN100 project group. |
 | `data.mjs` | `DATA`: the vendored math records plus CHY102 and PCS211; `isScience(id)`. Lib modules read course records from here. |
 | `science.mjs` | CHY102 / PCS211 deadline rules in the vendored target shape: due vs starts, week windows, their calendar file. |
 | `deadlines.mjs` | `deadlines`, `buckets`, `nextDeadline`, `countdown`, `weeklyChecklist`, `assessments`, `deskSnapshot`, `workList`. |
@@ -63,7 +63,7 @@ Ids used throughout:
 
 ### Courses
 
-**`COURSES`**, **`COURSE_IDS`**, **`getCourse(id)`**
+**`COURSES`**, **`COURSE_IDS`**, **`getCourse(id)`**, **`DEGREE_COURSES`** (45: the degree's courses, of which `COURSES` are those with a guide so far; the Courses sphere keeps a tile for each)
 
 ```js
 import { COURSES, getCourse } from '@src/lib';

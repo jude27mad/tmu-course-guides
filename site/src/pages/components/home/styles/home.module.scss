@@ -31,7 +31,11 @@
   padding-top: 0.5rem;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--muted);
+  // On the bare page the muted grey is for large text only (tests/palette.test.mjs); in dark mode it passes.
+  color: var(--text);
+  @media screen and (prefers-color-scheme: dark) {
+    color: var(--muted);
+  }
   font-variant-numeric: tabular-nums;
 }
 

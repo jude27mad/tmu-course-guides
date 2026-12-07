@@ -254,7 +254,9 @@ async function assertDeskPalette(page) {
   assert.equal(shown.menuInk, 'rgb(250, 250, 250)');
   assert.equal(shown.theme.toLowerCase(), shown.footerReachesBottom ? '#18181b' : '#f4f4f5');
   assert.equal(shown.browserSurface, shown.footerReachesBottom ? 'dark' : 'light');
-  for (const panel of shown.panels) assert.deepEqual(panel, { ink: '#18181b', menu: '#18181b', fill: '#ffffff' });
+  // No route opens on a tinted panel: the Courses page's cards are now its sphere's tiles, drawn in the dark panels'
+  // colours (CourseSphere.jsx), and a course page's next-course card is at its end.
+  assert.deepEqual(shown.panels, [], 'tinted panels at the top of the page');
   assert.equal(shown.blend, 'difference');
   assert.equal(shown.fluidBackground, 'rgb(0, 0, 0)');
   // Giats's original #D7D7D4 dye and deep-violet shader base, rendered with difference blending,
@@ -292,6 +294,60 @@ async function toggleMotion(page, label) {
   await page.getByRole('button', { name: label, exact: true }).tap();
   await page.getByRole('button', { name: 'Close menu', exact: true }).tap();
   await waitForMain(page);
+}
+
+// The Courses sphere: brought fully into view, drawn and at rest.
+async function sphereInView(page) {
+  await page.evaluate(() => {
+    const sphere = document.querySelector('[data-courses-sphere]');
+    const documentMode = document.documentElement.dataset.scrollMode === 'document';
+    const scroller = documentMode ? window : document.querySelector('main');
+    const top = documentMode ? window.scrollY : scroller.scrollTop;
+    const rect = sphere.getBoundingClientRect();
+    scroller.scrollTo(0, Math.max(0, top + rect.top + rect.height / 2 - innerHeight / 2));
+  });
+  await waitOnPage(page, () => {
+    const rect = document.querySelector('[data-courses-sphere]').getBoundingClientRect();
+    const { scrollTop } = window.__touchFluidQA.snapshot();
+    const still = scrollTop === window.__sphereScrollTop;
+    window.__sphereScrollTop = scrollTop;
+    return still && rect.top >= 0 && rect.bottom <= innerHeight
+      && Boolean(document.querySelector('[data-courses-window][data-drawn] [data-courses-sphere] [data-moving="false"]'));
+  });
+  return page.evaluate(() => {
+    const rect = document.querySelector('[data-courses-sphere] canvas').getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width, height: rect.height };
+  });
+}
+
+const facingCourse = page => page.evaluate(() => document.querySelector('[data-courses-facing]')?.getAttribute('data-courses-facing'));
+const sphereMoving = page => page.evaluate(() => document.querySelector('[data-courses-sphere] [data-moving]')?.dataset.moving);
+
+// One finger across the sphere: sideways (the sphere's) or upright (the page's).
+async function sphereStroke(context, page, upright) {
+  const box = await sphereInView(page);
+  await page.evaluate(() => window.__touchFluidQA.reset());
+  const before = await snapshot(page);
+  const facing = await facingCourse(page);
+  const start = upright ? { x: box.x, y: box.y + box.height * 0.3 } : { x: box.x + box.width * 0.3, y: box.y };
+  const cdp = await context.newCDPSession(page);
+  const tops = [];
+  let held;
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...start, radiusX: 5, radiusY: 5 }] });
+    for (let step = 1; step <= 12; step += 1) {
+      const point = upright ? { x: start.x, y: start.y - step * 20 } : { x: start.x - step * 15, y: start.y };
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, radiusX: 5, radiusY: 5 }] });
+      await page.waitForTimeout(25);
+      tops.push((await snapshot(page)).scrollTop);
+    }
+    held = await sphereMoving(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    await cdp.detach();
+  }
+  await page.waitForTimeout(150);
+  return { before, after: await snapshot(page), facing, held, tops };
 }
 
 async function swipe(context, page, screenshotName) {
@@ -460,6 +516,29 @@ try {
           assertFluidSwipe(trace);
           assert.equal(await page.locator('[data-companion-statement]').count(), 1);
           return trace;
+        });
+      }
+      if (route === 'courses/') {
+        await check('courses: a sideways stroke on the sphere turns it, feeds the fluid and leaves the page still', async () => {
+          const trace = await sphereStroke(context, page, false);
+          assert.equal(trace.held, 'true', `the sphere was not held by the stroke: ${JSON.stringify(trace.held)}`);
+          assert.ok(trace.tops.every(top => Math.abs(top - trace.before.scrollTop) <= 1), `the stroke moved the page: ${trace.before.scrollTop} → ${trace.tops}`);
+          assertFluidSwipe(trace);
+          await waitOnPage(page, () => document.querySelector('[data-courses-sphere] [data-moving]')?.dataset.moving === 'false');
+          const after = await snapshot(page);
+          assert.ok(Math.abs(after.scrollTop - trace.before.scrollTop) <= 1, `the page moved after the stroke: ${trace.before.scrollTop} → ${after.scrollTop}`);
+          assert.ok(await facingCourse(page), 'a course faces the front again');
+          assert.ok(new URL(page.url()).pathname.endsWith('/courses/'), `the stroke opened a guide: ${page.url()}`);
+          return { ...trace, facingAfter: await facingCourse(page) };
+        });
+        await check('courses: an upright stroke on the sphere scrolls the page and feeds the fluid', async () => {
+          const trace = await sphereStroke(context, page, true);
+          assertFluidSwipe(trace);
+          await waitOnPage(page, top => window.__touchFluidQA.snapshot().scrollTop > top + 30, trace.before.scrollTop);
+          await page.waitForTimeout(600);
+          assert.equal(await facingCourse(page), trace.facing, 'the upright stroke turned the sphere');
+          assert.ok(new URL(page.url()).pathname.endsWith('/courses/'), `the stroke opened a guide: ${page.url()}`);
+          return { ...trace, scrolled: (await snapshot(page)).scrollTop - trace.before.scrollTop };
         });
       }
       if (route === 'cen100/') {

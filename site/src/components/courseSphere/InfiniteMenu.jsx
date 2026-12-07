@@ -3,7 +3,7 @@
  * Adapted from React Bits' Infinite Menu, src/content/Components/InfiniteMenu/InfiniteMenu.jsx at
  * a30a9da9b40a91c5672fc8cd77785719e8e5b1e6. Copyright (c) 2026 David Haz. MIT + Commons Clause;
  * see public/licenses/React-Bits-InfiniteMenu.txt.
- * The site's changes: a CSS module; each face is drawn by the page as coverage (drawItem) instead of loaded as an image, and is coloured from the site's palette (colors), with the sheet of faces kept within 2048 pixels; one tile per item in order, the remaining tiles being empty outlines that cannot face the front, be pressed or be stepped to; the built-in title, description and button are removed, since the page shows the facing item itself; Pause motion (still) stops the glide, the intro and autoplay; only the left and right arrows turn the sphere and a vertical swipe still scrolls the page; nothing is opened from here (onItemClick is the page's); the first item to face the front is a prop (lead); where WebGL2 is missing or lost the component removes itself (onLost), and onReady reports the first frame; a tile's number is rounded in the shader before it picks its face; and the context is released when the component leaves the page.
+ * The site's changes: a CSS module; each face is drawn by the page as coverage (drawItem) instead of loaded as an image, and is coloured from the site's palette (colors), with the sheet of faces kept within 2048 pixels; one tile per item in order, the remaining tiles being empty outlines that cannot face the front, be pressed or be stepped to; the built-in title, description and button are removed, since the page shows the facing item itself; Pause motion (still) stops the glide, the intro and autoplay; only the left and right arrows turn the sphere and a vertical swipe still scrolls the page; nothing is opened from here (onItemClick is the page's); the first item to face the front is a prop (lead); where WebGL2 is missing or lost the component removes itself (onLost), and onReady reports the first frame; a tile's number is rounded in the shader before it picks its face; the context is released when the component leaves the page; a pen waits, as a finger does, to learn whether its stroke is the page's; a mouse whose release went elsewhere lets go; a press counts anywhere on a tile's rounded square; and a turn asked for while the sphere is out of sight is made at once.
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -328,7 +328,7 @@ const InfiniteMenu = ({
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const calm = () => prefersReduced || Boolean(settingsRef.current.still);
     const atlas = { canvas: document.createElement('canvas'), cells: 1, cell: 512, request: 0, dirty: false };
-    const drag = { active: false, pending: false, id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: 0, start: 0 };
+    const drag = { active: false, pending: false, pen: false, id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: 0, start: 0 };
     const state = {
       width: 1,
       height: 1,
@@ -474,11 +474,31 @@ const InfiniteMenu = ({
       return (at + by + items) % items;
     };
 
+    // The site's: a turn asked for while the sphere is out of sight is made at once, so the page beside it (the
+    // facing item's details) follows; upstream waits until the sphere is back in view.
+    const snap = () => {
+      const current = normalize(rotate(state.orientation, state.tiles[state.target]));
+      const axis = cross(current, FRONT);
+      const angle = Math.acos(clamp(dot(current, FRONT), -1, 1));
+      if (Math.hypot(axis[0], axis[1], axis[2]) > 1e-6) {
+        state.orientation = quatNormalize(quatMultiply(quatAxisAngle(normalize(axis), angle), state.orientation));
+      }
+      state.front = state.target;
+      state.target = -1;
+      state.speed = 0;
+      if (state.moving) {
+        state.moving = false;
+        setMoving(false);
+      }
+      report();
+    };
+
     const goTo = index => {
       if (index < 0) return;
       state.target = index;
       state.speed = 0;
       state.idle = 0;
+      if (!visible) snap();
       wake();
     };
 
@@ -489,19 +509,44 @@ const InfiniteMenu = ({
       const x = (((clientX - rect.left) / rect.width) * 2 - 1) * aspect;
       const y = 1 - ((clientY - rect.top) / rect.height) * 2 - state.shift;
       const radius = tileRadius();
+      const corner = clamp(settingsRef.current.roundness, 0, 1);
+      // The site's: a press counts anywhere on the rounded square a tile is drawn as (upstream takes only the circle
+      // inside it, so a tile's corners took no press). The tile's middle and its two half-axes are placed as the
+      // vertex shader places them and seen from the camera; the press is then measured in the tile's own terms.
+      const place = (center, offset) => {
+        const point = normalize(center.map((value, k) => value * RADIUS + offset[k]));
+        const scale = RADIUS * (1 + 0.003 * center[2]);
+        const depth = state.camera - point[2] * scale;
+        return [(point[0] * scale) / (depth * span), (point[1] * scale) / (depth * span)];
+      };
       let best = -1;
       let bestDistance = Infinity;
       for (let i = 0; i < state.tiles.length; i++) {
         // The site's: an empty tile takes no press.
         if (state.assign[i] < 0) continue;
-        const c = rotate(state.orientation, state.tiles[i]);
+        const c = normalize(rotate(state.orientation, state.tiles[i]));
         if (c[2] < 0.2) continue;
-        const depth = state.camera - c[2] * RADIUS;
-        const sx = (c[0] * RADIUS) / (depth * span);
-        const sy = (c[1] * RADIUS) / (depth * span);
-        const reach = (radius * (0.5 + 0.5 * c[2])) / (depth * span);
-        const distance = Math.hypot(sx - x, sy - y);
-        if (distance < reach && distance < bestDistance) {
+        const reference = Math.abs(c[1]) > 0.999 ? [0, 0, 1] : [0, 1, 0];
+        const tangent = normalize(cross(reference, c));
+        const bitangent = cross(c, tangent);
+        const half = radius * (0.5 + 0.5 * c[2]);
+        const middle = place(c, [0, 0, 0]);
+        const across = place(c, tangent.map(value => value * half));
+        const up = place(c, bitangent.map(value => value * half));
+        const ux = across[0] - middle[0];
+        const uy = across[1] - middle[1];
+        const vx = up[0] - middle[0];
+        const vy = up[1] - middle[1];
+        const det = ux * vy - uy * vx;
+        if (Math.abs(det) < 1e-9) continue;
+        const px = x - middle[0];
+        const py = y - middle[1];
+        // From -1 to 1 across the tile and up it, then the fragment shader's rounded square.
+        const qx = Math.abs((px * vy - py * vx) / det) - (1 - corner);
+        const qy = Math.abs((ux * py - uy * px) / det) - (1 - corner);
+        if (Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) > corner) continue;
+        const distance = Math.hypot(px, py);
+        if (distance < bestDistance) {
           bestDistance = distance;
           best = i;
         }
@@ -703,8 +748,17 @@ const InfiniteMenu = ({
       wake();
     };
 
+    // The site's: a hold ends without a press when its release went elsewhere.
+    const letGo = id => {
+      drag.active = false;
+      drag.pending = false;
+      if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
+      wake();
+    };
+
     const onPointerDown = event => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      // The site's: a Control-click is a Mac's right click, and its release goes to the menu it opens.
+      if (event.pointerType === 'mouse' && (event.button !== 0 || event.ctrlKey)) return;
       drag.id = event.pointerId;
       drag.x = event.clientX;
       drag.y = event.clientY;
@@ -713,8 +767,10 @@ const InfiniteMenu = ({
       drag.moved = 0;
       drag.start = performance.now();
       // The site's: a finger does not hold the sphere until its gesture is known to be a sideways one (the touch
-      // handlers below); until then the page may still take it for scrolling.
-      if (event.pointerType === 'touch') {
+      // handlers below); until then the page may still take it for scrolling. A pen waits too: on a touch screen its
+      // strokes also come as touches, which the page scrolls with.
+      drag.pen = event.pointerType === 'pen';
+      if (event.pointerType === 'touch' || drag.pen) {
         drag.pending = true;
         return;
       }
@@ -723,7 +779,19 @@ const InfiniteMenu = ({
     };
 
     const onPointerMove = event => {
-      if (!drag.active || event.pointerId !== drag.id) return;
+      if (event.pointerId !== drag.id) return;
+      // The site's: a pen that brings no touches with it (a drawing tablet) holds the sphere once it moves, as a mouse
+      // does.
+      if (drag.pending && drag.pen && !finger.down) {
+        canvas.setPointerCapture?.(event.pointerId);
+        hold();
+      }
+      if (!drag.active) return;
+      // The site's: a mouse moving with no button down was released elsewhere (a menu, another window).
+      if (event.pointerType === 'mouse' && event.buttons === 0) {
+        letGo(event.pointerId);
+        return;
+      }
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
       drag.x = event.clientX;
@@ -754,8 +822,9 @@ const InfiniteMenu = ({
     // The site's: on a touch screen the page's own scrolling reads every touch, so each gesture goes to one of the
     // two. A mostly vertical one stays the page's. A sideways one turns the sphere, and is then hidden from the
     // page's scrolling (sphereTouch.mjs), as a pull on a course pass is.
-    const finger = { id: -1, x: 0, y: 0, verdict: '' };
+    const finger = { id: -1, x: 0, y: 0, verdict: '', down: false };
     const onTouchStart = event => {
+      finger.down = true;
       if (event.touches.length !== 1) {
         finger.verdict = 'page';
         drag.pending = false;
@@ -798,6 +867,10 @@ const InfiniteMenu = ({
       // The page's scrolling can reuse its last movement when the finger lifts.
       if (finger.verdict === 'sphere') claimSphereTouch(event);
       finger.verdict = '';
+      finger.down = event.touches.length > 0;
+    };
+    const onLostCapture = event => {
+      if (drag.active && event.pointerId === drag.id) letGo(event.pointerId);
     };
 
     const onKeyDown = event => {
@@ -845,6 +918,7 @@ const InfiniteMenu = ({
     const face = index => {
       if (state.touched || !(index >= 0) || index >= Math.min(itemsRef.current.length, state.tiles.length)) return;
       state.target = index;
+      if (!visible) snap();
       wake();
     };
     const onContextLost = event => {
@@ -861,6 +935,7 @@ const InfiniteMenu = ({
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('lostpointercapture', onLostCapture);
     canvas.addEventListener('touchstart', onTouchStart, { passive: true });
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
     canvas.addEventListener('touchend', onTouchEnd);
@@ -893,6 +968,7 @@ const InfiniteMenu = ({
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('lostpointercapture', onLostCapture);
       canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('touchmove', onTouchMove);
       canvas.removeEventListener('touchend', onTouchEnd);

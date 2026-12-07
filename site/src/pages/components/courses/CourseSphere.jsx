@@ -10,6 +10,7 @@ import { TOKENS } from '@src/lib/palette.mjs';
 import clsx from 'clsx';
 import { entryFor } from '@src/pages/components/useDesk';
 import { kickerFor } from '@src/pages/components/courses/kicker.mjs';
+import { requestFrames } from '@src/utils/demandFrames.mjs';
 import styles from '@src/pages/components/courses/styles/courseSphere.module.scss';
 import useMediaQuery from '@src/hooks/useMediaQuery';
 import { useRouter } from 'next/router';
@@ -64,6 +65,8 @@ function FacingPass({ courseId, desk }) {
       setShown(courseId);
       return undefined;
     }
+    // With motion paused the 3D layer draws only when asked: the new pass needs a few frames to be drawn.
+    requestFrames();
     const observer = new MutationObserver(() => {
       if (settled()) setShown(courseId);
     });
@@ -147,7 +150,9 @@ function CourseSphere({ desk }) {
           {COURSES.length} of {DEGREE_COURSES} courses
         </p>
         <div className={styles.sphere} data-courses-sphere>
-          {webgl && (
+          {/* Drawn once the saved state has been read, so the course with the next deadline is the first to face the
+              front (with motion paused the sphere would otherwise come to rest on the first course, and say so). */}
+          {webgl && desk?.ready && (
             <InfiniteMenu
               key={attempt}
               items={COURSES}
@@ -160,7 +165,8 @@ function CourseSphere({ desk }) {
               still={still}
               drawItem={drawItem}
               colors={TILE_COLORS}
-              lead={lead}
+              // A sphere drawn again after a lost context comes back on the course the visitor had chosen.
+              lead={attempt > 0 && facing !== null ? facing : lead}
               label={SPHERE_LABEL}
               onActiveChange={onActiveChange}
               onItemClick={onItemClick}
@@ -169,17 +175,33 @@ function CourseSphere({ desk }) {
             />
           )}
         </div>
-        <div className={styles.detail} data-courses-facing={course?.id} aria-live="polite" aria-atomic="true">
-          {course && (
-            <div key={course.id} className={styles.detailText}>
-              <p className={styles.kicker}>{kickerFor(course, entryFor(desk, course.id), desk?.ready)}</p>
-              <h2 className={styles.name}>
-                <span className={styles.code}>{course.code}</span> <span className={styles.title}>{course.name}</span>
-              </h2>
-              <p className={styles.summary}>{course.summary}</p>
-              <ButtonLink href={course.href} label="OPEN GUIDE" ariaLabel={course.ariaLabel} className={styles.open} />
-            </div>
-          )}
+        <div className={styles.detail}>
+          {/* Every course's details, unseen and in the same place: stacked under the sphere, the column is as tall as
+              the longest, so the window keeps its height as the courses go by. */}
+          <div className={styles.sizers} aria-hidden="true">
+            {COURSES.map((item) => (
+              <div key={item.id} className={clsx(styles.detailText, styles.sizer)}>
+                <p className={styles.kicker}>{kickerFor(item, entryFor(desk, item.id), desk?.ready)}</p>
+                <p className={styles.name}>
+                  <span className={styles.code}>{item.code}</span> <span className={styles.title}>{item.name}</span>
+                </p>
+                <p className={styles.summary}>{item.summary}</p>
+                <span className={clsx(styles.open, styles.openRoom)} />
+              </div>
+            ))}
+          </div>
+          <div className={styles.facing} data-courses-facing={course?.id} aria-live="polite" aria-atomic="true">
+            {course && (
+              <div key={course.id} className={styles.detailText}>
+                <p className={styles.kicker}>{kickerFor(course, entryFor(desk, course.id), desk?.ready)}</p>
+                <h2 className={styles.name}>
+                  <span className={styles.code}>{course.code}</span> <span className={styles.title}>{course.name}</span>
+                </h2>
+                <p className={styles.summary}>{course.summary}</p>
+                <ButtonLink href={course.href} label="OPEN GUIDE" ariaLabel={course.ariaLabel} className={styles.open} />
+              </div>
+            )}
+          </div>
         </div>
         <div className={styles.passColumn} aria-hidden="true">
           <FacingPass courseId={webgl && course ? course.id : null} desk={desk} />

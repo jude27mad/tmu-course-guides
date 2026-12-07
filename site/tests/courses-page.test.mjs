@@ -124,7 +124,8 @@ test('the Courses page is its title, the sphere and the plain list of guides', a
 test('the stage is drawn only where the sphere can be, and its pass only with it', async () => {
   const stage = await read('../src/pages/components/courses/CourseSphere.jsx');
   assert.match(stage, /if \(webgl === false \|\| gone\) return null;/, 'no WebGL, or a sphere lost twice: the list is the page');
-  assert.match(stage, /\{webgl && \(\s*<InfiniteMenu\s/, 'no canvas in the exported page or before WebGL is known');
+  assert.match(stage, /\{webgl && desk\?\.ready && \(\s*<InfiniteMenu\s/, 'no canvas in the exported page, before WebGL is known, or before the next deadline is');
+  assert.match(stage, /lead=\{attempt > 0 && facing !== null \? facing : lead\}/, 'a sphere drawn again keeps the chosen course');
   assert.match(stage, /<FacingPass courseId=\{webgl && course \? course\.id : null\} desk=\{desk\} \/>/, 'no pass is mounted without the sphere');
   assert.match(stage, /items=\{COURSES\}\s*count=\{DEGREE_COURSES\}/);
   assert.match(stage, /still=\{still\}/);
@@ -132,6 +133,9 @@ test('the stage is drawn only where the sphere can be, and its pass only with it
   // One pass on one lanyard: a course's pass takes over from the last one's once it has drawn.
   assert.match(stage, /<CourseBadge instanceId=\{`\$\{PASS_GROUP\}-\$\{id\}`\} courseId=\{id\} motionGroup=\{PASS_GROUP\}/);
   assert.match(stage, /const settled = \(\) => node\.dataset\.badgeRendered === 'true' \|\| 'badgeFailed' in node\.dataset;/);
+  // With motion paused the shared 3D layer draws only when asked; hanging a new pass asks it for frames.
+  assert.match(stage, /\/\/ With motion paused the 3D layer draws only when asked: the new pass needs a few frames to be drawn\.\s*requestFrames\(\);/);
+  assert.match(await read('../src/components/canvas/DemandDriver.jsx'), /window\.addEventListener\(DRAW_REQUEST, kick\);/);
   // The window's colours are the dark panels' in either theme.
   assert.match(stage, /face: TOKENS\.ink,\s*ink: TOKENS\.panelText,\s*edge: TOKENS\.mutedOnDark,\s*lead: TOKENS\.accent,\s*onLead: TOKENS\.onAccent,/);
   // Opening a guide is the page's router, with the site's scroll handling.
@@ -141,6 +145,10 @@ test('the stage is drawn only where the sphere can be, and its pass only with it
   assert.match(styles, /&\[data-courses-stage='waiting'\] \{\s*display: none;\s*:global\(html\.js\) & \{\s*display: block;/, 'without script there is no empty window');
   assert.match(styles, /@media print \{\s*display: none;/);
   assert.match(styles, /\.root \{[^}]*contain: paint;/);
+  // Stacked, the details column is as tall as the longest course's (an unseen stack of every course's details), so
+  // the window keeps its height as the courses go by. The stack is hidden from assistive technology.
+  assert.match(stage, /<div className=\{styles\.sizers\} aria-hidden="true">\s*\{COURSES\.map\(/);
+  assert.match(styles, /\.sizers \{[^}]*visibility: hidden;/);
 });
 
 test("the sphere is React Bits' Infinite Menu, adapted, with its notice", async () => {
@@ -159,6 +167,16 @@ test("the sphere is React Bits' Infinite Menu, adapted, with its notice", async 
   assert.match(css, /touch-action: pan-y pinch-zoom;/);
   // A tile's number is rounded before it picks its face (unrounded, the first tile of each row is speckled).
   assert.match(menu, /float item = floor\(max\(vItem, 0\.0\) \+ 0\.5\);/);
+  // A pen waits, as a finger does, to learn whether its stroke is the page's; on a drawing tablet it holds on moving.
+  assert.match(menu, /if \(event\.pointerType === 'touch' \|\| drag\.pen\) \{\s*drag\.pending = true;/);
+  assert.match(menu, /if \(drag\.pending && drag\.pen && !finger\.down\) \{/);
+  // A hold whose release went elsewhere ends on the next move with no button down, or when the capture is lost.
+  assert.match(menu, /if \(event\.pointerType === 'mouse' && event\.buttons === 0\) \{\s*letGo\(event\.pointerId\);/);
+  assert.match(menu, /canvas\.addEventListener\('lostpointercapture', onLostCapture\);/);
+  // A press counts anywhere on a tile's rounded square, the shape the fragment shader draws.
+  assert.match(menu, /Math\.min\(Math\.max\(qx, qy\), 0\) > corner\) continue;/);
+  // A turn asked for while the sphere is out of sight is made at once.
+  assert.equal(menu.match(/if \(!visible\) snap\(\);/g)?.length, 2);
   // The filter that keeps the page scroll off a sideways turn.
   assert.match(await read('../src/utils/touch-scroll.mjs'), /!isGameTouch\(event\) && !isBadgeTouch\(event\) && !isSphereTouch\(event\)/);
 });
