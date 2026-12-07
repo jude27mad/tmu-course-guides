@@ -150,8 +150,8 @@ test('the stage is drawn only where the sphere can be, and its pass only with it
   const stage = await read('../src/pages/components/courses/CourseSphere.jsx');
   assert.match(stage, /if \(webgl === false \|\| gone\) return null;/, 'no WebGL, or a sphere lost twice: the list is the page');
   assert.match(stage, /\{webgl && desk\?\.ready && \(\s*<InfiniteMenu\s/, 'no canvas in the exported page, before WebGL is known, or before the next deadline is');
-  // The cards are no taller on the sphere than the square tiles were (0.82 of the spacing), so neighbours clear each
-  // other at rest; the zoom alone sets the front card's size on screen.
+  // The cards are no taller on the sphere than the square tiles were (0.82 of the spacing), so at rest neighbours clear
+  // each other but for the closest pair's corners; the zoom alone sets the front card's size on screen.
   assert.match(stage, /wide: \{ zoom: [\d.]+, tileSize: 0\.82 \},\s*stacked: \{ zoom: [\d.]+, tileSize: 0\.82 \},/);
   assert.match(stage, /lead=\{attempt > 0 && facing !== null \? facing : lead\}/, 'a sphere drawn again keeps the chosen course');
   assert.match(stage, /<FacingPass courseId=\{webgl && course \? course\.id : null\} desk=\{desk\} \/>/, 'no pass is mounted without the sphere');
@@ -206,8 +206,12 @@ test("the sphere is React Bits' Infinite Menu, adapted, with its notice", async 
   // A hold whose release went elsewhere ends on the next move with no button down, or when the capture is lost.
   assert.match(menu, /if \(event\.pointerType === 'mouse' && event\.buttons === 0\) \{\s*letGo\(event\.pointerId\);/);
   assert.match(menu, /canvas\.addEventListener\('lostpointercapture', onLostCapture\);/);
-  // A press counts anywhere on a tile's rounded rectangle (the items' proportions), the shape the fragment shader draws.
-  assert.match(menu, /const qx = Math\.abs\(\(px \* vy - py \* vx\) \/ det\) \* itemAspect - \(itemAspect - corner\);/);
+  // A press counts anywhere on a tile's rounded rectangle (the items' proportions), the shape the fragment shader draws,
+  // measured on the tile as drawn: followed to the sphere the tile lies on, with the vertex shader's placing undone.
+  assert.match(menu, /vec3 world = normalize\(center \* uRadius \+ offset\) \* uRadius \* \(1\.0 \+ 0\.003 \* center\.z\);/);
+  assert.match(menu, /const shell = RADIUS \* \(1 \+ 0\.003 \* c\[2\]\);/);
+  assert.match(menu, /const lift = RADIUS \/ \(toward \* shell\);\s*const offset = hit\.map\(\(value, k\) => value \* lift - c\[k\] \* RADIUS\);/);
+  assert.match(menu, /const qx = Math\.abs\(dot\(offset, tangent\) \/ half\) - \(itemAspect - corner\);\s*const qy = Math\.abs\(dot\(offset, bitangent\) \/ half\) - \(1 - corner\);/);
   assert.match(menu, /Math\.min\(Math\.max\(qx, qy\), 0\) > corner\) continue;/);
   // Where tiles overlap, the press is the one drawn on top (the nearer the front), not a tile hidden underneath.
   assert.match(menu, /if \(c\[2\] > bestZ\) \{\s*bestZ = c\[2\];\s*best = i;/);
