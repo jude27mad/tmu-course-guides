@@ -3,7 +3,7 @@
  * Adapted from React Bits' Infinite Menu, src/content/Components/InfiniteMenu/InfiniteMenu.jsx at
  * a30a9da9b40a91c5672fc8cd77785719e8e5b1e6. Copyright (c) 2026 David Haz. MIT + Commons Clause;
  * see public/licenses/React-Bits-InfiniteMenu.txt.
- * The site's changes: a CSS module; each face is drawn by the page in its own colours (drawItem) instead of loaded as an image, on a tile of the items' proportions (itemAspect), in its own layer of a texture array, the faces together within 2048 x 2048 texels; the window's shade, the empty tiles' outlines and the faces' rim are the site's palette (colors); one tile per item in order, the remaining tiles being empty outlines that cannot face the front, be pressed or be stepped to; the built-in title, description and button are removed, since the page shows the facing item itself; Pause motion (still) stops the glide, the intro and autoplay; only the left and right arrows turn the sphere and a vertical swipe still scrolls the page; nothing is opened from here (onItemClick is the page's); the first item to face the front is a prop (lead); where WebGL2 is missing or lost the component removes itself (onLost), and onReady reports the first frame; a tile's number is rounded in the shader before it picks its face; the context is released when the component leaves the page; a pen waits, as a finger does, to learn whether its stroke is the page's; a mouse whose release went elsewhere lets go; a press counts anywhere on a tile's rounded rectangle, and where tiles overlap it is the one drawn on top; a face that cannot be printed leaves the page its list; and a turn asked for while the sphere is out of sight is made at once.
+ * The site's changes: a CSS module; each face is drawn by the page in its own colours (drawItem) instead of loaded as an image, on a tile of the items' proportions (itemAspect), in its own layer of a texture array, the faces together within 2048 x 2048 texels; the window's shade, the empty tiles' outlines and the faces' rim are the site's palette (colors); one tile per item in order, the remaining tiles being empty outlines that cannot face the front, be pressed or be stepped to; the built-in title, description and button are removed, since the page shows the facing item itself; Pause motion (still) stops the glide, the intro and autoplay; only the left and right arrows turn the sphere and a vertical swipe still scrolls the page; nothing is opened from here (onItemClick is the page's); the first item to face the front is a prop (lead); where WebGL2 is missing or lost the component removes itself (onLost), and onReady reports the first frame; a tile's number is rounded in the shader before it picks its face; the context is released when the component leaves the page; a pen waits, as a finger does, to learn whether its stroke is the page's; a mouse whose release went elsewhere lets go; a press counts anywhere on a tile's rounded rectangle as drawn, and where tiles overlap it is the one drawn on top; a face that cannot be printed leaves the page its list; and a turn asked for while the sphere is out of sight is made at once.
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -521,14 +521,10 @@ const InfiniteMenu = ({
       const itemAspect = settingsRef.current.itemAspect;
       const corner = clamp(settingsRef.current.roundness, 0, Math.min(itemAspect, 1));
       // The site's: a press counts anywhere on the rounded rectangle a tile is drawn as (upstream takes only the circle
-      // inside it, so a tile's corners took no press). The tile's middle and its two half-axes are placed as the
-      // vertex shader places them and seen from the camera; the press is then measured in the tile's own terms.
-      const place = (center, offset) => {
-        const point = normalize(center.map((value, k) => value * RADIUS + offset[k]));
-        const scale = RADIUS * (1 + 0.003 * center[2]);
-        const depth = state.camera - point[2] * scale;
-        return [(point[0] * scale) / (depth * span), (point[1] * scale) / (depth * span)];
-      };
+      // inside it, so a tile's corners took no press). The press is followed from the camera to the sphere the tile
+      // lies on, and the vertex shader's placing is undone there, so the press is measured on the tile as drawn.
+      const ray = normalize([x * span, y * span, -1]);
+      const near = state.camera * ray[2];
       let best = -1;
       let bestZ = -Infinity;
       for (let i = 0; i < state.tiles.length; i++) {
@@ -536,25 +532,25 @@ const InfiniteMenu = ({
         if (state.assign[i] < 0) continue;
         const c = normalize(rotate(state.orientation, state.tiles[i]));
         if (c[2] < 0.2) continue;
+        // Where the press meets the sphere this tile lies on (raised a little the nearer it is to the front).
+        const shell = RADIUS * (1 + 0.003 * c[2]);
+        const reach = near * near - (state.camera * state.camera - shell * shell);
+        if (reach < 0) continue;
+        const along = -near - Math.sqrt(reach);
+        const hit = [ray[0] * along, ray[1] * along, state.camera + ray[2] * along];
+        const toward = dot(hit, c) / shell;
+        if (toward <= 0) continue;
+        // The shader moves the tile's middle by an offset in the tile's plane and puts the result on the sphere; the
+        // offset is where the press's direction crosses that plane. In the tile's half-height, the fragment shader's
+        // rounded rectangle.
         const reference = Math.abs(c[1]) > 0.999 ? [0, 0, 1] : [0, 1, 0];
         const tangent = normalize(cross(reference, c));
         const bitangent = cross(c, tangent);
         const half = radius * (0.5 + 0.5 * c[2]);
-        const middle = place(c, [0, 0, 0]);
-        const across = place(c, tangent.map(value => value * half * itemAspect));
-        const up = place(c, bitangent.map(value => value * half));
-        const ux = across[0] - middle[0];
-        const uy = across[1] - middle[1];
-        const vx = up[0] - middle[0];
-        const vy = up[1] - middle[1];
-        const det = ux * vy - uy * vx;
-        if (Math.abs(det) < 1e-9) continue;
-        const px = x - middle[0];
-        const py = y - middle[1];
-        // From -1 to 1 across the tile and up it, then the fragment shader's rounded rectangle, in the tile's
-        // half-height.
-        const qx = Math.abs((px * vy - py * vx) / det) * itemAspect - (itemAspect - corner);
-        const qy = Math.abs((ux * py - uy * px) / det) - (1 - corner);
+        const lift = RADIUS / (toward * shell);
+        const offset = hit.map((value, k) => value * lift - c[k] * RADIUS);
+        const qx = Math.abs(dot(offset, tangent) / half) - (itemAspect - corner);
+        const qy = Math.abs(dot(offset, bitangent) / half) - (1 - corner);
         if (Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) > corner) continue;
         // The site's: where tiles overlap, the press is the one drawn on top, the one nearer the front (upstream takes
         // the nearest middle, which can be a tile hidden underneath).
