@@ -260,7 +260,7 @@ html[data-motion='off'] {
 html[data-scroll-mode='document'] {
   overflow-x: clip; overflow-y: auto;
   // Safari 26 shows the page under its translucent status bar and toolbar. The
-  // dark artwork and the course cards, fixed canvases sized to the layout
+  // dark artwork and the course passes, fixed canvases sized to the layout
   // viewport, ended in a hard line at both bars; they reach this far past each
   // edge instead (more than either bar, in either toolbar layout), and Safari
   // shows that reach. Past the ends of the document it shows only the root's

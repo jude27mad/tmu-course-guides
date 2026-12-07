@@ -22,14 +22,14 @@ export const TOKENS = Object.freeze({
   urgent: '#B91C1C', // countdown: 24 hours or less
   done: '#15803D', // countdown: completed
   text: '#18181B', // text on the page and on light cards (the ink's colour, not its panels)
-  panelText: '#F4F4F5', // text and icons on the dark panels (menu, search, footer, course cards)
+  panelText: '#F4F4F5', // text and icons on the dark panels (menu, search, footer, the Courses window)
   onAccent: '#FFFFFF', // a label on an accent fill
 });
 
 /* Dark mode follows the device setting (prefers-color-scheme: dark); there is no toggle. It has one black, the ink:
    the page, the menu and the footer, every panel, card and pill, and the floor of the moving artwork behind the page.
    Structure comes from hairlines and type, never from a second black. The windows are holes in the ink, as in light
-   mode: the course badge windows, the Courses card and the footer show the artwork's slow light bands through them,
+   mode: the course badge windows, the Courses window and the footer show the artwork's slow light bands through them,
    and each has a hairline edge. Selection is TMU Blue, as in light mode, and the one filled shape
    is the primary action. styles/colors.scss mirrors these values in its dark block (tests/dark-mode.test.mjs). */
 export const DARK = Object.freeze({
