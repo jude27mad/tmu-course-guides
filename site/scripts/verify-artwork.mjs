@@ -5,6 +5,9 @@
  * completed checks and runs isolated lifecycle/failure cases. Prior errors stay
  * in the report and different known build IDs cannot be combined.
  * No build or product files are modified. All persistence changes belong to disposable browser contexts.
+ * Historical: written for the October 2026 Desk, whose windows showed the Kairo signal field. The Desk's first
+ * screen is now the drafting sheet (src/pages/components/home/Index.jsx), so the signal-field checks here describe
+ * that earlier build (docs/qa/giats-artwork/) and fail on the current one. Not part of any workflow.
  */
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';

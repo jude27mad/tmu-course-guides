@@ -8,7 +8,7 @@ export { COURSES, COURSE_IDS, PALETTES, DEFAULT_PALETTE, getCourse, normalizeDes
 export { TOKENS, STATUS, BADGE, BADGE_DARK, countdownStatus, rgbOf } from './palette.mjs';
 export { deadlines, deadlineItem, buckets, nextDeadline, countdown, weeklyChecklist, assessments, deskSnapshot, deskAgenda, groupDeskWeek, workList } from './deadlines.mjs';
 export { assignmentList, calendarEvents } from './assignments.mjs';
-export { currentTermWeek } from './weeks.mjs';
+export { currentTermWeek, TERM_WEEKS } from './weeks.mjs';
 export { courseInfo, courseCopy } from './info.mjs';
 export {
   GRADE_KEYS,

@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { BASE, pagesServer } from './pages-server.mjs';
 
 async function checkInSafari() {
-  async function until(read, description) {
-    const deadline = Date.now() + 45_000;
+  async function until(read, description, wait = 45_000) {
+    const deadline = Date.now() + wait;
     while (Date.now() < deadline) {
       const value = read();
       if (value) return value;
@@ -18,48 +18,41 @@ async function checkInSafari() {
 
   const frame = document.querySelector('iframe');
   if ((!navigator.maxTouchPoints && !window.matchMedia('(pointer: coarse)').matches) || Math.min(screen.width, screen.height) < 700) throw new Error('Expected an iPad viewport and touch input');
-  const gl = document.createElement('canvas').getContext('webgl2');
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  const mode = gl ? 'ready' : 'fallback';
-  const root = await until(() => frame.contentDocument?.querySelector(`[data-course-menu][data-infinite-menu-state="${mode}"]`), mode);
-  const links = [...root.querySelectorAll('[data-course-menu-links] a')];
-  if (links.length !== 5 || new Set(links.map(a => a.href)).size !== 5) throw new Error('Expected five distinct guide links');
+  // The Desk's first screen: the heading drawn over the page's own words (a 2D canvas per word), the ribbon, and the
+  // deck of five course cards, each a link to its guide.
+  const sheet = await until(() => {
+    const node = frame.contentDocument?.querySelector('[data-desk-sheet]');
+    return node?.querySelector('h1[data-drawn]') && node.querySelector('[data-desk-deck][data-ready]') ? node : null;
+  }, 'the drawn sheet and its dealt deck');
+  const canvases = [...sheet.querySelectorAll('[data-desk-drawing] canvas')];
+  if (canvases.length !== 3) throw new Error(`Expected a drawing per heading word, found ${canvases.length}`);
+  const painted = canvases.every(canvas => {
+    if (!canvas.width || !canvas.height) return false;
+    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) return true;
+    return false;
+  });
+  if (!painted) throw new Error('A heading word was not drawn');
+  const cards = [...sheet.querySelectorAll('[data-desk-deck] a[data-desk-card]')];
+  if (cards.length !== 5 || new Set(cards.map(a => a.href)).size !== 5) throw new Error('Expected five distinct guide cards');
+  if (!cards.every(card => card.href === new URL(card.dataset.deskCard + '/', frame.src).href)) throw new Error('A card links to the wrong guide');
 
-  let open;
-  if (gl) {
-    const canvas = root.querySelector('canvas');
-    const context = canvas?.getContext('webgl2');
-    if (!context || !context.drawingBufferWidth || !context.drawingBufferHeight) throw new Error('Missing menu WebGL drawing buffer');
-    let painted = false;
-    const draw = context.drawElementsInstanced;
-    context.drawElementsInstanced = function (...args) {
-      draw.apply(this, args);
-      const colors = new Set();
-      const pixel = new Uint8Array(4);
-      for (const fraction of [0.08, 0.24, 0.4, 0.5, 0.65, 0.8, 0.92]) {
-        this.readPixels(Math.floor(this.drawingBufferWidth * fraction), Math.floor(this.drawingBufferHeight / 2), 1, 1, this.RGBA, this.UNSIGNED_BYTE, pixel);
-        colors.add(pixel.join(','));
-      }
-      painted = colors.size > 1;
-      if (painted) this.drawElementsInstanced = draw;
-    };
-    const initial = root.dataset.activeCourse;
-    const group = root.querySelector('[aria-roledescription="carousel"]');
-    await until(() => root.querySelector('[data-moving="false"]'), 'settled menu');
-    group.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await until(() => painted && root.dataset.activeCourse !== initial && root.querySelector('[data-moving="false"]'), 'new selection');
-    open = root.querySelector('[data-infinite-menu-open]');
-    const selected = new URL(root.dataset.activeCourse + '/', frame.src);
-    if (!open || open.href !== selected.href) throw new Error('Open action points to the wrong course');
-  } else {
-    if (!links.every(link => link.getBoundingClientRect().height > 0)) throw new Error('Course links are hidden');
-    open = links[1];
-  }
-
+  // The sideways arrow deals the next card to the front; tapping the front card opens its guide.
+  const front = () => sheet.querySelector('[data-desk-deck] [data-front] a[data-desk-card]');
+  const dealt = front()?.dataset.deskCard;
+  if (!dealt) throw new Error('No front card');
+  // The deck also deals a card on its own every 5.2 s. The arrow is pressed just after it has (or once it is plain
+  // the deck is holding still), so a card in front within 2.5 s of the arrow can only be the arrow's.
+  await until(() => front()?.dataset.deskCard !== dealt, 'a card dealt on its own', 7_000).catch(() => null);
+  const first = front().dataset.deskCard;
+  const deck = sheet.querySelector('[data-desk-deck] [aria-roledescription="carousel"]');
+  deck.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await until(() => front() && front().dataset.deskCard !== first, 'the next card in front after the arrow', 2_500);
+  const open = front();
   const target = open.href;
   open.click();
   await until(() => frame.contentWindow.location.href === target && frame.contentDocument.querySelector('main h1'), 'selected guide');
-  return { mode, guide: target, userAgent: navigator.userAgent };
+  return { first, opened: open.dataset.deskCard, guide: target, userAgent: navigator.userAgent };
 }
 
 const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8', timeout: 240_000 });
@@ -100,7 +93,6 @@ try {
   simctl('openurl', ipad.udid, `http://127.0.0.1:${server.address().port}/ipad-check`);
   const report = await result;
   console.log(report);
-  if (report.mode === 'fallback') console.log('::warning::This simulator provides no WebGL2. Safari displayed all five course links and opened the selected guide.');
 } finally {
   clearTimeout(timer);
   server.closeAllConnections();

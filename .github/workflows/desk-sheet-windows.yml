@@ -1,19 +1,18 @@
-name: Course menu on Windows
+name: Desk sheet on Windows
 
 on:
   pull_request:
     paths:
-      - '.github/workflows/course-menu-windows.yml'
-      - 'site/scripts/check-course-menu-desktop.mjs'
-      - 'site/src/components/infiniteMenu/**'
+      - '.github/workflows/desk-sheet-windows.yml'
+      - 'site/scripts/check-desk-sheet-desktop.mjs'
+      - 'site/src/components/deskSheet/**'
       - 'site/src/pages/components/home/**'
-      - 'site/public/images/courses/**'
 
 permissions:
   contents: read
 
 concurrency:
-  group: course-menu-windows-${{ github.event.pull_request.number }}
+  group: desk-sheet-windows-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -40,10 +39,10 @@ jobs:
       - name: Install Playwright for the preinstalled stable browsers
         id: playwright
         run: |
-          npm install --prefix "$env:RUNNER_TEMP/course-menu-qa" --no-save --package-lock=false playwright@1.64.0
-          "PLAYWRIGHT_PATH=$env:RUNNER_TEMP/course-menu-qa/node_modules/playwright" >> $env:GITHUB_ENV
+          npm install --prefix "$env:RUNNER_TEMP/desk-sheet-qa" --no-save --package-lock=false playwright@1.64.0
+          "PLAYWRIGHT_PATH=$env:RUNNER_TEMP/desk-sheet-qa/node_modules/playwright" >> $env:GITHUB_ENV
       - name: Microsoft Edge
-        run: node site/scripts/check-course-menu-desktop.mjs msedge
+        run: node site/scripts/check-desk-sheet-desktop.mjs msedge
       - name: Google Chrome
         if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
-        run: node site/scripts/check-course-menu-desktop.mjs chrome
+        run: node site/scripts/check-desk-sheet-desktop.mjs chrome

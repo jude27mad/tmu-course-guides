@@ -10,6 +10,8 @@ import { useState } from 'react';
 import { useStore } from '@src/store';
 import { withBasePath } from '@src/utils/basePath';
 
+// The Desk (old index.html): the drafting-sheet masthead with the course deck (Home), the next seven days
+// (DeskWeek), then the next item across the courses (About). Layout owns the one closing companion statement.
 // The public Desk starts with every course. Only this page uses the saved course filter.
 const seo = {
   title: DESK_TEXT.title,
@@ -52,7 +54,7 @@ function Page() {
   return (
     <>
       <CustomHead {...seo} />
-      <Home />
+      <Home desk={desk} />
       <DeskWeek
         desk={desk}
         selectedCourseIds={selectedCourseIds}

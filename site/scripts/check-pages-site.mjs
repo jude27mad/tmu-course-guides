@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { servePages } from './pages-server.mjs';
-import { checkCourseMenuLinks, menuCourseIds } from './desk-details.mjs';
+import { checkDeskDeckLinks, deskCourseIds } from './desk-details.mjs';
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -174,7 +174,7 @@ async function checkLocal(folder) {
           assert.equal(await page.title(), title);
           if (path === '') {
             assert.ok(await page.getByRole('heading', { level: 1, name: 'TMU Course Companion', exact: true }).isVisible());
-            await checkCourseMenuLinks(page, site);
+            await checkDeskDeckLinks(page, site);
           }
           assert.equal(await page.locator('#__next').count(), 1, 'Next root');
           assert.equal(await page.locator('meta[name="color-scheme"]').getAttribute('content'), 'light dark', "follows the device's light or dark setting");
@@ -188,44 +188,26 @@ async function checkLocal(folder) {
       }
     }
 
-    await check('the keyboard opens the selected course and Back returns to the Desk', async () => {
-      const { context, page, errors } = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
+    await check('the keyboard deals the deck, opens its front course and Back returns to the Desk', async () => {
+      // With reduced motion the deck deals nothing on its own, so only the arrow key can bring the next card forward.
+      const { context, page, errors } = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
       try {
-        const supportsWebGL = await page.evaluate(() => {
-          const gl = document.createElement('canvas').getContext('webgl2');
-          const supported = Boolean(gl && !gl.isContextLost());
-          gl?.getExtension('WEBGL_lose_context')?.loseContext();
-          return supported;
-        });
         await page.goto(site);
-        const menu = page.locator('[data-course-menu]');
-        let destination;
-        if (supportsWebGL) {
-          await page.locator('[data-course-menu][data-infinite-menu-state="ready"]').waitFor();
-          const carousel = menu.locator('[aria-roledescription="carousel"]');
-          const action = carousel.locator('[data-infinite-menu-open]');
-          await carousel.focus();
-          const first = await action.getAttribute('href');
-          await page.keyboard.press('ArrowRight');
-          await page.waitForFunction(before => {
-            const link = document.querySelector('[data-infinite-menu-open]');
-            return link?.hasAttribute('href') && link.getAttribute('href') !== before;
-          }, first);
-          const selected = await menu.getAttribute('data-active-course');
-          assert.ok(menuCourseIds.includes(selected), 'the selection names a course');
-          destination = selected + '/';
-          assert.equal(await action.evaluate(link => link.href), new URL(destination, site).href);
-        } else {
-          await page.locator('[data-course-menu][data-infinite-menu-state="fallback"]').waitFor();
-          await checkCourseMenuLinks(page, site);
-          await menu.getByRole('link', { name: /MTH140/i }).focus();
-          destination = 'mth140/';
-        }
+        await page.locator('[data-desk-deck][data-ready]').waitFor();
+        // The deck (Card Swap) is one focusable carousel: the sideways arrows deal it, Enter opens its front card.
+        const front = () => page.evaluate(() => document.querySelector('[data-desk-deck] [data-front] [data-desk-card]')?.dataset.deskCard);
+        await page.locator('[data-desk-deck] [aria-roledescription="carousel"]').focus();
+        const first = await front();
+        assert.ok(deskCourseIds.includes(first), `the front card is a course: ${first}`);
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction((before) => document.querySelector('[data-desk-deck] [data-front] [data-desk-card]')?.dataset.deskCard !== before, first);
+        const selected = await front();
+        assert.ok(deskCourseIds.includes(selected), `the next card is a course: ${selected}`);
         await page.keyboard.press('Enter');
-        await landed(page, destination);
+        await landed(page, selected + '/');
         await page.goBack();
         await landed(page, '');
-        await menu.waitFor();
+        await page.locator('[data-desk-sheet]').waitFor();
         assert.deepEqual(errors, [], 'page errors');
       } finally {
         await context.close();
@@ -236,9 +218,22 @@ async function checkLocal(folder) {
       const { context, page } = await open({ javaScriptEnabled: false });
       try {
         await page.goto(site);
-        await checkCourseMenuLinks(page, site);
-        for (const id of menuCourseIds) {
-          await page.locator('[data-course-menu-links]').getByRole('link', { name: new RegExp(id, 'i') }).click();
+        await checkDeskDeckLinks(page, site);
+        for (const id of deskCourseIds) {
+          // The dealt cards overlap, so each is pressed where it shows past the cards dealt over it: without the
+          // script every dealt card is a link to press.
+          const card = page.locator(`main [data-desk-card="${id}"]`);
+          const point = await card.evaluate((link) => {
+            const box = link.getBoundingClientRect();
+            for (let y = box.top + 2; y < box.bottom; y += 4) {
+              for (let x = box.left + 2; x < box.right; x += 4) {
+                if (link.contains(document.elementFromPoint(x, y))) return { x, y };
+              }
+            }
+            return null;
+          });
+          assert.ok(point, `${id}'s card shows past the cards over it`);
+          await page.mouse.click(point.x, point.y);
           await landed(page, id + '/');
           assert.match(await page.title(), new RegExp(id, 'i'));
           await page.goBack();
