@@ -29,8 +29,8 @@ export const TOKENS = Object.freeze({
 /* Dark mode follows the device setting (prefers-color-scheme: dark); there is no toggle. It has one black, the ink:
    the page, the menu and the footer, every panel, card and pill, and the floor of the moving artwork behind the page.
    Structure comes from hairlines and type, never from a second black. The windows are holes in the ink, as in light
-   mode: the Desk's cells, the course badge windows, the Courses card and the footer show the artwork's slow light
-   bands through them, and each has a hairline edge. Selection is TMU Blue, as in light mode, and the one filled shape
+   mode: the course badge windows, the Courses card and the footer show the artwork's slow light bands through them,
+   and each has a hairline edge. Selection is TMU Blue, as in light mode, and the one filled shape
    is the primary action. styles/colors.scss mirrors these values in its dark block (tests/dark-mode.test.mjs). */
 export const DARK = Object.freeze({
   page: '#18181B', // the one black (the ink): page, panels, cards, pills, theme-color
@@ -58,7 +58,7 @@ export const DARK = Object.freeze({
 export const ARTWORK_GLOW = '#444444';
 
 /* Screen only, as every dark block in the styles is: a page printed from a dark device prints light, and the parts
-   drawn in JavaScript (the Desk's windows, its signal field, the 3D badges) follow the styles there too. */
+   drawn in JavaScript (the Desk's heading drawing, the 3D badges) follow the styles there too. */
 export const DARK_QUERY = 'screen and (prefers-color-scheme: dark)';
 /* Whether the device asks for dark mode on screen now (false outside a browser, and while printing). */
 export const prefersDark = () => typeof matchMedia === 'function' && matchMedia(DARK_QUERY).matches;
@@ -78,12 +78,6 @@ export const BADGE = Object.freeze({
   clip: TOKENS.mutedOnDark,
 });
 export const BADGE_DARK = Object.freeze({ ...BADGE, rim: TOKENS.mutedOnDark });
-
-/* The Desk's signal field (components/artwork/signalField.mjs): its panel, its points and the points a pulse
-   lights. In dark mode the panel is left clear, so the field's points sit on the moving artwork that shows through
-   the Desk's windows, and they are drawn in white: on the ink they need more light than on light mode's panel. */
-export const FIELD = Object.freeze({ background: TOKENS.ink, point: TOKENS.mutedOnDark, signal: TOKENS.onDark });
-export const FIELD_DARK = Object.freeze({ background: null, point: '#FFFFFF', signal: '#FFFFFF' });
 
 /* "r, g, b" for canvases and translucent CSS (rgba(var(--inkRgb), 0.2)). */
 export function rgbOf(hex) {

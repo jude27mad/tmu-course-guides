@@ -39,7 +39,7 @@ The repository root keeps its `.nojekyll` file for the case where Pages is switc
 | `src/components/` | The shared shell: loader, navbar, menu, search panel, pre-footer, footer, background and fluid canvases, and the animation components. |
 | `src/utils/theme.js` | Per-course colour schemes: `applyPalette`, `resetPalette` and `usePalette` set the CSS variables and the fluid tint. |
 | `src/hooks/` | `useIsMobile`, `useInView`, `useStill` (reduced motion or the saved Pause motion setting), `useWebGL` (whether the 3D layer can run) and `useScroll`. |
-| `tests/` | Course-data/storage parity tests and focused signal-field, image-reveal and navbar lifecycle regressions. |
+| `tests/` | Course-data/storage parity tests and focused image-reveal, dark-mode and navbar lifecycle regressions. |
 
 ## Data and saved progress
 
@@ -69,7 +69,7 @@ After building, run `PLAYWRIGHT_PATH=/path/to/playwright node scripts/verify-cou
 
 - The site follows `prefers-color-scheme`; there is no toggle. `styles/colors.scss` redefines the page's tokens in `@media screen and (prefers-color-scheme: dark)` from its `$dark` map, which mirrors `DARK` in `src/lib/palette.mjs` (`tests/dark-mode.test.mjs` keeps them equal and checks AA contrast for every dark pair). Printing uses the light palette. The badges read the same screen-only query (`DARK_QUERY`) and repaint on their next frame.
 - Dark mode has one black, the ink (`#18181B`): `--white`, `--card`, `--fillColor` and `--pageUnderGrain` are all the ink, as `--black` and `--menuColor` already are, and so are theme-color and the colour Safari paints past the page's ends. Never draw a second dark surface; separate things with hairlines: `--border` (dividers, cards) and three that only dark mode defines, `--borderStrong` (pills, the tab bar, glass controls), `--windowEdge` (the edge of a window onto the artwork, and of the shrunk page) and `--fieldEdge` (text fields, the calendar's controls). Use those three, and `--accentFill` and `--onAccentFill`, only inside `@media screen and (prefers-color-scheme: dark)`, so light mode stays exactly as it is (the dark-mode test checks this).
-- The badge windows, Courses card and footer show the background artwork. In dark mode its shader clamps the darkest output to the ink (`uFloor`, from `ARTWORK_FLOOR`). Text over the artwork must read over its brightest band (`ARTWORK_GLOW`). Use `--text` or `--mutedOnDark` for the Menu, Search and footer. The 3D badges print a light rim (`BADGE_DARK`), sized to about one screen pixel from the size of the badge's element (`courseBadge/badgeRim.mjs`).
+- The windows are holes in the ink: the badge windows, the Courses card and the footer show the background artwork, as they do in light mode; its darkest output the shader clamps to the ink in dark mode (`uFloor`, from `ARTWORK_FLOOR`). Text over the artwork (Menu, Search, the footer) must read over its brightest band (`ARTWORK_GLOW`): `--text`, or `--mutedOnDark` (`#B4B4BB`) for secondary text; `--muted` is for the still ink. The Desk's first screen is a sheet of the ink that covers the artwork; its deck's cards are the ink with a `--borderStrong` hairline and no shadow (`components/deskSheet/cardSwap.module.scss`), and the card of the course with the next deadline is the one filled shape (`--accentFill`). The 3D badges print a light rim (`BADGE_DARK`), sized to about one screen pixel from the size of the badge's element (`courseBadge/badgeRim.mjs`).
 - Selection is TMU Blue: `--accentTint` fill, `--accent` outline and type. The primary action is the one filled shape, `--accentFill` with `--onAccentFill`. Glass controls (`styles/glass.scss`) are the ink with `--borderStrong`, with no sheen or blur. A hovered row underlines its title, since its fill is the page.
 - `--black` is the dark panels' ink in both schemes, so never use it for text: text on the page or a card is `--text`, and text on a dark panel is `--panelText`.
 - Colours set from scripts follow the stylesheet: the default palette is not written inline (`utils/theme.js` `applyPalette`), theme-color has one meta per scheme and `setBrowserSurfaces` keeps both current, the shrunk page's edge is `pageEdgeColor()`, the shrunk page stays opaque on wide screens in dark mode (`panelShell.js`), and Schedule-X's event colours are palette variables. A change of scheme rebuilds the Menu/Search shell; `watchColorScheme()` (mounted in `_app`) asks Safari to sample its bars again.
@@ -94,10 +94,17 @@ No analytics and no requests to other hosts. Each exported page carries a Conten
 
 ## Artwork replacements
 
-The Desk uses React Bits’ Infinite Menu to display the five course photographs on a draggable sphere.
-The arrow keys move the selection, and Enter opens the selected guide. The **Course list** button
-opens direct links. The Desk displays those links by default with reduced motion, without JavaScript
-or when WebGL 2 is unavailable. The local component is in `src/components/infiniteMenu/`.
+Giats's layout, typography, transitions and scrolling remain the application
+shell. The Desk's first screen (`src/pages/components/home/Index.jsx`) is a
+drafting sheet built from three React Bits components
+(`a30a9da9b40a91c5672fc8cd77785719e8e5b1e6`), adapted in
+`src/components/deskSheet/`: Tech Text draws the heading over the page's own
+text, so a letter can be outlined, measured and moved; Text Loop runs the course
+names along a ribbon; Card Swap deals the five course cards, the course with the
+next deadline in front. The cards are links to the guides. Without the script
+the heading, the dealt cards and the introduction are all in the exported page.
+The sheet is one column on a phone and on any screen taller than it is wide,
+and side by side on a wide one.
 
 The hanging passes use React Bits' portrait Lanyard card and metal fittings,
 with a subject illustration printed for each course. The Desk shows the pass
@@ -114,16 +121,16 @@ removes its bodies and disposes its textures. No second badge physics engine or
 carousel is introduced.
 
 See [animation code provenance and notices](public/licenses/README.md) and
-[individual artwork sources and permissions](public/licenses/ARTWORK-CREDITS.md). Kairo's
-code licence is MIT; its photographs are expressly excluded. Atelier North's
-README declares MIT but its linked licence file is absent at the checked revision,
-so the included notice comes from Codrops' official licensing page. Neither
-template's photographs are reused.
+[individual artwork sources and permissions](public/licenses/ARTWORK-CREDITS.md). React
+Bits is under MIT with the Commons Clause. Atelier North's README declares MIT
+but its linked licence file is absent at the checked revision, so the included
+notice comes from Codrops' official licensing page. Its photographs are not
+reused.
 
 
 The historical [QA record](../docs/qa/giats-artwork/README.md) and [subject-image screenshot gallery](../docs/qa/giats-artwork/subject-imagery/README.md) document the earlier photograph implementation.
 
-The legacy signal field remains in `src/components/artwork/`. The Infinite Menu loads local photographs from `public/images/courses/`. Badge loading/error states use a local HTML course label, and an empty Next Up has no image window.
+The inactive legacy photograph components and their asset notices are retained for provenance; active Desk, directory and course headers do not render them. Badge loading/error states use a local HTML course label, and an empty Next Up has no image window.
 
 
 ### Typography

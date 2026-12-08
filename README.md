@@ -11,7 +11,7 @@ No account, installation or download is needed.
 ## Getting started
 
 1. **Start at the Desk.** **This week** shows open coursework for the next seven days across all five courses. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
-2. **Open a guide.** Drag the course photos on the Desk until your course is selected, then use the arrow button to open its guide. You can also choose it from **Course list**, the **Courses** page or the **Menu**.
+2. **Open a guide.** Tap the front card of the course deck on the Desk to open its guide; flick it away, or use the left and right arrow keys, to bring another course to the front. You can also choose it from the **Courses** page or the **Menu**.
 3. **Find your lab details.** MTH140 and MTH141 show the published quiz weeks. Check D2L for your lab date and room. In CEN100, you can select your Innovation Challenge group for group-specific submission instructions.
 4. **Open your work.** Each guide starts with a compact **Work** list. Use **Open**, **All** or **Done**, then open an assignment for its dates, requirements, checklist and notes. **Back** restores your filter and place in the list. Past-due and undated work stay visible.
 5. **Check the schedule.** **Schedule** has an agenda for phones and a calendar on wider screens. Both open the same assignment details. **All dates** includes earlier deadlines. Times are in Toronto; a quiz week or unconfirmed date is labelled as such.
@@ -98,8 +98,8 @@ This is an **unofficial student-built companion**, not a replacement for D2L or 
 
 - Design based on the open-source portfolio by Evangelos Giatsidis ([giats.me](https://giats.me)), used under the MIT licence. See [`site/LICENSE`](site/LICENSE).
 - Typeface: Inter Display, SIL Open Font License 1.1.
-- The Desk uses React Bits’ Infinite Menu. Its Lanyard component supplies the course passes. The legacy signal field comes from Pixels71’s Kairo and the pixel reveal from Kaisei Sadatoki’s Atelier North for Codrops. See [code notices and provenance](site/public/licenses/README.md).
-- Course photographs: Tj Holowaychuk (engineering), Jeswin Thomas (calculus) and Antoine Dautry (linear algebra) under the Unsplash License, and Crystal Titan (chemistry) and The Dean of Physics (mechanics) under CC BY-SA 4.0. See [individual sources and permissions](site/public/licenses/ARTWORK-CREDITS.md).
+- The Desk's drafting-sheet heading, ribbon and course card deck, and the course passes: David Haz’s React Bits (Tech Text, Text Loop, Card Swap, Lanyard); pixel reveal: Kaisei Sadatoki’s Atelier North for Codrops. See [code notices and provenance](site/public/licenses/README.md).
+- Course photographs: Tj Holowaychuk (engineering), Jeswin Thomas (calculus) and Antoine Dautry (linear algebra), under the Unsplash License. See [individual sources and permissions](site/public/licenses/ARTWORK-CREDITS.md).
 
 ## More
 

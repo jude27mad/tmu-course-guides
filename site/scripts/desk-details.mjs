@@ -1,24 +1,14 @@
 import assert from 'node:assert/strict';
 
-export const menuCourseIds = ['mth140', 'mth141', 'chy102', 'pcs211', 'cen100'];
+// The Desk's deck (pages/components/home/Index.jsx): one card per course guide, each a link to its guide, in the
+// exported HTML as well as once the script has run.
+export const deskCourseIds = ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211'];
 
-export async function openMenuCourseList(page) {
-  const menu = page.locator('[data-course-menu]:is([data-infinite-menu-state="ready"], [data-infinite-menu-state="fallback"])');
-  await menu.waitFor();
-  if (!(await menu.locator('[data-course-menu-links]').isVisible())) {
-    await menu.getByRole('button', { name: 'Course list', exact: true }).click();
-  }
-}
-
-// Exercise the exposed links, including the initial HTML with JavaScript disabled.
-export async function checkCourseMenuLinks(page, site) {
-  const links = page.locator('main [data-course-menu] [data-course-menu-links]');
-  assert.equal(await links.getByRole('link').count(), menuCourseIds.length);
-  for (const id of menuCourseIds) {
-    const link = links.getByRole('link', { name: new RegExp(id, 'i') });
-    assert.ok(await link.isVisible(), `${id} is visible in the course menu`);
-    assert.equal(await link.evaluate(element => element.href), new URL(id + '/', site).href);
-  }
+export async function checkDeskDeckLinks(page, site) {
+  const cards = page.locator('main [data-desk-sheet] [data-desk-deck] a[data-desk-card]');
+  const links = await cards.evaluateAll(nodes => nodes.map(node => [node.dataset.deskCard, node.href]));
+  assert.deepEqual(links.map(([id]) => id).sort(), [...deskCourseIds].sort(), 'the deck holds a card for each course guide');
+  for (const [id, href] of links) assert.equal(href, new URL(id + '/', site).href, `${id}'s card links to its guide`);
 }
 
 // Wait for the live agenda before choosing between the weekly row and the standalone panel.

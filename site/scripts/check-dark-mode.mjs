@@ -20,7 +20,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { DARK, TOKENS, rgbOf } from '../src/lib/palette.mjs';
 import { servePages } from './pages-server.mjs';
-import { checkCourseMenuLinks, openDeskDetails } from './desk-details.mjs';
+import { openDeskDetails } from './desk-details.mjs';
 
 const folder = process.argv[2];
 if (!folder) {
@@ -135,8 +135,9 @@ function sweep(scope = 'body') {
     const box = el.getBoundingClientRect();
     if (style.visibility !== 'visible' || box.width < 2 || box.height < 2 || box.bottom < 0 || box.top > innerHeight) continue;
     const text = Array.from(el.childNodes).some((node) => node.nodeType === 3 && node.textContent.trim());
-    // Disabled controls are exempt (WCAG 1.4.3), and are drawn faded in both schemes.
-    if (!text || el.closest('[aria-hidden="true"], #fluidCanvas, canvas, .sr-only, [class*="visuallyHidden"], :disabled, [aria-disabled="true"]')) continue;
+    // Disabled controls are exempt (WCAG 1.4.3), and are drawn faded in both schemes. The Desk's heading, once its
+    // drawing is over it (data-drawn), is read from the drawing: its colour is checked with the Desk, below.
+    if (!text || el.closest('[aria-hidden="true"], #fluidCanvas, canvas, .sr-only, [class*="visuallyHidden"], :disabled, [aria-disabled="true"], h1[data-drawn]')) continue;
     const alpha = opacity(el);
     if (alpha < 0.2) continue; // still fading in, or a decoration
     const color = parse(style.color);
@@ -266,7 +267,40 @@ async function main() {
           assert.deepEqual(selected, { tab: rgb(DARK.accent), slider: [rgb(DARK.accentTint), rgb(DARK.accent)], filter: [rgb(DARK.accentTint), rgb(DARK.accent)] }, 'the selected states');
         }
         if (name === 'desk') {
-          await checkCourseMenuLinks(page, site);
+          // The Desk's first screen is a sheet of the ink that covers the moving artwork. The deck's cards are the
+          // ink too, each shaped by a strong hairline and no shadow; the card of the course with the next deadline
+          // is the one filled shape, in TMU Blue itself with a white label. The heading's drawing is in the text
+          // colour, over the page's own words.
+          const desk = await page.evaluate(() => {
+            const sheet = document.querySelector('[data-desk-sheet]');
+            const slots = Array.from(document.querySelectorAll('[data-desk-deck] [data-swap-index]'));
+            const card = (slot) => {
+              const face = slot.firstElementChild;
+              const style = getComputedStyle(face);
+              return [style.backgroundColor, style.color, getComputedStyle(face.lastElementChild).boxShadow, getComputedStyle(slot).boxShadow].join(' | ');
+            };
+            const title = sheet?.querySelector('h1');
+            return {
+              sheet: sheet && getComputedStyle(sheet).backgroundColor,
+              cards: slots.length,
+              lead: slots.filter((slot) => slot.querySelector('[class*="lead"]')).map(card),
+              rest: Array.from(new Set(slots.filter((slot) => !slot.querySelector('[class*="lead"]')).map(card))),
+              drawn: title?.hasAttribute('data-drawn'),
+              words: title && getComputedStyle(title.querySelector('[data-word]')).color,
+              drawing: Array.from(document.querySelectorAll('[data-desk-drawing] canvas')).map((canvas) => getComputedStyle(canvas.parentElement).color),
+            };
+          });
+          const hairline = `${rgb(DARK.borderStrong)} 0px 0px 0px 1px inset`;
+          assert.equal(desk.sheet, rgb(DARK.page), 'the Desk sheet is the ink');
+          assert.equal(desk.cards, 5, 'the deck holds the five course cards');
+          assert.equal(desk.lead.length, 1, 'one card is the course with the next deadline');
+          assert.ok(desk.lead[0].startsWith(`${rgb(DARK.accentFill)} | ${rgb(DARK.onAccentFill)} | ${hairline}`), `the blue card: ${desk.lead[0]}`);
+          assert.equal(desk.rest.length, 1, `the other cards are alike: ${desk.rest.join(' / ')}`);
+          assert.ok(desk.rest[0].startsWith(`${rgb(DARK.page)} | ${rgb(DARK.text)} | ${hairline}`), `an ink card with a strong hairline: ${desk.rest[0]}`);
+          assert.ok(desk.lead[0].endsWith('| none') && desk.rest[0].endsWith('| none'), `no card casts a shadow: ${desk.lead[0]} / ${desk.rest[0]}`);
+          assert.equal(desk.drawn, true, 'the drawing has taken over from the page\'s own heading');
+          assert.equal(desk.words, 'rgba(0, 0, 0, 0)', 'the words under the drawing are unseen');
+          assert.deepEqual(desk.drawing, [rgb(DARK.text), rgb(DARK.text), rgb(DARK.text)], 'the drawing is in the text colour');
           // Next up's primary action (MARK DONE) is the one filled shape: TMU Blue with a white label.
           await openDeskDetails(page);
           const primary = await page.evaluate(() => {
@@ -391,8 +425,24 @@ async function main() {
     await visit(page, '');
     await page.emulateMedia({ media: 'print' });
     await page.waitForTimeout(500);
-    const paper = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--white').trim().toLowerCase());
-    assert.equal(paper, TOKENS.page.toLowerCase(), 'the Desk prints as in light mode');
+    const printed = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-desk-sheet]');
+      const face = sheet.querySelector('[data-desk-deck] [data-swap-index]:not(:has([class*="lead"]))').firstElementChild;
+      return {
+        white: getComputedStyle(document.documentElement).getPropertyValue('--white').trim().toLowerCase(),
+        sheet: getComputedStyle(sheet).backgroundColor,
+        words: getComputedStyle(sheet.querySelector('h1 [data-word]')).color,
+        drawing: getComputedStyle(sheet.querySelector('[data-desk-drawing]')).display,
+        ribbon: getComputedStyle(sheet.querySelector('[data-desk-ribbon]')).display,
+        card: getComputedStyle(face).backgroundColor,
+      };
+    });
+    // Printed, the page's own heading is back in the light ink, without the drawing or the moving ribbon over it.
+    assert.deepEqual(
+      printed,
+      { white: TOKENS.page.toLowerCase(), sheet: rgb(TOKENS.page), words: rgb(TOKENS.text), drawing: 'none', ribbon: 'none', card: rgb(TOKENS.card) },
+      'the Desk prints as in light mode',
+    );
     await page.emulateMedia({ media: 'screen' });
   });
 
@@ -473,20 +523,25 @@ async function main() {
   await Promise.all(contexts.map((context) => context.close()));
   await browser.close();
 
-  // 5. Without WebGL the course links stay readable and usable.
+  // 5. Without WebGL (no artwork, no 3D badges): the Desk's sheet, its drawn heading and its deck need none of it.
   const plain = await chromium.launch({ headless: true, executablePath: process.env.QA_CHROMIUM_PATH || undefined, args: ['--disable-webgl', '--disable-3d-apis'] });
-  await check('desktop desk without WebGL: open a course from the menu', async () => {
+  await check('desktop desk without WebGL: the sheet and its deck are drawn', async () => {
     const context = await plain.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' });
     const page = await context.newPage();
     const plainErrors = [];
     page.on('pageerror', (error) => plainErrors.push(error.message));
     await visit(page, '');
     darkState(await page.evaluate(readState), 'desk without WebGL');
-    await page.locator('[data-course-menu][data-infinite-menu-state="fallback"]').waitFor();
-    await checkCourseMenuLinks(page, site);
+    const desk = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-desk-sheet]');
+      const rims = Array.from(sheet.querySelectorAll('[data-desk-deck] [data-swap-index]')).map((slot) => getComputedStyle(slot.firstElementChild.lastElementChild).boxShadow);
+      return { sheet: getComputedStyle(sheet).backgroundColor, rims: Array.from(new Set(rims)), cards: rims.length, drawn: sheet.querySelector('h1').hasAttribute('data-drawn') };
+    });
+    assert.equal(desk.sheet, rgb(DARK.page), 'the Desk sheet is the ink');
+    assert.equal(desk.cards, 5, 'the deck holds the five course cards');
+    assert.ok(desk.rims.length === 1 && desk.rims[0].startsWith(`${rgb(DARK.borderStrong)} 0px 0px 0px 1px inset`), `each card has its strong hairline: ${desk.rims.join(' / ')}`);
+    assert.equal(desk.drawn, true, 'the heading is drawn');
     await page.screenshot({ path: join(reports, 'desktop-desk-no-webgl.png') });
-    await page.locator('[data-course-menu-links]').getByRole('link', { name: /PCS211/i }).click();
-    await page.waitForURL(`${site}pcs211/`);
     assert.deepEqual(plainErrors, [], 'no page errors');
     await context.close();
   });

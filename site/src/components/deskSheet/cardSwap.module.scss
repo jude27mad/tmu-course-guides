@@ -1,0 +1,108 @@
+/* The card's materials, from the site's palette (upstream sets these inline from two violet-grey themes). */
+.root {
+  --swap-tile: var(--card);
+  --swap-tile-edge: rgba(var(--inkRgb), 0.12);
+  --swap-tile-highlight: var(--card);
+  --swap-shadow: 0 30px 60px -28px rgba(var(--inkRgb), 0.35), 0 10px 24px -14px rgba(var(--inkRgb), 0.2);
+  --swap-ink: var(--text);
+  --swap-shade: var(--white);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sizer {
+  max-height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sizer > span {
+  display: block;
+  width: 100%;
+  max-width: var(--swap-stage-w);
+  aspect-ratio: var(--swap-ratio);
+}
+
+.stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--swap-stage-w);
+  height: var(--swap-stage-h);
+  perspective: 900px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.slot {
+  position: absolute;
+  top: var(--swap-oy);
+  left: var(--swap-ox);
+  width: var(--swap-w);
+  height: var(--swap-h);
+  margin: calc(var(--swap-h) / -2) 0 0 calc(var(--swap-w) / -2);
+  border-radius: var(--swap-radius);
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: var(--swap-shadow);
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  /* The site's: where each card rests, until the script takes over (it writes the same transform inline). */
+  z-index: calc(20 - var(--swap-i, 0));
+  transform: translate3d(calc(var(--swap-i, 0) * var(--swap-dx)), calc(var(--swap-i, 0) * -1 * var(--swap-dy)), calc(var(--swap-i, 0) * -1 * var(--swap-dz))) skewY(var(--swap-skew));
+}
+
+.root:focus-visible .slot[data-front] {
+  outline: 2px solid var(--swap-ink);
+  outline-offset: 3px;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  background: var(--swap-shade);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: inherit;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--swap-tile);
+  color: var(--swap-ink);
+}
+
+.rim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--swap-tile-edge),
+    inset 0 1px 0 var(--swap-tile-highlight);
+  pointer-events: none;
+}
+
+
+/* Dark mode has one black: a card is the ink, as every card on the site is, and its hairline gives it its shape. */
+@media screen and (prefers-color-scheme: dark) {
+  .root {
+    --swap-tile-edge: var(--borderStrong);
+    --swap-tile-highlight: transparent;
+    --swap-shadow: none;
+  }
+}

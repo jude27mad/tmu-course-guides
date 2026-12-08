@@ -1,19 +1,18 @@
-name: Course menu on iPad Safari
+name: Desk sheet on iPad Safari
 
 on:
   pull_request:
     paths:
-      - '.github/workflows/course-menu-ipad.yml'
-      - 'site/scripts/check-course-menu-ipad.mjs'
-      - 'site/src/components/infiniteMenu/**'
+      - '.github/workflows/desk-sheet-ipad.yml'
+      - 'site/scripts/check-desk-sheet-ipad.mjs'
+      - 'site/src/components/deskSheet/**'
       - 'site/src/pages/components/home/**'
-      - 'site/public/images/courses/**'
 
 permissions:
   contents: read
 
 concurrency:
-  group: course-menu-ipad-${{ github.event.pull_request.number }}
+  group: desk-sheet-ipad-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -37,5 +36,5 @@ jobs:
         run: |
           npm ci
           npm run build
-      - name: Exercise the course menu in Simulator Safari
-        run: node site/scripts/check-course-menu-ipad.mjs
+      - name: Exercise the Desk sheet in Simulator Safari
+        run: node site/scripts/check-desk-sheet-ipad.mjs

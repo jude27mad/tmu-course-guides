@@ -6,7 +6,7 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-import { ARTWORK_FLOOR, ARTWORK_GLOW, BADGE, BADGE_DARK, DARK, DARK_QUERY, FIELD, FIELD_DARK, TOKENS, pageEdgeColor, prefersDark, rgbOf } from '../src/lib/palette.mjs';
+import { ARTWORK_FLOOR, ARTWORK_GLOW, BADGE, BADGE_DARK, DARK, DARK_QUERY, TOKENS, pageEdgeColor, prefersDark, rgbOf } from '../src/lib/palette.mjs';
 import { BAND_HEIGHT, CARD_HEIGHT, CARD_SHARE, CARD_WIDTH, STRAP_SHARE, rimTexels } from '../src/components/courseBadge/badgeRim.mjs';
 
 // Dark mode follows the device setting. It has one black, the ink: the page, the panels, every card and pill, and the
@@ -251,13 +251,14 @@ test('the dark-only tokens are used in dark mode only, so light mode draws exact
   // Every window, card and pill that dark mode edges.
   for (const file of [
     'styles/glass.scss',
-    'components/artwork/signalField.module.scss',
+    'components/deskSheet/cardSwap.module.scss',
     'components/animationComponents/buttonLink/buttonLink.module.scss',
     'components/dom/styles/footer.module.scss',
     'components/dom/styles/layout.module.scss',
     'components/dom/styles/navigationFeedback.module.scss',
     'components/courseBadge/badge.module.scss',
     'pages/components/about/styles/about.module.scss',
+    'pages/components/home/styles/home.module.scss',
     'pages/components/projects/styles/projects.module.scss',
     'pages/course/components/tools/styles/guideTools.module.scss',
     'pages/course/components/workspace/calendar.module.scss',
@@ -310,18 +311,17 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   assert.match(background, /uFloor: \{ value: ARTWORK_FLOOR\.light \}/);
   assert.match(background, /uniforms\.uFloor\.value = prefersDark\(\) \? ARTWORK_FLOOR\.dark : ARTWORK_FLOOR\.light;/);
   assert.match(background, /\}, \[dark, uniforms, invalidate\]\);/);
-  // The Desk: the signal field is clear, with white points, and edged where a window shows its border.
-  assert.deepEqual(FIELD, { background: TOKENS.ink, point: TOKENS.mutedOnDark, signal: TOKENS.onDark });
-  assert.deepEqual(FIELD_DARK, { background: null, point: '#FFFFFF', signal: '#FFFFFF' });
-  const field = await read('../src/components/artwork/signalField.mjs');
-  assert.match(field, /if \(paint\.background\) \{\s*ctx\.fillStyle = paint\.background;\s*ctx\.fillRect\(0, 0, width, height\);/);
-  const fieldJsx = await read('../src/components/artwork/SignalField.jsx');
-  assert.match(fieldJsx, /colors: prefersDark\(\) \? FIELD_DARK : FIELD,/);
-  assert.match(fieldJsx, /update\(\{ colors: prefersDark\(\) \? FIELD_DARK : FIELD \}\)/);
-  assert.match(
-    await read('../src/components/artwork/signalField.module.scss'),
-    /@media screen and \(prefers-color-scheme: dark\) \{\s*\.field \{\s*background-color: transparent;\s*box-shadow: inset 0 0 0 1px var\(--windowEdge\);/,
-  );
+  // The Desk's first screen is solid paper (no window): its deck's cards are the ink with a strong hairline, the
+  // card of the course due next is TMU Blue itself, and the heading's measuring marks take the scheme's accent.
+  const deck = await read('../src/components/deskSheet/cardSwap.module.scss');
+  assert.match(deck, /--swap-tile: var\(--card\);/);
+  assert.match(deck, /@media screen and \(prefers-color-scheme: dark\) \{\s*\.root \{\s*--swap-tile-edge: var\(--borderStrong\);\s*--swap-tile-highlight: transparent;\s*--swap-shadow: none;/);
+  const homeStyles = await read('../src/pages/components/home/styles/home.module.scss');
+  assert.match(homeStyles, /\.root \{[^}]*background-color: var\(--white\);/);
+  assert.match(homeStyles, /@media screen and \(prefers-color-scheme: dark\) \{\s*\.card\.lead \{\s*background: var\(--accentFill\);\s*color: var\(--onAccentFill\);/);
+  const home = await read('../src/pages/components/home/Index.jsx');
+  assert.match(home, /const accent = dark \? DARK\.accent : TOKENS\.accent;/);
+  assert.match(home, /ribbonColor=\{TOKENS\.accent\}\s*color=\{TOKENS\.onAccent\}/);
   // Courses: the window shows the artwork untinted until hovered, and is edged.
   const projects = await read('../src/pages/components/projects/styles/projects.module.scss');
   assert.match(projects, /background-color: var\(--card-menu\);\s*(\/\/[^\n]*\s*)?@media screen and \(prefers-color-scheme: dark\) \{\s*opacity: 0;/);

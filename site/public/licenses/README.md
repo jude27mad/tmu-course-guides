@@ -1,11 +1,5 @@
 # Code provenance and licences
 
-## React Bits Infinite Menu
-
-The front-page course picker uses David Haz’s [Infinite Menu JSX and CSS](https://github.com/DavidHDev/react-bits/tree/249231e58bac4a16e209634509ace340beab6e6e/src/content/Components/InfiniteMenu).
-The guide provides local course artwork and links, loads the component as a CSS Module, and falls back to course links if rendering fails.
-The [React Bits licence](React-Bits-Lanyard.txt) covers both Infinite Menu and Lanyard.
-
 ## React Bits course passes
 
 The rounded pass, hardware, and woven strap surface are adapted from David Haz's
@@ -37,29 +31,35 @@ each image into two halves when sliced; no third-party runtime request is made.
 ## Existing code
 
 The existing Giats licence and attribution remain in effect; the complete
-notice is included in [`Giats-MIT.txt`](Giats-MIT.txt). The following upstream source
-was fetched and its current terms checked on 2026-10-15.
+notice is included in [`Giats-MIT.txt`](Giats-MIT.txt). The Atelier North source
+below was fetched and its current terms checked on 2026-10-15.
 
-## Kairo signal field
+## React Bits Desk sheet
 
-- Project: [Pixels71/kairo-astro](https://github.com/Pixels71/kairo-astro).
-- Revision: `97426fdfa1f3bd812cf0acc364273c28a89f871e`.
-- Source: [`components/animation/init/signal-field.ts`](https://github.com/Pixels71/kairo-astro/blob/97426fdfa1f3bd812cf0acc364273c28a89f871e/components/animation/init/signal-field.ts).
-- Copyright: 2026 Pixels71.
-- Terms: [upstream MIT licence](https://github.com/Pixels71/kairo-astro/blob/97426fdfa1f3bd812cf0acc364273c28a89f871e/LICENSE), reproduced in full in
-  [`Kairo-MIT.txt`](Kairo-MIT.txt), including the upstream third-party exclusions.
+The Desk's first screen is built from three of David Haz's React Bits components,
+fetched at revision `a30a9da9b40a91c5672fc8cd77785719e8e5b1e6`
+and checked on 2026-12-06:
 
-The adaptation preserves the source's fine bone-coloured point grid, charcoal
-background, orange travelling pulses, sinusoidal point motion and pointer
-repulsion. Its canvas runs as one field beneath Giats's existing animated window
-mask. The React lifecycle replaces Kairo's global initializer, intro-loader
-dependency and custom document event. It uses the site's motion preference and
-adds bounded canvas resolution, offscreen/document visibility pausing and
-complete cleanup.
+- [Tech Text](https://github.com/DavidHDev/react-bits/blob/a30a9da9b40a91c5672fc8cd77785719e8e5b1e6/src/content/TextAnimations/TechText/TechText.jsx)
+  draws the heading as a drafting sheet: a letter is outlined, measured and can be moved.
+- [Text Loop](https://github.com/DavidHDev/react-bits/blob/a30a9da9b40a91c5672fc8cd77785719e8e5b1e6/src/content/TextAnimations/TextLoop/TextLoop.jsx)
+  runs the course names along the ribbon.
+- [Card Swap](https://github.com/DavidHDev/react-bits/blob/a30a9da9b40a91c5672fc8cd77785719e8e5b1e6/src/content/Components/CardSwap/CardSwap.jsx)
+  deals the five course cards.
 
-Kairo's photographs, fonts, brand, loader and other template content are not
-reused. Its MIT grant expressly excludes its photographs, fonts and separately
-licensed dependencies.
+The upstream MIT + Commons Clause notice applies to the adapted portions and is
+reproduced for each: [`React-Bits-TechText.txt`](React-Bits-TechText.txt),
+[`React-Bits-TextLoop.txt`](React-Bits-TextLoop.txt) and
+[`React-Bits-CardSwap.txt`](React-Bits-CardSwap.txt).
+
+The adaptations are listed at the top of each file in `src/components/deskSheet/`.
+In short: the styles are the site's modules and its palette, the type is Inter,
+and Pause motion and reduced motion hold all three. Tech Text draws exactly over
+the page's own heading text, which stays in the page for assistive technology,
+printing and forced colours. Card Swap's demo cards, icon dependency and colour
+themes are removed; its cards are the site's links to the five guides, and their
+resting places are also in the stylesheet, so the exported page shows the deck
+before any script runs. No React Bits demo content, font or brand is reused.
 
 ## Atelier North pixel reveal
 
