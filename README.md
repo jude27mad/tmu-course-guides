@@ -22,7 +22,7 @@ No account, installation or download is needed.
 
 | Page | What it shows |
 |---|---|
-| **Desk** | An interactive menu for the five course guides, the next seven days and your next deadline. All courses appear by default, with an optional course filter saved in this browser. |
+| **Desk** | A deck of cards for the five course guides, the next seven days and your next deadline. All courses appear by default, with an optional course filter saved in this browser. |
 | **Courses** | All five course guides in one list, each with its next date. |
 | **CEN100, MTH140, MTH141** | Work, Schedule, Grades and Course info, with Study in the math courses. Each assignment has its own detail view. |
 | **CHY102, PCS211** | The same views as the math guides, written from the Fall 2026 outlines: CHY102's Mastering Chemistry homework, both midterms and exam wrappers; PCS211's labs and tutorials in their two-week windows and the midterm. Course info lists the class times. |
@@ -83,7 +83,7 @@ After one visit, the website keeps a copy of its own pages in your browser, so t
 - If the effects feel slow on an older phone, turn on **Pause motion**.
 - The 3D effects need WebGL. If it is turned off or unavailable in your browser, the website still opens and works: the background's slow drift, the pointer effect and the pre-footer game are left out, and each course badge shows a plain card with the course code and name.
 - Pinch zoom, text selection, keyboard navigation and visible focus all work.
-- With reduced motion, unavailable WebGL 2 or JavaScript disabled, the Desk displays direct links to all five course guides. Without JavaScript, course information, rules, grading and contacts are still readable; deadlines, countdowns, checklists and item details need JavaScript.
+- The Desk's course cards are ordinary links to the five course guides: they work without WebGL or JavaScript, and reduced motion or **Pause motion** holds the deck and the heading still. Without JavaScript, course information, rules, grading and contacts are still readable; deadlines, countdowns, checklists and item details need JavaScript.
 - The website follows your device's light or dark setting. In dark mode everything is one black, with light text, a lighter TMU Blue and brighter deadline colours; cards, pills and the calendar are outlined with thin grey lines. The course badges, the Courses card and the footer look onto the same slowly moving light bands as in light mode, each with a thin edge. The selected tab is blue, and the main button (Mark done) stays TMU Blue. There is no separate switch, and printing stays light.
 
 ## Privacy

@@ -189,7 +189,8 @@ async function checkLocal(folder) {
     }
 
     await check('the keyboard deals the deck, opens its front course and Back returns to the Desk', async () => {
-      const { context, page, errors } = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
+      // With reduced motion the deck deals nothing on its own, so only the arrow key can bring the next card forward.
+      const { context, page, errors } = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
       try {
         await page.goto(site);
         await page.locator('[data-desk-deck][data-ready]').waitFor();
@@ -219,8 +220,20 @@ async function checkLocal(folder) {
         await page.goto(site);
         await checkDeskDeckLinks(page, site);
         for (const id of deskCourseIds) {
-          // The dealt cards overlap, so each card's own link is followed.
-          await page.locator(`main [data-desk-card="${id}"]`).evaluate((link) => link.click());
+          // The dealt cards overlap, so each is pressed where it shows past the cards dealt over it: without the
+          // script every dealt card is a link to press.
+          const card = page.locator(`main [data-desk-card="${id}"]`);
+          const point = await card.evaluate((link) => {
+            const box = link.getBoundingClientRect();
+            for (let y = box.top + 2; y < box.bottom; y += 4) {
+              for (let x = box.left + 2; x < box.right; x += 4) {
+                if (link.contains(document.elementFromPoint(x, y))) return { x, y };
+              }
+            }
+            return null;
+          });
+          assert.ok(point, `${id}'s card shows past the cards over it`);
+          await page.mouse.click(point.x, point.y);
           await landed(page, id + '/');
           assert.match(await page.title(), new RegExp(id, 'i'));
           await page.goBack();

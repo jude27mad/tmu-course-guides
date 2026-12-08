@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { BASE, pagesServer } from './pages-server.mjs';
 
 async function checkInSafari() {
-  async function until(read, description) {
-    const deadline = Date.now() + 45_000;
+  async function until(read, description, wait = 45_000) {
+    const deadline = Date.now() + wait;
     while (Date.now() < deadline) {
       const value = read();
       if (value) return value;
@@ -39,11 +39,15 @@ async function checkInSafari() {
 
   // The sideways arrow deals the next card to the front; tapping the front card opens its guide.
   const front = () => sheet.querySelector('[data-desk-deck] [data-front] a[data-desk-card]');
-  const first = front()?.dataset.deskCard;
-  if (!first) throw new Error('No front card');
+  const dealt = front()?.dataset.deskCard;
+  if (!dealt) throw new Error('No front card');
+  // The deck also deals a card on its own every 5.2 s. The arrow is pressed just after it has (or once it is plain
+  // the deck is holding still), so a card in front within 2.5 s of the arrow can only be the arrow's.
+  await until(() => front()?.dataset.deskCard !== dealt, 'a card dealt on its own', 7_000).catch(() => null);
+  const first = front().dataset.deskCard;
   const deck = sheet.querySelector('[data-desk-deck] [aria-roledescription="carousel"]');
   deck.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-  await until(() => front() && front().dataset.deskCard !== first, 'the next card in front');
+  await until(() => front() && front().dataset.deskCard !== first, 'the next card in front after the arrow', 2_500);
   const open = front();
   const target = open.href;
   open.click();

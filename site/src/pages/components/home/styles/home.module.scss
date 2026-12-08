@@ -143,8 +143,9 @@
     outline-offset: -5px;
   }
 }
-// Only the front card is a link to press; a card behind it comes forward first (Card Swap marks the front).
-.deck [data-swap-index]:not([data-front]) .cardLink {
+// Only the front card is a link to press; a card behind it comes forward first (Card Swap marks the front, so
+// without the script every dealt card is a link to press).
+:global(html.js) .deck [data-swap-index]:not([data-front]) .cardLink {
   pointer-events: none;
 }
 .cardRow {
@@ -195,7 +196,11 @@
   margin: 0;
   max-width: 24em;
   white-space: pre-line;
-  color: var(--muted);
+  // Body text: the page's text on the light sheet (muted grey there is below AA), the muted light on the ink.
+  color: var(--text);
+  @media screen and (prefers-color-scheme: dark) {
+    color: var(--muted);
+  }
 }
 
 // The large deck's type and padding.

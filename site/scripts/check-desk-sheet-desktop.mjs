@@ -33,7 +33,12 @@ try {
   assert.equal(cards.length, 5, 'the deck holds the five course cards');
   for (const [id, href] of cards) assert.equal(href, new URL(`${id}/`, site).href, `${id}'s card links to its guide`);
 
-  // A flick of the front card deals the next one to the front; a click on the front card opens its guide.
+  // A flick of the front card deals the next one to the front; a click on the front card opens its guide. The
+  // pointer rests on the deck first: over a card the deck deals nothing on its own, so the card read here is the one
+  // pressed, and any card the deck was dealing as the pointer arrived has settled.
+  const rest = await sheet.locator('[data-desk-deck] [data-front]').boundingBox();
+  await page.mouse.move(rest.x + rest.width * 0.5, rest.y + rest.height * 0.5);
+  await page.waitForTimeout(1000);
   const initial = await frontCard(page);
   const box = await sheet.locator('[data-desk-deck] [data-front]').boundingBox();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
@@ -43,7 +48,11 @@ try {
     await new Promise(resolve => setTimeout(resolve, 16));
   }
   await page.mouse.up();
-  await page.waitForFunction(before => document.querySelector('[data-desk-deck] [data-front] a[data-desk-card]')?.dataset.deskCard !== before, initial);
+  // The deck also deals a card on its own, 5.2 s after the press ends; the flick's card is in front well before.
+  await page.waitForFunction(before => {
+    const now = document.querySelector('[data-desk-deck] [data-front] a[data-desk-card]')?.dataset.deskCard;
+    return now && now !== before;
+  }, initial, { timeout: 2500 });
   await page.waitForTimeout(1200);
   const selected = await frontCard(page);
   const course = new URL(`${selected}/`, site).href;

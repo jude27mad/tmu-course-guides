@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 
-import { DESK_TEXT, TERM_WEEKS, countdown, currentTermWeek } from '@src/lib';
+import { DESK_TEXT, TERM_WEEKS, countdown, currentTermWeek, deskAgenda } from '@src/lib';
 import CardSwap, { Card } from '@src/components/deskSheet/CardSwap';
 import Link from 'next/link';
 import TechText from '@src/components/deskSheet/TechText';
@@ -151,26 +151,37 @@ function Home({ desk }) {
   const stack = large ? STACK_LARGE : STACK;
   const week = ready && desk.now ? currentTermWeek(desk.now) : null;
 
-  // The deck: the course with the next deadline first, then the rest in the Desk's order.
+  // The deck: the course with the next deadline first, then the rest in the Desk's order. The deck holds every
+  // course, so its lead is the next deadline across all of them, whichever courses the week below is filtered to.
   const cards = useMemo(() => {
     const list = ready && desk.courses.length ? desk.courses : DESK_TEXT.courses.map((course) => ({ course, next: null, pending: true }));
-    const lead = ready && desk.next ? list.findIndex((entry) => entry.course.id === desk.next.courseId) : -1;
+    let next = null;
+    if (ready && desk.courses.length) {
+      try {
+        next = deskAgenda(desk.courses, { now: desk.now }).next;
+      } catch (error) {
+        next = null;
+      }
+    }
+    const lead = next ? list.findIndex((entry) => entry.course.id === next.courseId) : -1;
     const ordered = lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
     return ordered.map((entry, index) => ({ ...entry, lead: lead >= 0 && index === 0 }));
-  }, [ready, desk?.courses, desk?.next]);
+  }, [ready, desk?.courses, desk?.now]);
 
   const allDrawn = drawn >= WORDS.length;
   const onReady = useCallback(() => setDrawn((count) => count + 1), []);
   // One word is swept at a time; reaching its end hands the sweep to the next.
   const onSweepEnd = useCallback(() => setTurn((current) => (current + 1) % WORDS.length), []);
 
-  // A flick of the front card must not also follow its link.
+  // A flick of the front card must not also follow its link. Only the click that ends a press is measured: a
+  // click from the keyboard (Enter on a focused card) has no press, and always opens.
   const onPointerDown = (event) => {
     press.current = { x: event.clientX, y: event.clientY };
   };
   const onLinkClick = (event) => {
     const from = press.current;
-    if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6) event.preventDefault();
+    press.current = null;
+    if (from && event.detail > 0 && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6) event.preventDefault();
   };
   const onOpen = (index) => {
     const course = cards[index]?.course;
