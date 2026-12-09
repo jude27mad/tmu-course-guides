@@ -1,8 +1,8 @@
 @use '@src/styles/typography' as type;
 @import '@src/styles/functions';
 
-// The Courses stage (CourseSphere.jsx): one rounded window onto the artwork, holding the sphere of course tiles,
-// the facing course's details and its pass. The paper round the window is painted by box-shadows, as it is round
+// The Courses stage (CourseSphere.jsx): one rounded window onto the artwork, holding the sphere of course cards and
+// the facing course's details. The paper round the window is painted by box-shadows, as it is round
 // every window: the section's own cover the page margins, the window's covers its corners.
 $wide: '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
 
@@ -36,11 +36,11 @@ $wide: '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
   --focus: var(--onDark); // drawn inside the dark window
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(42%, 17rem);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    'count count'
-    'sphere sphere'
-    'detail pass';
+    'count'
+    'sphere'
+    'detail';
   width: 100%;
   border-radius: var(--layout-columns-gap);
   box-shadow: 0 0 0 calc(var(--layout-columns-gap) * 1) var(--white);
@@ -56,9 +56,10 @@ $wide: '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
   }
   @media #{$wide} {
     --stage: clamp(30rem, calc(100vh - 17vw), 52vw);
-    grid-template-columns: minmax(0, 1fr) min(var(--stage), 46%) minmax(0, 1fr);
+    // The details on the left, and the sphere given the rest of the window.
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
     grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: 'detail sphere pass';
+    grid-template-areas: 'detail sphere';
     height: var(--stage);
     @supports (height: 100svh) {
       --stage: clamp(30rem, calc(100svh - 17vw), 52vw);
@@ -67,7 +68,7 @@ $wide: '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
 }
 
 // The window's tint over the artwork (the old course cards' panel): none in dark mode, which shows the artwork as
-// it is. The pass cuts its own hole in it (data-badge-backing).
+// it is.
 .backing {
   position: absolute;
   inset: 0;
@@ -217,46 +218,4 @@ $wide: '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
   @include mobile {
     height: max(9vw, 44px);
   }
-}
-
-.passColumn {
-  position: relative;
-  grid-area: pass;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 0;
-  padding: var(--pad);
-  padding-left: 0;
-  @media #{$wide} {
-    padding-left: var(--pad);
-  }
-}
-// The pass's slot: a hairline frame it hangs in (and swings out of). Its card is about half the frame's height.
-// Stacked, it is kept to about three fifths of the screen's height (a phone on its side, a short window).
-.frame {
-  position: relative;
-  width: min(100%, 33vh);
-  max-height: 100%;
-  @supports (height: 100svh) {
-    width: min(100%, 33svh);
-  }
-  aspect-ratio: 5 / 9;
-  border-radius: calc(var(--layout-columns-gap) * 0.5);
-  box-shadow: inset 0 0 0 1px rgba(var(--mutedOnDarkRgb), 0.35);
-  // Dark mode: the pass's frame inside the window, a strong hairline.
-  @media screen and (prefers-color-scheme: dark) {
-    box-shadow: inset 0 0 0 1px var(--borderStrong);
-  }
-  @media #{$wide} {
-    width: min(100%, 21rem);
-    aspect-ratio: 5 / 8;
-  }
-}
-// One pass, or two for the moment one course's takes over from another's: both in the same place.
-.pass {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
 }

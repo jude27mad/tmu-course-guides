@@ -316,7 +316,8 @@ async function main() {
         if (name === 'courses' && label === 'desktop') {
           // The Courses stage is a window onto the artwork: its light bands show, and its darkest is the page's ink
           // (the artwork is floored at it). Measured in the window's bare stretches (above and below the facing
-          // course's words, and above and below the pass's frame) against a bare stretch of the page beside the title.
+          // course's words, and the corners of the sphere's room, outside its ball) against a bare stretch of the page
+          // beside the title.
           await page.locator('[data-courses-window][data-drawn]').waitFor();
           const stage = await page.evaluate(() => {
             const box = (selector) => document.querySelector(selector).getBoundingClientRect();
@@ -324,13 +325,14 @@ async function main() {
             const words = box('[data-courses-facing] > div');
             const column = box('[data-courses-facing]');
             const sphere = box('[data-courses-sphere]');
-            const frame = box('[data-courses-pass]');
             const bottom = Math.min(window.bottom, innerHeight) - 8;
+            // The sphere's ball is as wide as its room is tall, in the room's middle: its corners are bare.
+            const corner = Math.max(0, (sphere.width - sphere.height) / 2 - 16);
             const bare = [
               { x: column.left + 8, y: window.top + 60, width: column.width - 16, height: words.top - 12 - (window.top + 60) },
               { x: column.left + 8, y: words.bottom + 12, width: column.width - 16, height: bottom - (words.bottom + 12) },
-              { x: sphere.right + 8, y: window.top + 8, width: window.right - sphere.right - 16, height: frame.top - 8 - (window.top + 8) },
-              { x: sphere.right + 8, y: frame.bottom + 8, width: window.right - sphere.right - 16, height: bottom - (frame.bottom + 8) },
+              { x: sphere.right - 8 - corner, y: sphere.top + 8, width: corner, height: 60 },
+              { x: sphere.right - 8 - corner, y: Math.min(sphere.bottom, bottom) - 68, width: corner, height: 60 },
             ].filter((area) => area.width >= 40 && area.height >= 24);
             return { bare, edge: getComputedStyle(document.querySelector('main [data-courses-window]')).boxShadow };
           });

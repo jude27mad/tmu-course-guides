@@ -182,23 +182,19 @@ async function checkBrowser(site) {
     assert.ok(pillFits(state), `MENU pill on light: ${JSON.stringify(state)}`);
   };
 
-  // The Courses page: the sphere's window (tinted with the ink), one pass in its frame for the course facing the
-  // front, and under it the five guides as cards that differ only in their text.
+  // The Courses page: the sphere's window (tinted with the ink), whose cards are the passes (nothing hangs beside
+  // it), and under it the five guides as cards that differ only in their text.
   const coursesPage = async () => {
     await page.locator('[data-courses-window][data-drawn]').waitFor();
-    await page.locator('[data-courses-pass] [data-badge-rendered="true"]').waitFor();
     const found = await page.evaluate(() => {
       const paint = (node) => {
         const style = getComputedStyle(node);
         return [style.backgroundColor, style.color, style.boxShadow, style.borderRadius, style.fontSize, style.fontWeight].join(' | ');
       };
-      const badges = Array.from(document.querySelectorAll('[data-courses-pass] [data-course-badge]'));
-      const fallback = badges[0]?.querySelector('[data-badge-fallback]');
       return {
         facing: document.querySelector('[data-courses-facing]')?.getAttribute('data-courses-facing'),
-        passes: badges.map((badge) => badge.dataset.courseBadge),
-        pass: badges[0] && { background: getComputedStyle(badges[0].parentElement).backgroundColor, fallback: getComputedStyle(fallback).backgroundColor, ink: getComputedStyle(fallback).color },
-        panel: getComputedStyle(document.querySelector('[data-courses-window] [data-badge-backing]')).backgroundColor,
+        passes: document.querySelectorAll('main [data-course-badge]').length,
+        panel: getComputedStyle(document.querySelector('[data-courses-window] [data-courses-backing]')).backgroundColor,
         count: document.querySelector('[data-courses-window] p')?.textContent,
         cards: Array.from(document.querySelectorAll('[data-courses-list] a'), (link) => ({
           course: link.getAttribute('href').split('/').filter(Boolean).pop(),
@@ -211,15 +207,15 @@ async function checkBrowser(site) {
     const courses = ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211'];
     assert.equal(found.count, '5 of 45 courses');
     assert.ok(courses.includes(found.facing), `a course faces the front: ${found.facing}`);
-    assert.deepEqual(found.passes, [found.facing], 'one pass, the facing course\'s');
-    assert.deepEqual({ ...found.pass, panel: found.panel }, { background: 'rgba(0, 0, 0, 0)', fallback: CARD, ink: INK, panel: INK }, `the pass and its window (${found.facing})`);
+    assert.equal(found.passes, 0, 'no pass hangs beside the sphere');
+    assert.equal(found.panel, INK, `the window's tint (${found.facing})`);
     assert.deepEqual(found.cards.map((card) => card.course), courses);
     for (const card of found.cards) {
       assert.deepEqual([card.background, card.ink], [CARD, INK], `guide card ${card.course}`);
       assert.deepEqual(card.paint, found.cards[0].paint, `guide card ${card.course} is drawn as the first is`);
     }
-    await scrollTo('[data-courses-pass]', -160);
-    await shot(`courses-pass-${found.facing}`);
+    await scrollTo('[data-courses-window]', -120);
+    await shot(`courses-sphere-${found.facing}`);
     await scrollTo('[data-courses-list]', -120);
     await shot('courses-guide-cards');
   };
@@ -315,7 +311,7 @@ async function checkBrowser(site) {
     await check('Desk: MENU does not cover the badge window', () => menuLeavesContent('[class*="about_imageContainer"]'));
     await check('Desk: the MENU pill is ink again back on the light page', menuOnLight);
     await check('Desk: no duplicated course directories or photographs', async () => {
-      assert.equal(await page.locator('[data-courses-stage], [data-courses-list], [data-badge-instance^="courses-facing-"], [data-course-artwork]').count(), 0);
+      assert.equal(await page.locator('[data-courses-stage], [data-courses-list], [data-course-badge], [data-course-artwork]').count(), 0);
       assert.ok(await page.locator('[data-badge-instance="desk-next"]').count() <= 1);
       assert.ok(await page.getByRole('link', { name: 'ALL COURSES', exact: true }).count());
     });

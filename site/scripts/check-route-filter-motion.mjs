@@ -772,41 +772,16 @@ try {
           'scrolling and toolbar resizing retain animation state without position-only canvas updates');
         return evidence;
       });
-      // The Courses page hangs one pass beside its sphere: as the facing course changes, the next course's pass
-      // takes over on the same lanyard, with a drawn pass in the frame at every frame.
-      if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-courses-pass-one-lanyard`, async (page) => {
+      // The Courses page's sphere: the sideways arrow turns it round every course, the facing course's details follow
+      // it, and nothing hangs beside it (its cards are the passes).
+      if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-courses-sphere-round`, async (page) => {
         await page.goto(base + 'courses/');
         await ready(page);
         await page.locator('[data-courses-window][data-drawn]').waitFor();
-        await page.locator('[data-courses-pass]').scrollIntoViewIfNeeded();
-        await page.locator('[data-courses-pass] [data-badge-rendered="true"]').first().waitFor();
+        await page.locator('[data-courses-window]').scrollIntoViewIfNeeded();
         const courses = ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211'];
-        const first = await page.evaluate(() => {
-          const frame = document.querySelector('[data-courses-pass]');
-          const element = frame.querySelector('[data-course-badge]');
-          let fiber = element[Object.keys(element).find(key => key.startsWith('__reactFiber$'))];
-          while (fiber && !fiber.memoizedProps?.value?.register) fiber = fiber.return;
-          const registry = fiber.memoizedProps.value;
-          const mine = () => registry.getState().entries.filter(entry => entry.id.startsWith('courses-facing-'));
-          const keys = ['fixed', 'j1', 'j2', 'j3', 'card'];
-          const bodies = keys.map(key => mine()[0].body[key].current);
-          const records = [];
-          let sampling = true;
-          const sample = () => {
-            if (!sampling) return;
-            const current = mine();
-            const anchor = bodies[0].translation();
-            const card = bodies[4].translation();
-            const velocity = bodies[4].linvel();
-            records.push({ x: card.x - anchor.x, velocity: [velocity.x, velocity.y, velocity.z], mounted: current.map(entry => entry.courseId),
-              same: current.length > 0 && current.every(entry => keys.every((key, i) => entry.body[key].current === bodies[i] && bodies[i].isValid())),
-              drawn: frame.querySelectorAll('[data-course-badge][data-badge-rendered="true"]').length, shown: frame.dataset.coursesPass });
-            requestAnimationFrame(sample);
-          };
-          requestAnimationFrame(sample);
-          window.coursesPassSamples = () => { sampling = false; return records; };
-          return frame.dataset.coursesPass;
-        });
+        const facing = () => page.evaluate(() => document.querySelector('[data-courses-facing]')?.dataset.coursesFacing);
+        const first = await facing();
         assert.ok(courses.includes(first), `a course faces the front: ${first}`);
         await page.locator('[data-courses-sphere] [role="group"]').focus();
         const order = [first];
@@ -814,29 +789,20 @@ try {
           const next = courses[(courses.indexOf(order.at(-1)) + 1) % courses.length];
           await page.keyboard.press('ArrowRight');
           await page.waitForFunction((want) => {
-            const frame = document.querySelector('[data-courses-pass]');
-            const passes = frame.querySelectorAll('[data-course-badge]');
-            return document.querySelector('[data-courses-facing]').dataset.coursesFacing === want && frame.dataset.coursesPass === want
-              && passes.length === 1 && passes[0].dataset.courseBadge === want && passes[0].dataset.badgeRendered === 'true';
+            const column = document.querySelector('[data-courses-facing]');
+            return column?.dataset.coursesFacing === want && column.querySelector('h2')?.textContent.toLowerCase().includes(want);
           }, next);
           order.push(next);
+          assert.equal(await page.locator('main [data-course-badge]').count(), 0, `no pass hangs beside the sphere (${next})`);
         }
-        const samples = await page.evaluate(() => window.coursesPassSamples());
-        await writeFile(path.join(report, `${label}-courses-pass-one-lanyard.json`), JSON.stringify(samples));
         assert.equal(order.at(-1), first, 'the sideways arrow goes round every course and back');
-        assert.ok(samples.length > 30, `sampled every frame: ${samples.length}`);
-        assert.ok(samples.every(sample => sample.same), 'every course\'s pass hangs on the same live bodies');
-        assert.ok(samples.every(sample => [sample.x, ...sample.velocity].every(Number.isFinite)), 'the shared pose and momentum remain finite');
-        assert.ok(samples.every(sample => sample.drawn >= 1), 'a drawn pass is in the frame at every frame, also while the course changes');
-        assert.ok(samples.every(sample => sample.mounted.length <= 2), 'at most the pass on show and the one taking over');
-        assert.deepEqual([...new Set(samples.map(sample => sample.shown))].sort(), [...courses].sort(), 'the pass wore every course');
         await assertPageWidth(page);
-        await page.screenshot({ path: path.join(report, `${label}-courses-pass-one-lanyard.png`) });
-        return { frames: samples.length, courses: courses.length, order };
+        await page.screenshot({ path: path.join(report, `${label}-courses-sphere-round.png`) });
+        return { courses: courses.length, order };
       });
       if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-badge-rapid-scroll`, async (page) => {
         const routes = [];
-        for (const route of ['', 'cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/', 'courses/']) {
+        for (const route of ['', 'cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/']) {
           await page.goto(base + route);
           await ready(page);
           if (!route) await openDeskDetails(page);

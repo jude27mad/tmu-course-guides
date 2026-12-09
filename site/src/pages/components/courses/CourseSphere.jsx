@@ -5,12 +5,10 @@ import { DARK_QUERY, TOKENS } from '@src/lib/palette.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import ButtonLink from '@src/components/animationComponents/buttonLink/Index';
-import CourseBadge from '@src/components/courseBadge/CourseBadge';
 import InfiniteMenu from '@src/components/courseSphere/InfiniteMenu';
 import clsx from 'clsx';
 import { entryFor } from '@src/pages/components/useDesk';
 import { kickerFor } from '@src/pages/components/courses/kicker.mjs';
-import { requestFrames } from '@src/utils/demandFrames.mjs';
 import styles from '@src/pages/components/courses/styles/courseSphere.module.scss';
 import useMediaQuery from '@src/hooks/useMediaQuery';
 import { useRouter } from 'next/router';
@@ -19,8 +17,8 @@ import useWebGL from '@src/hooks/useWebGL';
 
 // The Courses stage: one window onto the artwork. A sphere holds a tile for every course of the degree
 // (DEGREE_COURSES): a course with a guide is its pass's card, printed as the pass prints it, next deadline and all,
-// and the rest are the outlines of blank cards still to come. The course facing the front has its details beside
-// the sphere, and its pass hangs there on its lanyard.
+// and the rest are the outlines of blank cards still to come. The cards are the page's passes: nothing hangs beside
+// the sphere. The course facing the front has its details beside it (under it, stacked).
 //
 // The window is dark in either theme (it shows the artwork): the cards turning away from the front are shaded into
 // its ink, the blank cards are hairlines, and in dark mode the cards have the passes' light rim (BADGE_DARK).
@@ -28,7 +26,7 @@ const TILE_COLORS = Object.freeze({ shade: TOKENS.ink, edge: TOKENS.mutedOnDark 
 const TILE_COLORS_DARK = Object.freeze({ ...TILE_COLORS, rim: BADGE_DARK.rim });
 // How strongly the hairlines are drawn: the muted light at this strength over the ink is the window edge's grey.
 const OUTLINE = 0.55;
-// Side by side with the facing course's details and pass, the whole sphere fits its column; stacked above them
+// Side by side with the facing course's details, the whole sphere fits its column; stacked above them
 // (a phone, a narrow window) it is drawn larger than its frame, which crops it. The cards are no taller on the sphere
 // than the square tiles were, so at rest neighbouring cards clear each other, but for the corners of the closest pair
 // (CEN100 and CHY102), where a press is the front card's. The front card's size on screen is the zoom's alone.
@@ -43,52 +41,6 @@ const DIM = 0.5;
 const RETRY_MS = 1500;
 
 const SPHERE_LABEL = 'Courses. Left and right arrow keys change the course, Enter opens its guide.';
-const PASS_GROUP = 'courses-facing';
-
-// The pass beside the sphere. A pass that changes course in place is taken away while its new face is printed, so
-// here the next course's pass is hung on the same lanyard (one motion group) behind the one on show, and takes over
-// once it has drawn.
-function FacingPass({ courseId, desk }) {
-  const frame = useRef(null);
-  const [shown, setShown] = useState(courseId);
-
-  useEffect(() => {
-    if (shown === courseId) return undefined;
-    const node = shown && courseId ? frame.current?.querySelector(`[data-badge-instance="${PASS_GROUP}-${courseId}"]`) : null;
-    if (!node) {
-      setShown(courseId);
-      return undefined;
-    }
-    const settled = () => node.dataset.badgeRendered === 'true' || 'badgeFailed' in node.dataset;
-    if (settled()) {
-      setShown(courseId);
-      return undefined;
-    }
-    // With motion paused the 3D layer draws only when asked: the new pass needs a few frames to be drawn.
-    requestFrames();
-    const observer = new MutationObserver(() => {
-      if (settled()) setShown(courseId);
-    });
-    observer.observe(node, { attributes: true, attributeFilter: ['data-badge-rendered', 'data-badge-failed'] });
-    // Where the 3D pass never draws (its card stands in after 2.5 s), the card changes then.
-    const timer = setTimeout(() => setShown(courseId), 2600);
-    return () => {
-      observer.disconnect();
-      clearTimeout(timer);
-    };
-  }, [courseId, shown]);
-
-  const ids = [...new Set([shown, courseId])].filter(Boolean);
-  return (
-    <div ref={frame} className={styles.frame} data-courses-pass={shown || undefined}>
-      {ids.map((id) => (
-        <div key={id} className={styles.pass}>
-          <CourseBadge instanceId={`${PASS_GROUP}-${id}`} courseId={id} motionGroup={PASS_GROUP} next={entryFor(desk, id)?.next} ready={desk?.ready} />
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function CourseSphere({ desk }) {
   const webgl = useWebGL();
@@ -151,8 +103,8 @@ function CourseSphere({ desk }) {
 
   return (
     <section className={clsx(styles.root, 'layout-block-inner')} data-courses-stage={webgl ? 'on' : 'waiting'} aria-label="Courses of the degree">
-      <div className={styles.window} data-courses-window data-badge-clip data-drawn={drawn ? '' : undefined}>
-        <div className={styles.backing} data-surface="dark" data-badge-backing />
+      <div className={styles.window} data-courses-window data-drawn={drawn ? '' : undefined}>
+        <div className={styles.backing} data-surface="dark" data-courses-backing />
         <p className={styles.count}>
           {COURSES.length} of {DEGREE_COURSES} courses
         </p>
@@ -210,9 +162,6 @@ function CourseSphere({ desk }) {
               </div>
             )}
           </div>
-        </div>
-        <div className={styles.passColumn} aria-hidden="true">
-          <FacingPass courseId={webgl && course ? course.id : null} desk={desk} />
         </div>
       </div>
     </section>

@@ -171,11 +171,12 @@ async function inspect(page, route, scenario, tracker, motion) {
       assert.ok(drawn(now).length >= 1 && drawn(now).every((badge) => !badge.card), `${label}: a 3D badge is drawn in place of its HTML card (${JSON.stringify(now.badges)})`);
     }
     if (where === '/courses/') {
-      // the sphere draws its tiles and the pass beside it its 3D card; the list of guides is under them
+      // the sphere draws its cards, and nothing hangs beside it (its cards are the passes); the list of guides is
+      // under it
       await waitForSphere(page);
-      await waitForDrawnBadge(page);
       const courses = await coursesState(page);
       assert.ok(courses.stage && courses.sphere, `${label}: the sphere's window is drawn (${JSON.stringify(courses)})`);
+      assert.equal(state.badges.length, 0, `${label}: no pass hangs on the Courses page (${JSON.stringify(state.badges)})`);
       assert.deepEqual(courses.links, GUIDE_LINKS, `${label}: the list of guides is under the sphere`);
     }
   } else {
@@ -186,6 +187,7 @@ async function inspect(page, route, scenario, tracker, motion) {
     if (where === '/courses/') {
       const courses = await coursesState(page);
       assert.ok(!courses.stage && !courses.sphere, `${label}: no sphere and no room kept for it (${JSON.stringify(courses)})`);
+      assert.equal(state.badges.length, 0, `${label}: no pass card on the Courses page (${JSON.stringify(state.badges)})`);
       assert.deepEqual(courses.links, GUIDE_LINKS, `${label}: the page is its list of guides`);
     }
   }
