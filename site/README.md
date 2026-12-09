@@ -37,7 +37,7 @@ The repository root keeps its `.nojekyll` file for the case where Pages is switc
 | `src/pages/` | Routes: the Desk (`index`), `courses`, the course guides (`[course]`, built for `cen100`, `mth140`, `mth141`, `chy102` and `pcs211`), `privacy` and `404`. |
 | `src/pages/course/components/workspace/` | Compact Work, Schedule, Study and Course info views; shared assignment details; hash/history restoration. |
 | `src/components/` | The shared shell: loader, navbar, menu, search panel, pre-footer, footer, background and fluid canvases, and the animation components. |
-| `src/components/courseSphere/` | The Courses page's sphere: React Bits' Infinite Menu as published (`InfiniteMenu.jsx` and its global stylesheet `InfiniteMenu.css`, unchanged; its own WebGL 2 canvas, no three.js), the record-sleeve cards (`sleeves.mjs`), the touches it takes from the page scroll (`sphereTouch.mjs`) and the watch on its graphics context (`sphereContext.mjs`). |
+| `src/components/courseSphere/` | The Courses page's sphere: React Bits' Infinite Menu as published (`InfiniteMenu.jsx` and its global stylesheet `InfiniteMenu.css`, unchanged; its own WebGL 2 canvas, no three.js), the record-sleeve cards (`sleeves.mjs`), the touches it takes from the page scroll, the turns it notes and the pointer fluid it keeps off its stage (`sphereTouch.mjs`) and the watch on its graphics context (`sphereContext.mjs`). |
 | `src/utils/theme.js` | Per-course colour schemes: `applyPalette`, `resetPalette` and `usePalette` set the CSS variables and the fluid tint. |
 | `src/hooks/` | `useIsMobile`, `useInView`, `useStill` (reduced motion or the saved Pause motion setting), `useWebGL` (whether the 3D layer can run) and `useScroll`. |
 | `tests/` | Course-data/storage parity tests and focused image-reveal, dark-mode and navbar lifecycle regressions. |
@@ -71,7 +71,7 @@ After building, run `PLAYWRIGHT_PATH=/path/to/playwright node scripts/verify-cou
 - The site follows `prefers-color-scheme`; there is no toggle. `styles/colors.scss` redefines the page's tokens in `@media screen and (prefers-color-scheme: dark)` from its `$dark` map, which mirrors `DARK` in `src/lib/palette.mjs` (`tests/dark-mode.test.mjs` keeps them equal and checks AA contrast for every dark pair). Printing uses the light palette. The badges read the same screen-only query (`DARK_QUERY`) and repaint on their next frame.
 - Dark mode has one black, the ink (`#18181B`): `--white`, `--card`, `--fillColor` and `--pageUnderGrain` are all the ink, as `--black` and `--menuColor` already are, and so are theme-color and the colour Safari paints past the page's ends. Never draw a second dark surface; separate things with hairlines: `--border` (dividers, cards) and three that only dark mode defines, `--borderStrong` (pills, the tab bar, glass controls), `--windowEdge` (the edge of a window onto the artwork, and of the shrunk page) and `--fieldEdge` (text fields, the calendar's controls). Use those three, and `--accentFill` and `--onAccentFill`, only inside `@media screen and (prefers-color-scheme: dark)`, so light mode stays exactly as it is (the dark-mode test checks this).
 - The windows are holes in the ink: the badge windows and the footer show the background artwork, as they do in light mode (the Courses sphere's stage is the ink in both, edged with `--windowEdge` in dark mode); its darkest output the shader clamps to the ink in dark mode (`uFloor`, from `ARTWORK_FLOOR`). Text over the artwork (Menu, Search, the footer) must read over its brightest band (`ARTWORK_GLOW`): `--text`, or `--mutedOnDark` (`#B4B4BB`) for secondary text; `--muted` is for the still ink. The Desk's first screen is a sheet of the ink that covers the artwork; its deck's cards are the ink with a `--borderStrong` hairline and no shadow (`components/deskSheet/cardSwap.module.scss`), and the card of the course with the next deadline is the one filled shape (`--accentFill`). The 3D badges print a light rim (`BADGE_DARK`), sized to about one screen pixel from the size of the badge's element (`courseBadge/badgeRim.mjs`).
-- Selection is TMU Blue: `--accentTint` fill, `--accent` outline and type. The primary action is the one filled shape, `--accentFill` with `--onAccentFill`. Glass controls (`styles/glass.scss`) are the ink with `--borderStrong`, with no sheen or blur. A hovered row underlines its title, since its fill is the page.
+- Selection is TMU Blue: `--accentTint` fill, `--accent` outline and type. The primary action is the one filled shape, `--accentFill` with `--onAccentFill`. The one exception is the Courses sphere's round button, which React Bits' Infinite Menu draws white on its dark stage as it is published (the menu is kept unchanged); `scripts/check-dark-mode.mjs` skips `.infinite-menu__action` in its light-block check for that reason, and nothing else may. Glass controls (`styles/glass.scss`) are the ink with `--borderStrong`, with no sheen or blur. A hovered row underlines its title, since its fill is the page.
 - `--black` is the dark panels' ink in both schemes, so never use it for text: text on the page or a card is `--text`, and text on a dark panel is `--panelText`.
 - Colours set from scripts follow the stylesheet: the default palette is not written inline (`utils/theme.js` `applyPalette`), theme-color has one meta per scheme and `setBrowserSurfaces` keeps both current, the shrunk page's edge is `pageEdgeColor()`, the shrunk page stays opaque on wide screens in dark mode (`panelShell.js`), and Schedule-X's event colours are palette variables. A change of scheme rebuilds the Menu/Search shell; `watchColorScheme()` (mounted in `_app`) asks Safari to sample its bars again.
 - The film grain in dark mode is `public/other/grain-dark.png`, the light grain's texture with its grey inverted at half its alpha; the ink under it moves by about a level, so the ink Safari paints past the page's ends meets the grained page without a line (the test computes it).
@@ -123,27 +123,43 @@ introduced.
 
 `/courses/` is React Bits' Infinite Menu, the official component, unchanged:
 `src/components/courseSphere/InfiniteMenu.jsx` and `InfiniteMenu.css` are
-upstream's files byte for byte, but for one comment at the top of each with its
-source and SHA-256 (`tests/courses-page.test.mjs` checks both). Its stylesheet
+upstream's files at revision `c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3` byte for
+byte, but for an `eslint-disable` line at the top of the component and one
+comment at the top of each file with its source, revision and SHA-256
+(`tests/courses-page.test.mjs` checks both). Its stylesheet
 is global CSS, imported by `_app.page.jsx`, the one place the pages router
 takes it; `next.config.js` turns the component's own import of it into an empty
 module. Everything the site needs is done around it, in
 `pages/components/courses/CourseSphere.jsx`, in a dark rounded stage in either
-theme. Its items are the degree's courses (`DEGREE_COURSES` in
+theme that fills the room under the title and stops a column gap above the fold
+(at most 720 px or 78% of the screen, at least 460 px, but always 96 px short of
+a screen too short for that). Its items are the degree's courses (`DEGREE_COURSES` in
 `src/lib/courses.mjs`, 45; `sphereItems.mjs`), and the menu spreads them over
 its sphere, so each course appears several times. Each card is a record sleeve
 painted with Canvas 2D in the site's Inter faces (`courseSphere/sleeves.mjs`,
-with drawing calls Safari 15 has): the five guides have their own art and print
+with drawing calls Safari 15 has) and taken as a PNG data: URL, one card per
+task: the five guides have their own art and print
 their code, name and next deadline; a guide added later gets its department's
-sleeve; the courses to come are test pressings numbered 6 to 45. The cards are
-painted again only when a date changes or the faces arrive. The course with the
-next deadline goes first, so it faces the front first. The menu shows the facing
-course's code and a line in words; a guide has a button, and Enter opens it too;
-a course to come has none. A drag, a press on a card or the arrow keys turn the
-sphere. Every touch that starts on it turns it and is claimed before the page's
-scrolling reads it (`sphereTouch.mjs`, read by `utils/touch-scroll.mjs`); the
-page scrolls from anywhere else. With motion paused or reduced it neither spins
-in nor turns by itself. `CourseList.jsx` lists every guide as a plain link under
+sleeve; the courses to come are test pressings numbered 6 to 45. The page
+preloads the cards' three faces. A new set of pictures makes the menu clear its
+cards and turn back to its first item, so the cards are printed again only for
+a new deadline date, or for faces that arrived after a stand-in print while the
+visitor has not turned the sphere (`needsPrint`, asked as a print starts and
+again when its pictures are ready). The course with the
+next deadline goes first, so it faces the front first; the order is not part of
+the print. The menu shows the facing course's code and a line: a guide's
+deadline first, short, then its name, so the menu's one-line cut on a phone
+only ever takes the name; a course to come reads "Guide coming soon". A guide
+has a button, and Enter opens it too, as a new page load (the menu opens links
+itself); a course to come has none. A drag, a press on a card or the arrow keys
+turn the sphere. Every touch that starts on it turns it and is claimed before
+the page's scrolling reads it (`sphereTouch.mjs`, read by
+`utils/touch-scroll.mjs`); the page scrolls from anywhere else. While a pointer
+is over the stage the pointer fluid is hidden (`html[data-fluid-hush]`,
+`styles/global.scss`). With motion paused or reduced it neither spins in nor
+turns by itself. A first lost context gets a new menu facing the course that was
+facing. Safari 15, without container queries, gets the menu's type sizes from
+the stage's stylesheet. `CourseList.jsx` lists every guide as a plain link under
 the stage: that list is the whole page in the exported HTML, without JavaScript
 and where WebGL 2 is missing or lost (the stage is not mounted then).
 

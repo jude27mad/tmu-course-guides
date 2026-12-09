@@ -1,8 +1,9 @@
 /* eslint-disable */
 /*
  * React Bits' Infinite Menu, unchanged. Source: src/content/Components/InfiniteMenu/InfiniteMenu.jsx in
- * https://github.com/DavidHDev/react-bits, main, fetched 2026-12-09. Everything after this comment block is the
- * upstream file byte for byte (SHA-256 241eca2d0325ed7fdb03253d85ab61cf8f8b8b076d8f62141d1893d1b7ac1c28).
+ * https://github.com/DavidHDev/react-bits at revision c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3 (main when it was
+ * fetched, 2026-12-09). Everything after this comment block is the upstream file byte for byte (SHA-256
+ * 241eca2d0325ed7fdb03253d85ab61cf8f8b8b076d8f62141d1893d1b7ac1c28).
  * Copyright (c) 2026 David Haz. MIT + Commons Clause; see public/licenses/React-Bits-InfiniteMenu.txt.
  * Do not edit it: the site's needs are met outside it (pages/components/courses/CourseSphere.jsx). Its stylesheet,
  * InfiniteMenu.css, is global CSS imported by pages/_app.page.jsx, the one place the pages router allows it, and

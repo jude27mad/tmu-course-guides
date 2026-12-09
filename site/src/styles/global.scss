@@ -344,6 +344,18 @@ html:not([data-scroll-mode='document']) #fluidCanvas {
   background-color: black;
 }
 
+// Over the Courses sphere's dark stage the fluid's trail is a bright smear across the cards, so while a pointer is
+// over the stage the fluid is hidden (components/courseSphere/sphereTouch.mjs, hushFluidOver). It keeps running, and
+// comes back a moment after the pointer leaves, once the trail left over the stage has faded. A filter, so the
+// opacity that the Menu and Search shell and page changes set on it is left to them.
+#fluidCanvas {
+  transition: filter 0.4s ease 0.6s;
+}
+html[data-fluid-hush] #fluidCanvas {
+  filter: opacity(0);
+  transition: filter 0.15s ease;
+}
+
 // Transparent sticky sampling, not opaque colours disguised with text clipping.
 // The bottom guard follows the complete document; neither guard paints a band,
 // affects document height or changes the fluid canvas.

@@ -1,7 +1,8 @@
 /*
  * React Bits' Infinite Menu stylesheet, unchanged. Source: src/content/Components/InfiniteMenu/InfiniteMenu.css in
- * https://github.com/DavidHDev/react-bits, main, fetched 2026-12-09. Everything after this comment block is the
- * upstream file byte for byte (SHA-256 43b8f2f6cb0b09cf820a5016148b358dd4732bb5a3509a235420fa3f12d4409b).
+ * https://github.com/DavidHDev/react-bits at revision c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3 (main when it was
+ * fetched, 2026-12-09). Everything after this comment block is the upstream file byte for byte (SHA-256
+ * 43b8f2f6cb0b09cf820a5016148b358dd4732bb5a3509a235420fa3f12d4409b).
  * Copyright (c) 2026 David Haz. MIT + Commons Clause; see public/licenses/React-Bits-InfiniteMenu.txt.
  * Global CSS, imported by pages/_app.page.jsx; every class name starts with infinite-menu.
  */

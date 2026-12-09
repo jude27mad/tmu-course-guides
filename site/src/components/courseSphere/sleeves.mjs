@@ -41,8 +41,10 @@ const TYPE = Object.freeze({
   label: { family: DISPLAY, weight: 750, size: 10.5, track: 1.4 },
 });
 const fontOf = (type, size = type.size) => `${type.weight} ${size}px ${type.family}`;
-// The faces the cards are printed in, to load before painting (loadSleeveFonts).
+// The faces the cards are printed in, to load before painting (loadSleeveFonts), and their files (styles/fonts.scss),
+// which the Courses page preloads.
 export const SLEEVE_FONTS = Object.freeze([...new Set(Object.values(TYPE).map((type) => `${type.weight} 16px ${type.family.split(',')[0]}`))]);
+export const SLEEVE_FONT_FILES = Object.freeze(['Inter-Bold', 'InterDisplay-SemiBold', 'InterDisplay-ExtraBold']);
 
 // Each department's two inks. A department not listed here takes one of the spare pairs, the same one every time.
 const DEPARTMENTS = Object.freeze({
@@ -557,25 +559,26 @@ export function paintSleeve(ctx, sleeve) {
   ctx.restore();
 }
 
-// The card as a picture the sphere can load: a blob: URL (or a data: URL where blobs are missing).
-const pictureOf = (canvas) =>
-  new Promise((resolve, reject) => {
-    const asData = () => {
-      try {
-        resolve(canvas.toDataURL('image/png'));
-      } catch (error) {
-        reject(error);
-      }
-    };
-    if (typeof canvas.toBlob !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
-      asData();
+// The next task: the cards are made one per task, so no one task holds the page up (a card is a few milliseconds
+// on a laptop, a few tens on a slow phone). A message channel, as a timer that waits this way is slowed to 4 ms.
+const nextTask = () =>
+  new Promise((resolve) => {
+    if (typeof MessageChannel !== 'function') {
+      setTimeout(resolve, 0);
       return;
     }
-    canvas.toBlob((blob) => (blob ? resolve(URL.createObjectURL(blob)) : asData()), 'image/png');
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
   });
 
-// The cards as pictures, in order, painted one after another on one canvas (each picture is taken before the next
-// card is painted). Rejects where a 2D canvas cannot be had.
+// The cards as pictures the sphere can load, in order: each card is painted on one canvas and taken as a PNG data:
+// URL at once (toDataURL), before the next is painted. toBlob waits for idle time for each picture, which made the
+// 45 cards take seconds while the page was busy; a data: URL is also only a string, so nothing has to be given back.
+// Rejects where a 2D canvas cannot be had.
 export async function sleeveImages(sleeves, doc = typeof document === 'undefined' ? undefined : document) {
   const canvas = doc.createElement('canvas');
   canvas.width = SLEEVE_SIZE;
@@ -583,22 +586,17 @@ export async function sleeveImages(sleeves, doc = typeof document === 'undefined
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No 2D canvas for the course cards');
   const pictures = [];
-  await sleeves.reduce(async (previous, sleeve) => {
+  await sleeves.reduce(async (previous, sleeve, index) => {
     await previous;
+    if (index) await nextTask();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, SLEEVE_SIZE, SLEEVE_SIZE);
     paintSleeve(ctx, sleeve);
-    pictures.push(await pictureOf(canvas));
+    pictures.push(canvas.toDataURL('image/png'));
   }, Promise.resolve());
   return pictures;
 }
 export const sleeveImage = async (sleeve, doc) => (await sleeveImages([sleeve], doc))[0];
-// Gives back the memory of pictures no longer shown.
-export function releaseSleeveImages(pictures = []) {
-  pictures.forEach((picture) => {
-    if (typeof picture === 'string' && picture.startsWith('blob:')) URL.revokeObjectURL(picture);
-  });
-}
 
 // The faces the cards are printed in. Resolves true once they are all here, false where they cannot be loaded (the
 // system face stands in) or there is no document.

@@ -773,7 +773,8 @@ try {
         return evidence;
       });
       // The Courses page's sphere (React Bits' Infinite Menu): the arrow keys turn it from course to course, the menu
-      // names the course facing the front, and nothing hangs beside it (its cards are the passes).
+      // names the course facing the front, and nothing hangs beside it (its cards are record sleeves, and no pass is
+      // on the page).
       if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-courses-sphere-round`, async (page) => {
         await page.goto(base + 'courses/');
         await ready(page);

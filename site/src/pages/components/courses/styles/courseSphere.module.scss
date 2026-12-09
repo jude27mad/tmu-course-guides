@@ -26,19 +26,29 @@
   }
 }
 
+// The stage fills the room under the page's title and stops one column gap above the fold, so its foot and its
+// rounded corners show at rest. The title block above it is the header's extra height, five column gaps and the
+// title's line (courses.module.scss; the .h1 scale, 6.7vw at 120% and 9.4vw at 130% on phones, in
+// styles/fontStyle.scss). The stage is never taller than 720 px or 78% of the screen, nor shorter than 460 px, but
+// on a screen too short for that (a phone held sideways) it leaves 96 px of the page to touch and scroll by.
 .stage {
+  --courses-title-line: 8.04vw;
+  --courses-room: calc(100vh - var(--navigation-extra-height, 0px) - 6 * var(--layout-columns-gap) - var(--courses-title-line));
   position: relative;
-  height: min(78vh, 720px);
-  min-height: 460px;
+  height: min(78vh, 720px, var(--courses-room));
+  min-height: min(460px, calc(100vh - 96px));
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: 22px;
   background-color: var(--black);
   color: var(--onDark);
   @supports (height: 100svh) {
-    height: min(78svh, 720px);
+    --courses-room: calc(100svh - var(--navigation-extra-height, 0px) - 6 * var(--layout-columns-gap) - var(--courses-title-line));
+    height: min(78svh, 720px, var(--courses-room));
+    min-height: min(460px, calc(100svh - 96px));
   }
   @include mobile {
+    --courses-title-line: 12.22vw;
     border-radius: 16px;
   }
   // Dark mode: the stage is the page's ink, so it is edged, like every window.
@@ -52,15 +62,55 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
+
+  // Safari 15 has no container queries, so it drops the menu's three type sizes, which are measured in cqw (the
+  // menu's width), and its title and line would fall back to the body's size. There they are the same sizes measured
+  // on the stage's width, which is the layout's width (--layout-width), as the menu fills the stage.
+  @supports not (container-type: inline-size) {
+    :global(.infinite-menu__title) {
+      font-size: clamp(1.2rem, calc((var(--layout-width) / 2 - var(--infinite-menu-tile, 160px)) * 0.2), 3.4rem);
+    }
+    :global(.infinite-menu__description) {
+      font-size: clamp(0.85rem, calc(var(--layout-width) * 0.015), 1.05rem);
+    }
+    :global(.infinite-menu__info[data-layout='stacked'] .infinite-menu__title) {
+      font-size: clamp(1.3rem, calc(var(--layout-width) * 0.06), 1.8rem);
+    }
+  }
 }
 
-// How many of the degree's courses have a guide: quiet, in the stage's corner, and never in the sphere's way.
+// While the cards are printed: a quiet line in the middle of the stage, shown only if the wait is long enough to
+// notice.
+.wait {
+  @include type.role(meta);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--mutedOnDark);
+  opacity: 0;
+  animation: wait-appear 0.3s ease 0.5s forwards;
+  pointer-events: none;
+}
+
+@keyframes wait-appear {
+  to {
+    opacity: 1;
+  }
+}
+
+// How many of the degree's courses have a guide: quiet, in the stage's corner, on a pill of the stage's own ink, so
+// the tiles turning behind it never run through it.
 .count {
   @include type.role(context);
   position: absolute;
-  top: clamp(0.875rem, 1.6vw, 1.5rem);
-  left: clamp(1rem, 1.7vw, 1.75rem);
+  top: clamp(0.5rem, 1.1vw, 1rem);
+  left: clamp(0.5rem, 1vw, 1rem);
   margin: 0;
+  padding: 0.375rem 0.75rem;
+  border-radius: 999px;
+  background-color: var(--black);
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--mutedOnDark);

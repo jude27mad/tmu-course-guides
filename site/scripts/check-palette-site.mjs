@@ -312,7 +312,8 @@ async function checkBrowser(site) {
     await check('Desk: MENU does not cover the badge window', () => menuLeavesContent('[class*="about_imageContainer"]'));
     await check('Desk: the MENU pill is ink again back on the light page', menuOnLight);
     await check('Desk: no duplicated course directories or photographs', async () => {
-      assert.equal(await page.locator('[data-courses-stage], [data-courses-list], [data-course-badge], [data-course-artwork]').count(), 0);
+      // The Desk's own pass (its next course, checked just below) is the only pass on it.
+      assert.equal(await page.locator('[data-courses-stage], [data-courses-list], [data-course-badge]:not([data-badge-instance="desk-next"]), [data-course-artwork]').count(), 0);
       assert.ok(await page.locator('[data-badge-instance="desk-next"]').count() <= 1);
       assert.ok(await page.getByRole('link', { name: 'ALL COURSES', exact: true }).count());
     });
@@ -359,7 +360,7 @@ async function checkBrowser(site) {
 
     await visit('courses/');
     await shot('08-courses-page');
-    await check('Courses: one pass for the facing course, and five guide cards identical apart from their text', coursesPage);
+    await check('Courses: a guide faces the front, no pass hangs beside the sphere, and five guide cards identical apart from their text', coursesPage);
     await check('Courses: the MENU pill is ink on the light page', menuOnLight);
     await check('Courses: only palette colours', () => sweep('Courses'));
 
