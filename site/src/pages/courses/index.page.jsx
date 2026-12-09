@@ -7,8 +7,8 @@ import clsx from 'clsx';
 import styles from '@src/pages/courses/courses.module.scss';
 import useDesk from '@src/pages/components/useDesk';
 
-// The course index: the title, the sphere of the degree's courses in its window (the facing course's details and
-// pass beside it), then every guide as a plain list.
+// The course index: the title, the sphere of the degree's courses in its stage (React Bits' Infinite Menu, which
+// names the facing course itself), then every guide as a plain list.
 const seo = {
   title: 'Courses | TMU Course Guides',
   description: DESK_TEXT.description,

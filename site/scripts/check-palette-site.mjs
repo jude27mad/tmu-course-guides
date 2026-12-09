@@ -182,8 +182,8 @@ async function checkBrowser(site) {
     assert.ok(pillFits(state), `MENU pill on light: ${JSON.stringify(state)}`);
   };
 
-  // The Courses page: the sphere's window (tinted with the ink), whose cards are the passes (nothing hangs beside
-  // it), and under it the five guides as cards that differ only in their text.
+  // The Courses page: the sphere's stage (the ink, as is the menu in it), with nothing hanging beside it, and under it
+  // the five guides as cards that differ only in their text.
   const coursesPage = async () => {
     await page.locator('[data-courses-window][data-drawn]').waitFor();
     const found = await page.evaluate(() => {
@@ -194,8 +194,9 @@ async function checkBrowser(site) {
       return {
         facing: document.querySelector('[data-courses-facing]')?.getAttribute('data-courses-facing'),
         passes: document.querySelectorAll('main [data-course-badge]').length,
-        panel: getComputedStyle(document.querySelector('[data-courses-window] [data-courses-backing]')).backgroundColor,
-        count: document.querySelector('[data-courses-window] p')?.textContent,
+        panel: getComputedStyle(document.querySelector('[data-courses-window]')).backgroundColor,
+        menu: getComputedStyle(document.querySelector('[data-courses-window] .infinite-menu')).backgroundColor,
+        count: document.querySelector('[data-courses-window] > p')?.textContent,
         cards: Array.from(document.querySelectorAll('[data-courses-list] a'), (link) => ({
           course: link.getAttribute('href').split('/').filter(Boolean).pop(),
           background: getComputedStyle(link).backgroundColor,
@@ -208,7 +209,7 @@ async function checkBrowser(site) {
     assert.equal(found.count, '5 of 45 courses');
     assert.ok(courses.includes(found.facing), `a course faces the front: ${found.facing}`);
     assert.equal(found.passes, 0, 'no pass hangs beside the sphere');
-    assert.equal(found.panel, INK, `the window's tint (${found.facing})`);
+    assert.deepEqual([found.panel, found.menu], [INK, INK], `the stage and the menu are the ink (${found.facing})`);
     assert.deepEqual(found.cards.map((card) => card.course), courses);
     for (const card of found.cards) {
       assert.deepEqual([card.background, card.ink], [CARD, INK], `guide card ${card.course}`);

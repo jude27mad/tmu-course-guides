@@ -254,8 +254,8 @@ async function assertDeskPalette(page) {
   assert.equal(shown.menuInk, 'rgb(250, 250, 250)');
   assert.equal(shown.theme.toLowerCase(), shown.footerReachesBottom ? '#18181b' : '#f4f4f5');
   assert.equal(shown.browserSurface, shown.footerReachesBottom ? 'dark' : 'light');
-  // No route opens on a tinted panel: the Courses page's cards are now its sphere's tiles, its passes' cards
-  // (CourseSphere.jsx), and a course page's next-course card is at its end.
+  // No route opens on a tinted panel: the Courses page's cards are now its sphere's record sleeves (CourseSphere.jsx),
+  // and a course page's next-course card is at its end.
   assert.deepEqual(shown.panels, [], 'tinted panels at the top of the page');
   assert.equal(shown.blend, 'difference');
   assert.equal(shown.fluidBackground, 'rgb(0, 0, 0)');
@@ -499,6 +499,15 @@ try {
         return { before, after };
       });
       await check(`${label}: a scrolling swipe keeps feeding the fluid trail`, async () => {
+        // On Courses every stroke that starts on the sphere turns it (checked below), so this one starts under it.
+        if (route === 'courses/') {
+          await page.evaluate(() => {
+            const scroller = document.documentElement.dataset.scrollMode === 'document' ? window : document.querySelector('main');
+            const top = scroller === window ? window.scrollY : scroller.scrollTop;
+            scroller.scrollTo(0, top + document.querySelector('[data-courses-window]').getBoundingClientRect().bottom - 300);
+          });
+          await page.waitForTimeout(300);
+        }
         const trace = await swipe(context, page, `${label.replace('/', '')}-touch.png`);
         assertFluidSwipe(trace);
         return trace;
@@ -531,14 +540,17 @@ try {
           assert.ok(new URL(page.url()).pathname.endsWith('/courses/'), `the stroke opened a guide: ${page.url()}`);
           return { ...trace, facingAfter: await facingCourse(page) };
         });
-        await check('courses: an upright stroke on the sphere scrolls the page and feeds the fluid', async () => {
+        await check('courses: an upright stroke on the sphere turns it too, feeds the fluid and leaves the page still', async () => {
+          // Every touch that starts on the sphere is its own (CourseSphere.jsx): the page scrolls from anywhere else.
           const trace = await sphereStroke(context, page, true);
+          assert.equal(trace.held, 'true', `the sphere was not held by the stroke: ${JSON.stringify(trace.held)}`);
+          assert.ok(trace.tops.every(top => Math.abs(top - trace.before.scrollTop) <= 1), `the stroke moved the page: ${trace.before.scrollTop} → ${trace.tops}`);
           assertFluidSwipe(trace);
-          await waitOnPage(page, top => window.__touchFluidQA.snapshot().scrollTop > top + 30, trace.before.scrollTop);
-          await page.waitForTimeout(600);
-          assert.equal(await facingCourse(page), trace.facing, 'the upright stroke turned the sphere');
+          await waitOnPage(page, () => document.querySelector('[data-courses-sphere] [data-moving]')?.dataset.moving === 'false');
+          const after = await snapshot(page);
+          assert.ok(Math.abs(after.scrollTop - trace.before.scrollTop) <= 1, `the page moved after the stroke: ${trace.before.scrollTop} → ${after.scrollTop}`);
           assert.ok(new URL(page.url()).pathname.endsWith('/courses/'), `the stroke opened a guide: ${page.url()}`);
-          return { ...trace, scrolled: (await snapshot(page)).scrollTop - trace.before.scrollTop };
+          return { ...trace, facingAfter: await facingCourse(page) };
         });
       }
       if (route === 'cen100/') {

@@ -37,7 +37,7 @@ The repository root keeps its `.nojekyll` file for the case where Pages is switc
 | `src/pages/` | Routes: the Desk (`index`), `courses`, the course guides (`[course]`, built for `cen100`, `mth140`, `mth141`, `chy102` and `pcs211`), `privacy` and `404`. |
 | `src/pages/course/components/workspace/` | Compact Work, Schedule, Study and Course info views; shared assignment details; hash/history restoration. |
 | `src/components/` | The shared shell: loader, navbar, menu, search panel, pre-footer, footer, background and fluid canvases, and the animation components. |
-| `src/components/courseSphere/` | The Courses page's sphere of course tiles: React Bits' Infinite Menu adapted (`InfiniteMenu.jsx`, its own WebGL 2 canvas, no three.js), the tile faces (`courseTile.mjs`) and the touches it takes from the page scroll (`sphereTouch.mjs`). |
+| `src/components/courseSphere/` | The Courses page's sphere: React Bits' Infinite Menu as published (`InfiniteMenu.jsx` and its global stylesheet `InfiniteMenu.css`, unchanged; its own WebGL 2 canvas, no three.js), the record-sleeve cards (`sleeves.mjs`), the touches it takes from the page scroll (`sphereTouch.mjs`) and the watch on its graphics context (`sphereContext.mjs`). |
 | `src/utils/theme.js` | Per-course colour schemes: `applyPalette`, `resetPalette` and `usePalette` set the CSS variables and the fluid tint. |
 | `src/hooks/` | `useIsMobile`, `useInView`, `useStill` (reduced motion or the saved Pause motion setting), `useWebGL` (whether the 3D layer can run) and `useScroll`. |
 | `tests/` | Course-data/storage parity tests and focused image-reveal, dark-mode and navbar lifecycle regressions. |
@@ -61,7 +61,7 @@ After building, run `PLAYWRIGHT_PATH=/path/to/playwright node scripts/verify-cou
 - Glass is limited to course navigation and small utility controls. `styles/glass.scss` provides the shared material and fallback; the decorative selection in `CourseNavigation.jsx` follows the existing routing state. Phones keep the translucent backing, sheen and rim without backdrop blur after repeated WebKit rendering-cost checks. No new rendering loop or runtime dependency is added. Reading content and the Guide tools body stay solid.
 - The Pages workflow runs `scripts/check-glass-controls.mjs` in Chromium and WebKit, uploads screenshots, interaction traces and paired glass on/off timing diagnostics, and provides a `site-preview` artifact for pull requests. These are browser-emulated checks; physical iPhone/iPad Safari testing is separate. Development for this change uses GitHub CI for tests and builds.
 
-- WebGL is optional. `utils/webgl.mjs` asks the browser once whether it can create a WebGL 2 context, and every three.js `<Canvas>` (four: the shared one that draws the course badges, the pointer fluid, the background and the pre-footer game) sits in `components/canvas/WebGLGate.jsx`: it mounts the canvas only where WebGL works and catches anything the canvas throws, so a browser with WebGL turned off or blocked gets the page without them instead of Next.js's application-error screen. The background keeps its solid ink panel (on iPhone and iPad's document scrolling the page colour shows instead), the pointer fluid and the game are left out, and each course badge shows its HTML card (`courseBadge/CourseBadge.jsx`; the 3D card hides it only once drawn, and sets it back when it is taken down; where WebGL works the card waits up to 2.5 s for the 3D card, with `data-badge-pending`, so a window does not flash it first). The server render and the hydration pass see "not asked yet" (`useWebGL()` is `null`), so the static HTML is the same for every browser. The Courses sphere draws on a WebGL 2 canvas of its own, without three.js: `pages/components/courses/CourseSphere.jsx` mounts it only once `useWebGL()` is true, and takes the whole stage down when the context cannot be made or is lost a second time (a first loss gets one new canvas), which leaves the page's list of guides. Add every new `<Canvas>` inside a `<WebGLGate>`: `tests/webgl.test.mjs` fails on one without it, and `scripts/check-no-webgl.mjs` (CI's own `no-webgl` job, Chromium and WebKit) loads every route with WebGL disabled, blocked and failing late, loses and resets the GPU after load, and runs with WebGL working as a control. A lost context is ridden out (three.js and R3F restore it): only one that is still lost, and still on the page, five seconds later turns the layer off, and a canvas that failed meanwhile tries again when a context returns (`utils/webgl.mjs`, `WebGLGate.jsx`).
+- WebGL is optional. `utils/webgl.mjs` asks the browser once whether it can create a WebGL 2 context, and every three.js `<Canvas>` (four: the shared one that draws the course badges, the pointer fluid, the background and the pre-footer game) sits in `components/canvas/WebGLGate.jsx`: it mounts the canvas only where WebGL works and catches anything the canvas throws, so a browser with WebGL turned off or blocked gets the page without them instead of Next.js's application-error screen. The background keeps its solid ink panel (on iPhone and iPad's document scrolling the page colour shows instead), the pointer fluid and the game are left out, and each course badge shows its HTML card (`courseBadge/CourseBadge.jsx`; the 3D card hides it only once drawn, and sets it back when it is taken down; where WebGL works the card waits up to 2.5 s for the 3D card, with `data-badge-pending`, so a window does not flash it first). The server render and the hydration pass see "not asked yet" (`useWebGL()` is `null`), so the static HTML is the same for every browser. The Courses sphere draws on a WebGL 2 canvas of its own, without three.js: `pages/components/courses/CourseSphere.jsx` mounts it only once `useWebGL()` is true, and takes the whole stage down when the context cannot be made or is lost a second time (a first loss gets one new canvas, `courseSphere/sphereContext.mjs`), which leaves the page's list of guides. Add every new `<Canvas>` inside a `<WebGLGate>`: `tests/webgl.test.mjs` fails on one without it, and `scripts/check-no-webgl.mjs` (CI's own `no-webgl` job, Chromium and WebKit) loads every route with WebGL disabled, blocked and failing late, loses and resets the GPU after load, and runs with WebGL working as a control. A lost context is ridden out (three.js and R3F restore it): only one that is still lost, and still on the page, five seconds later turns the layer off, and a canvas that failed meanwhile tries again when a context returns (`utils/webgl.mjs`, `WebGLGate.jsx`).
 - `prefers-reduced-motion` and the saved Pause motion setting (`guide-motion-paused`) turn off the loader curtain, route transitions, appear animations, background drift, fluid effect, pre-footer physics and marquee, and render the 3D scenes on demand so they hold still. Lenis wheel smoothing stays on.
 - Motion keeps its 60 Hz look at any refresh rate. A constant tuned per drawn frame (an easing factor, a decay, an impulse) is applied through `src/utils/frameStep.mjs` for the share of a 60 Hz frame each frame covers; 60 Hz screens keep the exact original values. The pointer trail's canvas draws only while its trail moves or fades. `?stats` shows the frame rate a device reaches.
 - Pinch zoom, text selection, keyboard scrolling, visible focus, a skip link and 44 px tap targets for buttons and controls on phones. Without JavaScript the static course content renders; deadlines, checklists, card details and What's changed? need JavaScript.
@@ -70,7 +70,7 @@ After building, run `PLAYWRIGHT_PATH=/path/to/playwright node scripts/verify-cou
 
 - The site follows `prefers-color-scheme`; there is no toggle. `styles/colors.scss` redefines the page's tokens in `@media screen and (prefers-color-scheme: dark)` from its `$dark` map, which mirrors `DARK` in `src/lib/palette.mjs` (`tests/dark-mode.test.mjs` keeps them equal and checks AA contrast for every dark pair). Printing uses the light palette. The badges read the same screen-only query (`DARK_QUERY`) and repaint on their next frame.
 - Dark mode has one black, the ink (`#18181B`): `--white`, `--card`, `--fillColor` and `--pageUnderGrain` are all the ink, as `--black` and `--menuColor` already are, and so are theme-color and the colour Safari paints past the page's ends. Never draw a second dark surface; separate things with hairlines: `--border` (dividers, cards) and three that only dark mode defines, `--borderStrong` (pills, the tab bar, glass controls), `--windowEdge` (the edge of a window onto the artwork, and of the shrunk page) and `--fieldEdge` (text fields, the calendar's controls). Use those three, and `--accentFill` and `--onAccentFill`, only inside `@media screen and (prefers-color-scheme: dark)`, so light mode stays exactly as it is (the dark-mode test checks this).
-- The windows are holes in the ink: the badge windows, the Courses window and the footer show the background artwork, as they do in light mode; its darkest output the shader clamps to the ink in dark mode (`uFloor`, from `ARTWORK_FLOOR`). Text over the artwork (Menu, Search, the footer) must read over its brightest band (`ARTWORK_GLOW`): `--text`, or `--mutedOnDark` (`#B4B4BB`) for secondary text; `--muted` is for the still ink. The Desk's first screen is a sheet of the ink that covers the artwork; its deck's cards are the ink with a `--borderStrong` hairline and no shadow (`components/deskSheet/cardSwap.module.scss`), and the card of the course with the next deadline is the one filled shape (`--accentFill`). The 3D badges print a light rim (`BADGE_DARK`), sized to about one screen pixel from the size of the badge's element (`courseBadge/badgeRim.mjs`).
+- The windows are holes in the ink: the badge windows and the footer show the background artwork, as they do in light mode (the Courses sphere's stage is the ink in both, edged with `--windowEdge` in dark mode); its darkest output the shader clamps to the ink in dark mode (`uFloor`, from `ARTWORK_FLOOR`). Text over the artwork (Menu, Search, the footer) must read over its brightest band (`ARTWORK_GLOW`): `--text`, or `--mutedOnDark` (`#B4B4BB`) for secondary text; `--muted` is for the still ink. The Desk's first screen is a sheet of the ink that covers the artwork; its deck's cards are the ink with a `--borderStrong` hairline and no shadow (`components/deskSheet/cardSwap.module.scss`), and the card of the course with the next deadline is the one filled shape (`--accentFill`). The 3D badges print a light rim (`BADGE_DARK`), sized to about one screen pixel from the size of the badge's element (`courseBadge/badgeRim.mjs`).
 - Selection is TMU Blue: `--accentTint` fill, `--accent` outline and type. The primary action is the one filled shape, `--accentFill` with `--onAccentFill`. Glass controls (`styles/glass.scss`) are the ink with `--borderStrong`, with no sheen or blur. A hovered row underlines its title, since its fill is the page.
 - `--black` is the dark panels' ink in both schemes, so never use it for text: text on the page or a card is `--text`, and text on a dark panel is `--panelText`.
 - Colours set from scripts follow the stylesheet: the default palette is not written inline (`utils/theme.js` `applyPalette`), theme-color has one meta per scheme and `setBrowserSurfaces` keeps both current, the shrunk page's edge is `pageEdgeColor()`, the shrunk page stays opaque on wide screens in dark mode (`panelShell.js`), and Schedule-X's event colours are palette variables. A change of scheme rebuilds the Menu/Search shell; `watchColorScheme()` (mounted in `_app`) asks Safari to sample its bars again.
@@ -110,7 +110,7 @@ and side by side on a wide one.
 The hanging passes use React Bits' portrait Lanyard card and metal fittings,
 with a subject illustration printed for each course. The Desk shows the pass
 for the next deadline, and each course header has its own pass. `/courses/`
-hangs none: the cards on its sphere are the passes.
+hangs none.
 
 `src/components/courseBadge/` owns the shared registry, course artwork and
 lanyards. `BadgeWorld` is mounted once beside `View.Port` in the existing shared
@@ -121,22 +121,31 @@ an upright resting pose. Offscreen bodies stop stepping, and unmounting a badge
 removes its bodies and disposes its textures. No second badge physics engine is
 introduced.
 
-`/courses/` is a sphere with a tile for each course of the degree
-(`DEGREE_COURSES` in `src/lib/courses.mjs`, 45): the courses in `COURSES` fill
-the first tiles, each with its pass's line drawing and its code, and the rest
-are empty outlines that cannot be chosen. It is React Bits' Infinite Menu,
-adapted in `src/components/courseSphere/` (the list of changes is at the top of
-`InfiniteMenu.jsx`). The course with the next deadline faces the front first,
-in TMU Blue; a drag, a press on another course's tile or the left and right
-arrow keys turn the sphere, and a press on the front tile, Enter or the Open
-guide link opens the guide. `CourseSphere.jsx` shows the facing course's next
-date, name and summary beside it. A vertical swipe over the sphere scrolls the page; a sideways one turns
-it (`sphereTouch.mjs`, read by `utils/touch-scroll.mjs`). Pause motion and
-reduced motion turn the sphere without its glide. `CourseList.jsx` lists every
-guide as a plain link under the stage: that list is the whole page in the
-exported HTML, without JavaScript and where WebGL 2 is missing or lost (the
-stage is not mounted then). Adding a course to `COURSES` fills
-the next tile; a course without a drawing in `badgePrint.mjs` shows its code alone.
+`/courses/` is React Bits' Infinite Menu, the official component, unchanged:
+`src/components/courseSphere/InfiniteMenu.jsx` and `InfiniteMenu.css` are
+upstream's files byte for byte, but for one comment at the top of each with its
+source and SHA-256 (`tests/courses-page.test.mjs` checks both). Its stylesheet
+is global CSS, imported by `_app.page.jsx`, the one place the pages router
+takes it; `next.config.js` turns the component's own import of it into an empty
+module. Everything the site needs is done around it, in
+`pages/components/courses/CourseSphere.jsx`, in a dark rounded stage in either
+theme. Its items are the degree's courses (`DEGREE_COURSES` in
+`src/lib/courses.mjs`, 45; `sphereItems.mjs`), and the menu spreads them over
+its sphere, so each course appears several times. Each card is a record sleeve
+painted with Canvas 2D in the site's Inter faces (`courseSphere/sleeves.mjs`,
+with drawing calls Safari 15 has): the five guides have their own art and print
+their code, name and next deadline; a guide added later gets its department's
+sleeve; the courses to come are test pressings numbered 6 to 45. The cards are
+painted again only when a date changes or the faces arrive. The course with the
+next deadline goes first, so it faces the front first. The menu shows the facing
+course's code and a line in words; a guide has a button, and Enter opens it too;
+a course to come has none. A drag, a press on a card or the arrow keys turn the
+sphere. Every touch that starts on it turns it and is claimed before the page's
+scrolling reads it (`sphereTouch.mjs`, read by `utils/touch-scroll.mjs`); the
+page scrolls from anywhere else. With motion paused or reduced it neither spins
+in nor turns by itself. `CourseList.jsx` lists every guide as a plain link under
+the stage: that list is the whole page in the exported HTML, without JavaScript
+and where WebGL 2 is missing or lost (the stage is not mounted then).
 
 See [animation code provenance and notices](public/licenses/README.md) and
 [individual artwork sources and permissions](public/licenses/ARTWORK-CREDITS.md). React

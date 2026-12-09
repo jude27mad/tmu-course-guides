@@ -156,7 +156,7 @@ export const WEBSITE_UPDATES = [
   "id": "2026-12-06-courses-sphere",
   "date": "December 6, 2026",
   "title": "Courses is a sphere",
-  "text": "The Courses page now shows a sphere with a tile for every course of the degree: 45 in all. The five with a guide are filled in, and the rest are outlines for the courses still to come. Drag the sphere, or use the left and right arrow keys, to bring a course to the front; its next date appears beside it. Press the front tile or Open guide to open it. The same guides are listed under the sphere.",
+  "text": "The Courses page now shows a sphere of record sleeves, one for every course of the degree: 45 in all, each appearing several times around it. The five courses with a guide have their own sleeves, printed with the code, the name and the next deadline; the other 40 are numbered test pressings for the courses still to come. Drag the sphere, or use the arrow keys, to bring a course to the front. A guide shows a button that opens it, and Enter does too. The same guides are listed under the sphere.",
   "items": []
  },
  {

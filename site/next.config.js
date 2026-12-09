@@ -36,7 +36,17 @@ const nextConfig = {
 
   // No image optimisation server on GitHub Pages.
   images: { unoptimized: true },
-  webpack(config, { isServer }) {
+  webpack(config, { isServer, webpack }) {
+    // React Bits' Infinite Menu (src/components/courseSphere/InfiniteMenu.jsx) is kept byte for byte as published,
+    // and it imports its own stylesheet. The pages router takes global CSS only from _app, which imports that
+    // stylesheet itself (src/pages/_app.page.jsx), so the component's own import becomes an empty module.
+    config.plugins.push(
+      new webpack.NormalModuleReplacementPlugin(/^\.\/InfiniteMenu\.css$/, (resource) => {
+        if (/courseSphere[\\/]InfiniteMenu\.jsx$/.test(resource.contextInfo?.issuer || '')) {
+          resource.request = 'data:text/javascript,';
+        }
+      }),
+    );
     if (!isServer) {
       // We're in the browser build, so we can safely exclude the sharp module
       config.externals.push('sharp');

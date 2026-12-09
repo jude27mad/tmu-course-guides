@@ -1,10 +1,9 @@
 @use '@src/styles/typography' as type;
 @import '@src/styles/functions';
 
-// The Courses stage (CourseSphere.jsx): one rounded window onto the artwork, holding the sphere of course cards and
-// the facing course's details. The paper round the window is painted by box-shadows, as it is round
-// every window: the section's own cover the page margins, the window's covers its corners.
-$wide: '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
+// The Courses stage (CourseSphere.jsx): a dark rounded stage in either theme, filled by React Bits' Infinite Menu,
+// which draws its own sphere, title, line and button (its stylesheet, components/courseSphere/InfiniteMenu.css, is
+// global and imported by _app). The stage sits on the paper.
 
 .root {
   position: relative;
@@ -12,11 +11,7 @@ $wide: '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
   width: 100%;
   padding-top: 0;
   padding-bottom: 0;
-  contain: paint;
-  box-shadow:
-    0 0 0 1px var(--white),
-    inset calc(var(--layout-margin) * -1.0065) 0 0 0 var(--white),
-    inset calc(var(--layout-margin) * 1.0065) 0 0 0 var(--white);
+  background-color: var(--white);
 
   // The exported page has no sphere: its list of guides is the page. Where the script runs, the stage's room is
   // kept until it is known whether the sphere can be drawn.
@@ -31,191 +26,44 @@ $wide: '(min-width: 1100px) and (min-aspect-ratio: 5/4)';
   }
 }
 
-.window {
-  --pad: clamp(1rem, 1.7vw, 2rem);
-  --focus: var(--onDark); // drawn inside the dark window
+.stage {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'count'
-    'sphere'
-    'detail';
-  width: 100%;
-  border-radius: var(--layout-columns-gap);
-  box-shadow: 0 0 0 calc(var(--layout-columns-gap) * 1) var(--white);
-  color: var(--panelText);
+  height: min(78vh, 720px);
+  min-height: 460px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background-color: var(--black);
+  color: var(--onDark);
+  @supports (height: 100svh) {
+    height: min(78svh, 720px);
+  }
   @include mobile {
-    border-radius: calc(var(--layout-columns-gap) * 0.5);
+    border-radius: 16px;
   }
-  // Dark mode: the window onto the artwork is edged, like every window.
+  // Dark mode: the stage is the page's ink, so it is edged, like every window.
   @media screen and (prefers-color-scheme: dark) {
-    box-shadow:
-      inset 0 0 0 1px var(--windowEdge),
-      0 0 0 calc(var(--layout-columns-gap) * 1) var(--white);
-  }
-  @media #{$wide} {
-    --stage: clamp(30rem, calc(100vh - 17vw), 52vw);
-    // The details on the left, and the sphere given the rest of the window.
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: 'detail sphere';
-    height: var(--stage);
-    @supports (height: 100svh) {
-      --stage: clamp(30rem, calc(100svh - 17vw), 52vw);
-    }
+    border-color: var(--windowEdge);
   }
 }
 
-// The window's tint over the artwork (the old course cards' panel): none in dark mode, which shows the artwork as
-// it is.
-.backing {
+// The menu fills the stage (it takes its container's size).
+.sphere {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background-color: var(--menuColor);
-  opacity: 0.4;
-  pointer-events: none;
-  @media screen and (prefers-color-scheme: dark) {
-    opacity: 0;
-  }
 }
 
-// How many of the degree's courses have a guide: a line above the sphere, or in the window's corner beside it.
+// How many of the degree's courses have a guide: quiet, in the stage's corner, and never in the sphere's way.
 .count {
   @include type.role(context);
-  position: relative;
-  grid-area: count;
+  position: absolute;
+  top: clamp(0.875rem, 1.6vw, 1.5rem);
+  left: clamp(1rem, 1.7vw, 1.75rem);
   margin: 0;
-  padding: var(--pad) var(--pad) 0;
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--mutedOnDark);
   font-variant-numeric: tabular-nums;
-  @media #{$wide} {
-    position: absolute;
-    top: var(--pad);
-    left: var(--pad);
-    grid-area: auto;
-    padding: 0;
-  }
-}
-
-// The sphere's room. Stacked over the details, it is as tall as the window is wide, up to half the screen.
-.sphere {
-  position: relative;
-  grid-area: sphere;
-  min-width: 0;
-  height: max(17rem, min(calc(100vw - 2 * var(--layout-margin)), 50vh));
-  border-radius: inherit;
-  // Shown once its tiles are drawn.
-  opacity: 0;
-  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.1, 1);
-  .window[data-drawn] & {
-    opacity: 1;
-  }
-  @supports (height: 100svh) {
-    height: max(17rem, min(calc(100vw - 2 * var(--layout-margin)), 50svh));
-  }
-  @media #{$wide} {
-    height: auto;
-  }
-}
-
-// The facing course's details, over an unseen stack of every course's (the sizers), all in one cell: the column is
-// as tall as the longest course's. Side by side, the window's height is set by the screen, and the stack is not needed.
-.detail {
-  position: relative;
-  grid-area: detail;
-  display: grid;
-  grid-template: 'stack' auto / minmax(0, 1fr);
-  min-width: 0;
-  padding: var(--pad);
-  @media #{$wide} {
-    padding-top: calc(var(--pad) * 3);
-    padding-right: 0;
-  }
-}
-.sizers {
-  grid-area: stack;
-  display: grid;
-  grid-template: 'stack' auto / minmax(0, 1fr);
-  visibility: hidden;
   pointer-events: none;
-  > * {
-    grid-area: stack;
-  }
-  @media #{$wide} {
-    display: none;
-  }
-}
-.facing {
-  grid-area: stack;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-}
-.detailText {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
-  animation: arrive 0.45s cubic-bezier(0.4, 0, 0.1, 1) both;
-}
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 0.5rem, 0);
-  }
-}
-.kicker {
-  @include type.role(context);
-  margin: 0;
-  text-transform: uppercase;
-  color: var(--mutedOnDark);
-  font-variant-numeric: tabular-nums;
-}
-.name {
-  margin: 0;
-  color: var(--panelText);
-}
-// The code as the Desk's cards print it; the name under it.
-.code {
-  display: block;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: clamp(2.25rem, 4.6vw, 4.5rem);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.05em;
-}
-.title {
-  @include type.role(title);
-  display: block;
-  margin-top: 0.5rem;
-}
-.summary {
-  @include type.role(body);
-  max-width: 26em;
-  margin: 0;
-  color: var(--mutedOnDark);
-  @media (max-width: 520px) {
-    display: none;
-  }
-}
-.open {
-  margin-top: 0.5rem;
-}
-// In the sizers: the stacked details don't arrive, and the button's room is kept by a block of the pill's heights
-// (buttonLink.module.scss).
-.sizer {
-  animation: none;
-}
-.openRoom {
-  display: block;
-  width: 1px;
-  height: max(44px, 2.5vw);
-  @include mobile {
-    height: max(9vw, 44px);
-  }
 }

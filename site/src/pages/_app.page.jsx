@@ -2,6 +2,8 @@
 
 import '@src/styles/global.scss';
 import '@src/styles/global.css';
+// React Bits' Infinite Menu's stylesheet (the Courses sphere), global CSS, which the pages router takes only here.
+import '@src/components/courseSphere/InfiniteMenu.css';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

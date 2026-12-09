@@ -772,33 +772,41 @@ try {
           'scrolling and toolbar resizing retain animation state without position-only canvas updates');
         return evidence;
       });
-      // The Courses page's sphere: the sideways arrow turns it round every course, the facing course's details follow
-      // it, and nothing hangs beside it (its cards are the passes).
+      // The Courses page's sphere (React Bits' Infinite Menu): the arrow keys turn it from course to course, the menu
+      // names the course facing the front, and nothing hangs beside it (its cards are the passes).
       if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-courses-sphere-round`, async (page) => {
         await page.goto(base + 'courses/');
         await ready(page);
         await page.locator('[data-courses-window][data-drawn]').waitFor();
         await page.locator('[data-courses-window]').scrollIntoViewIfNeeded();
         const courses = ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211'];
-        const facing = () => page.evaluate(() => document.querySelector('[data-courses-facing]')?.dataset.coursesFacing);
+        const facing = () => page.evaluate(() => ({
+          id: document.querySelector('[data-courses-facing]')?.dataset.coursesFacing,
+          title: document.querySelector('[data-courses-sphere] .infinite-menu__info[data-moving="false"] .infinite-menu__title')?.textContent,
+          button: Boolean(document.querySelector('[data-courses-sphere] .infinite-menu__action')),
+        }));
+        // A guide shows its code and a button; a course to come shows "Course n" and none.
+        const named = ({ id, title, button }) => (courses.includes(id) ? title === id.toUpperCase() && button : title === `Course ${id.replace('course-', '')}` && !button);
+        await page.waitForFunction(() => document.querySelector('[data-courses-facing]') && document.querySelector('[data-courses-sphere] .infinite-menu__info')?.dataset.moving === 'false');
         const first = await facing();
-        assert.ok(courses.includes(first), `a course faces the front: ${first}`);
+        assert.ok(courses.includes(first.id), `a course with a guide faces the front first: ${JSON.stringify(first)}`);
+        assert.ok(named(first), JSON.stringify(first));
         await page.locator('[data-courses-sphere] [role="group"]').focus();
-        const order = [first];
-        for (let step = 0; step < courses.length; step++) {
-          const next = courses[(courses.indexOf(order.at(-1)) + 1) % courses.length];
-          await page.keyboard.press('ArrowRight');
-          await page.waitForFunction((want) => {
-            const column = document.querySelector('[data-courses-facing]');
-            return column?.dataset.coursesFacing === want && column.querySelector('h2')?.textContent.toLowerCase().includes(want);
-          }, next);
-          order.push(next);
-          assert.equal(await page.locator('main [data-course-badge]').count(), 0, `no pass hangs beside the sphere (${next})`);
+        const order = [first.id];
+        for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowRight']) {
+          await page.keyboard.press(key);
+          await page.waitForFunction((was) => {
+            const id = document.querySelector('[data-courses-facing]')?.dataset.coursesFacing;
+            return id && id !== was && document.querySelector('[data-courses-sphere] .infinite-menu__info')?.dataset.moving === 'false';
+          }, order.at(-1));
+          const now = await facing();
+          assert.ok(named(now), `the menu names the facing course: ${JSON.stringify(now)}`);
+          order.push(now.id);
+          assert.equal(await page.locator('main [data-course-badge]').count(), 0, `no pass hangs beside the sphere (${now.id})`);
         }
-        assert.equal(order.at(-1), first, 'the sideways arrow goes round every course and back');
         await assertPageWidth(page);
         await page.screenshot({ path: path.join(report, `${label}-courses-sphere-round.png`) });
-        return { courses: courses.length, order };
+        return { order };
       });
       if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-badge-rapid-scroll`, async (page) => {
         const routes = [];

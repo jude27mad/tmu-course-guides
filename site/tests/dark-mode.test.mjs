@@ -323,11 +323,11 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   const home = await read('../src/pages/components/home/Index.jsx');
   assert.match(home, /const accent = dark \? DARK\.accent : TOKENS\.accent;/);
   assert.match(home, /ribbonColor=\{TOKENS\.accent\}\s*color=\{TOKENS\.onAccent\}/);
-  // Courses: the sphere's window shows the artwork untinted and is edged; no pass hangs in it.
+  // Courses: the sphere's stage is the ink in either theme, edged in dark mode like every window; no pass hangs in it.
   const stage = await read('../src/pages/components/courses/styles/courseSphere.module.scss');
-  assert.match(stage, /\.backing \{[^}]*background-color: var\(--menuColor\);\s*opacity: 0\.4;[^}]*@media screen and \(prefers-color-scheme: dark\) \{\s*opacity: 0;/);
-  assert.match(stage, /\.window \{[\s\S]*?@media screen and \(prefers-color-scheme: dark\) \{\s*box-shadow:\s*inset 0 0 0 1px var\(--windowEdge\),\s*0 0 0 calc\(var\(--layout-columns-gap\) \* 1\) var\(--white\);/);
-  assert.doesNotMatch(stage, /\.(frame|pass|passColumn) \{/);
+  assert.match(stage, /\.stage \{[^}]*border: 1px solid transparent;[^}]*background-color: var\(--black\);/);
+  assert.match(stage, /\.stage \{[\s\S]*?@media screen and \(prefers-color-scheme: dark\) \{\s*border-color: var\(--windowEdge\);/);
+  assert.doesNotMatch(stage, /\.(frame|pass|passColumn|backing) \{/);
   // The badge windows (Desk and course pages) and the footer.
   for (const path of ['../src/pages/components/about/styles/about.module.scss', '../src/pages/course/components/workspace/workspace.module.scss']) {
     assert.match(await read(path), /inset 0 0 0 1px var\(--windowEdge\),\s*0 0 0 300vw var\(--white\);/, path);

@@ -1,14 +1,18 @@
 /* eslint-disable */
 /*
- * Adapted from React Bits' Infinite Menu, src/content/Components/InfiniteMenu/InfiniteMenu.jsx at
- * a30a9da9b40a91c5672fc8cd77785719e8e5b1e6. Copyright (c) 2026 David Haz. MIT + Commons Clause;
- * see public/licenses/React-Bits-InfiniteMenu.txt.
- * The site's changes: a CSS module; each face is drawn by the page in its own colours (drawItem) instead of loaded as an image, on a tile of the items' proportions (itemAspect), in its own layer of a texture array, the faces together within 2048 x 2048 texels; the window's shade, the empty tiles' outlines and the faces' rim are the site's palette (colors); one tile per item in order, the remaining tiles being empty outlines that cannot face the front, be pressed or be stepped to; the built-in title, description and button are removed, since the page shows the facing item itself; Pause motion (still) stops the glide, the intro and autoplay; only the left and right arrows turn the sphere and a vertical swipe still scrolls the page; nothing is opened from here (onItemClick is the page's); the first item to face the front is a prop (lead); where WebGL2 is missing or lost the component removes itself (onLost), and onReady reports the first frame; a tile's number is rounded in the shader before it picks its face; the context is released when the component leaves the page; a pen waits, as a finger does, to learn whether its stroke is the page's; a mouse whose release went elsewhere lets go; a press counts anywhere on a tile's rounded rectangle as drawn, and where tiles overlap it is the one drawn on top; a face that cannot be printed leaves the page its list; and a turn asked for while the sphere is out of sight is made at once.
+ * React Bits' Infinite Menu, unchanged. Source: src/content/Components/InfiniteMenu/InfiniteMenu.jsx in
+ * https://github.com/DavidHDev/react-bits, main, fetched 2026-12-09. Everything after this comment block is the
+ * upstream file byte for byte (SHA-256 241eca2d0325ed7fdb03253d85ab61cf8f8b8b076d8f62141d1893d1b7ac1c28).
+ * Copyright (c) 2026 David Haz. MIT + Commons Clause; see public/licenses/React-Bits-InfiniteMenu.txt.
+ * Do not edit it: the site's needs are met outside it (pages/components/courses/CourseSphere.jsx). Its stylesheet,
+ * InfiniteMenu.css, is global CSS imported by pages/_app.page.jsx, the one place the pages router allows it, and
+ * next.config.js turns the stylesheet import below into an empty module.
  */
+'use client';
+
 import { useEffect, useRef, useState } from 'react';
 
-import { claimSphereTouch } from '@src/components/courseSphere/sphereTouch.mjs';
-import styles from '@src/components/courseSphere/infiniteMenu.module.scss';
+import './InfiniteMenu.css';
 
 const VERTEX = `#version 300 es
 in vec2 aCorner;
@@ -18,7 +22,6 @@ uniform mat4 uProjection;
 uniform float uCamera;
 uniform float uRadius;
 uniform float uTileRadius;
-uniform float uAspect;
 uniform vec4 uSpin;
 uniform float uStretch;
 uniform float uShift;
@@ -37,8 +40,7 @@ void main() {
   vec3 tangent = normalize(cross(reference, center));
   vec3 bitangent = cross(center, tangent);
   float front = max(center.z, 0.0);
-  // The site's: a tile is uAspect as wide as it is high, the items' own proportions (upstream's are square).
-  vec3 offset = (tangent * aCorner.x * uAspect + bitangent * aCorner.y) * uTileRadius * mix(0.5, 1.0, front);
+  vec3 offset = (tangent * aCorner.x + bitangent * aCorner.y) * uTileRadius * mix(0.5, 1.0, front);
   vec3 motion = cross(uSpin.xyz, center);
   float sweep = length(motion);
   if (sweep > 0.0001) {
@@ -56,52 +58,36 @@ void main() {
 
 const FRAGMENT = `#version 300 es
 precision highp float;
-precision mediump sampler2DArray;
-uniform sampler2DArray uFaces;
-uniform float uAspect;
+uniform sampler2D uAtlas;
+uniform float uCells;
+uniform float uInset;
 uniform float uRoundness;
+uniform float uGrayscale;
 uniform float uDim;
 uniform float uReveal;
-uniform float uLine;
-uniform float uOutline;
-uniform float uRim;
-uniform vec3 uShade;
-uniform vec3 uEdge;
-uniform vec3 uRimColor;
+uniform vec3 uPlaceholder;
+uniform vec3 uTone;
 in vec2 vUv;
 in float vFront;
 in float vItem;
 out vec4 outColor;
 
 void main() {
-  // The site's: a tile is a rounded rectangle uAspect wide and 1 high, measured from its middle in its half-height,
-  // its corners uRoundness round.
-  vec2 p = vec2(vUv.x * uAspect, vUv.y);
-  float corner = clamp(uRoundness, 0.0, min(uAspect, 1.0));
-  vec2 q = abs(p) - (vec2(uAspect, 1.0) - corner);
+  float corner = clamp(uRoundness, 0.0, 1.0);
+  vec2 q = abs(vUv) - (1.0 - corner);
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
   float aa = max(fwidth(d), 0.0001);
   float mask = 1.0 - smoothstep(-aa, aa, d);
-  // A tile with an item shows its face as the page drew it, from its own layer of the faces, shaded towards the
-  // window (uShade) as it turns away from the front. A tile without one is only its outline. Every tile has a
-  // hairline just inside its edge, uLine device pixels wide: an empty tile's outline, or a face's rim (uRim strong,
-  // none at 0).
-  // A tile's number is interpolated across it and can arrive a hair short of whole: it is rounded before it picks
-  // its face (upstream reads it as it comes, which speckles the first tile of each row).
-  float filled = step(-0.5, vItem);
-  float item = floor(max(vItem, 0.0) + 0.5);
-  vec2 local = vec2(vUv.x, -vUv.y) * 0.5 + 0.5;
-  vec3 face = texture(uFaces, vec3(local, item)).rgb;
-  float near = smoothstep(0.35, 0.98, vFront);
-  float depth = 1.0 - uDim * (1.0 - near);
-  float halfLine = 0.5 * uLine * aa;
-  float line = 1.0 - smoothstep(halfLine - 0.5 * aa, halfLine + 0.5 * aa, abs(d + aa + halfLine));
-  vec3 card = mix(uShade, mix(face, uRimColor, line * uRim), depth);
-  vec3 blank = mix(uShade, uEdge, line * uOutline);
-  vec3 color = mix(blank, card, filled);
-  float body = mix(line * uOutline * depth, 1.0, filled);
-  float alpha = mask * body * smoothstep(0.02, 0.4, vFront) * uReveal;
+  float alpha = mask * smoothstep(0.02, 0.4, vFront) * uReveal;
   if (alpha < 0.002) discard;
+  vec2 cell = vec2(mod(vItem, uCells), floor(vItem / uCells));
+  vec2 local = vec2(vUv.x, -vUv.y) * 0.5 + 0.5;
+  vec4 sampled = texture(uAtlas, (cell + uInset + local * (1.0 - 2.0 * uInset)) / uCells);
+  vec3 color = mix(uPlaceholder, sampled.rgb, sampled.a);
+  float focus = smoothstep(0.93, 0.997, vFront);
+  float gray = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  color = mix(color, vec3(gray), uGrayscale * (1.0 - focus));
+  color = mix(color, uTone, uDim * (1.0 - focus));
   outColor = vec4(color * alpha, alpha);
 }`;
 
@@ -146,26 +132,13 @@ const sphere = count => {
   });
 };
 
-// The site's: a palette colour as the shader takes it (upstream's helper here chose a label colour for its own
-// button, which is gone).
-const paint = hex => {
-  const value = String(hex || '').replace('#', '');
+const luminance = hex => {
+  const value = hex.replace('#', '');
   const full = value.length === 3 ? value.replace(/./g, c => c + c) : value.slice(0, 6);
   const n = parseInt(full, 16);
-  if (Number.isNaN(n)) return [0.5, 0.5, 0.5];
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  if (Number.isNaN(n)) return 0;
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 };
-// The site's colours: shade (the window the tiles turn away into), edge (an empty tile's outline) and rim (a face's
-// hairline, none when it is not given).
-const PAINTS = [
-  ['uShade', 'shade'],
-  ['uEdge', 'edge'],
-  ['uRimColor', 'rim']
-];
-// How strongly a face's rim is drawn (the site's passes print theirs at this strength).
-const RIM = 0.7;
-// The site's: the fastest the sphere turns by itself (radians a second), so a long way back to an item is a calm one.
-const MAX_TURN = 2.8;
 
 const compile = (gl, type, source) => {
   const shader = gl.createShader(type);
@@ -177,6 +150,18 @@ const compile = (gl, type, source) => {
   return null;
 };
 
+const ArrowIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M7 17L17 7M17 7H9M17 7V15"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 const InfiniteMenu = ({
   items = [],
   count = 160,
@@ -186,20 +171,17 @@ const InfiniteMenu = ({
   pullBack = 1,
   stretch = 0.6,
   inertia = 0.6,
-  autoplay = 0,
+  autoplay = 3,
+  grayscale = true,
   dim = 0.5,
-  outline = 1,
   intro = true,
-  still = false,
-  drawItem,
-  itemAspect = 1,
-  colors,
-  lead = 0,
-  label = 'Infinite menu',
+  showInfo = true,
+  renderInfo,
+  theme = 'dark',
+  accentColor,
+  backgroundColor,
   onActiveChange,
   onItemClick,
-  onReady,
-  onLost,
   className = '',
   style
 }) => {
@@ -208,7 +190,7 @@ const InfiniteMenu = ({
   const engineRef = useRef(null);
   const [active, setActive] = useState(0);
   const [moving, setMoving] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [layout, setLayout] = useState('side');
   const settings = {
     count: clamp(Math.round(count), 6, 400),
     tileSize: clamp(tileSize, 0.2, 1.2),
@@ -218,48 +200,32 @@ const InfiniteMenu = ({
     stretch: clamp(stretch, 0, 3),
     inertia: clamp(inertia, 0, 1),
     autoplay: Math.max(0, autoplay),
+    grayscale,
     dim: clamp(dim, 0, 1),
-    outline: clamp(outline, 0, 1),
-    itemAspect: clamp(itemAspect, 0.25, 4),
     intro,
-    still,
-    colors,
-    lead
+    theme: theme === 'light' ? 'light' : 'dark'
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  const callbacksRef = useRef({ onActiveChange, onItemClick, drawItem, onReady, onLost });
-  callbacksRef.current = { onActiveChange, onItemClick, drawItem, onReady, onLost };
+  const callbacksRef = useRef({ onActiveChange, onItemClick });
+  callbacksRef.current = { onActiveChange, onItemClick };
 
   useEffect(() => {
     const root = rootRef.current;
     const canvas = canvasRef.current;
-    if (!root || !canvas) return undefined;
-    // The site's: where WebGL2 is missing, fails or is lost, the component removes itself and tells the page, which
-    // has its own plain list of the same items.
-    const giveUp = (reason = 'unavailable') => {
-      setFailed(true);
-      callbacksRef.current.onLost?.(reason);
-      return undefined;
-    };
-    let gl = null;
-    try {
-      gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true });
-    } catch (error) {
-      gl = null;
-    }
-    if (!gl) return giveUp();
+    const gl = canvas?.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true });
+    if (!root || !canvas || !gl) return undefined;
 
     const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
     const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
     const program = gl.createProgram();
-    if (!vertex || !fragment || !program) return giveUp();
+    if (!vertex || !fragment || !program) return undefined;
     gl.attachShader(program, vertex);
     gl.attachShader(program, fragment);
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return giveUp();
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return undefined;
     gl.useProgram(program);
 
     const uniforms = {};
@@ -272,17 +238,15 @@ const InfiniteMenu = ({
       'uSpin',
       'uStretch',
       'uShift',
-      'uAspect',
-      'uFaces',
+      'uAtlas',
+      'uCells',
+      'uInset',
       'uRoundness',
+      'uGrayscale',
       'uDim',
       'uReveal',
-      'uLine',
-      'uOutline',
-      'uRim',
-      'uShade',
-      'uEdge',
-      'uRimColor'
+      'uPlaceholder',
+      'uTone'
     ]) {
       uniforms[name] = gl.getUniformLocation(program, name);
     }
@@ -318,23 +282,19 @@ const InfiniteMenu = ({
     gl.vertexAttribDivisor(tileLocation, 1);
     gl.bindVertexArray(null);
 
-    // The site's: the faces are the layers of one texture array, so none bleeds into the next when the sphere draws
-    // them small (upstream packs them into one image).
     const atlasTexture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, atlasTexture);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
-    gl.uniform1i(uniforms.uFaces, 0);
+    gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+    gl.uniform1i(uniforms.uAtlas, 0);
 
-    // The site's: its Pause motion counts as reduced motion, and can change during a visit.
-    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const calm = () => prefersReduced || Boolean(settingsRef.current.still);
-    const atlas = { canvas: document.createElement('canvas'), width: 1, height: 1 };
-    const drag = { active: false, pending: false, pen: false, id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: 0, start: 0 };
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const atlas = { canvas: document.createElement('canvas'), cells: 1, cell: 512, request: 0, dirty: false };
+    const drag = { active: false, id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: 0, start: 0 };
     const state = {
       width: 1,
       height: 1,
@@ -343,7 +303,7 @@ const InfiniteMenu = ({
       count: 0,
       orientation: quatNormalize([0.08, -0.3, 0, 1]),
       axis: [0, 1, 0],
-      speed: settingsRef.current.intro && !calm() ? 3.2 : 0,
+      speed: settingsRef.current.intro && !reduce ? 3.2 : 0,
       camera: 0,
       target: -1,
       front: 0,
@@ -357,9 +317,7 @@ const InfiniteMenu = ({
       tilePx: 0,
       layout: 'side',
       shift: 0,
-      started: false,
-      items: -1,
-      touched: false
+      started: false
     };
     let raf = 0;
     let timer = 0;
@@ -372,11 +330,25 @@ const InfiniteMenu = ({
       if (s.count === state.count) return;
       state.count = s.count;
       state.tiles = sphere(s.count);
-      // The site's: one tile per item, in order from the top of the spiral, and the tiles after them stay empty
-      // (upstream repeats the items until the sphere is full).
-      const items = Math.min(itemsRef.current.length, s.count);
-      const lead = clamp(Math.round(s.lead) || 0, 0, Math.max(0, items - 1));
-      state.assign = state.tiles.map((_, i) => (i < items ? i : -1));
+      const items = Math.max(1, itemsRef.current.length);
+      const usage = new Array(items).fill(0);
+      state.assign = state.tiles.map(() => -1);
+      state.tiles.forEach((tile, i) => {
+        const near = state.tiles
+          .map((other, j) => [j === i ? -2 : dot(tile, other), j])
+          .sort((a, b) => b[0] - a[0])
+          .slice(0, 6)
+          .map(([, j]) => state.assign[j]);
+        let pick = -1;
+        for (let k = 0; k < items; k++) {
+          const candidate = (i + k) % items;
+          if (near.includes(candidate)) continue;
+          if (pick < 0 || usage[candidate] < usage[pick]) pick = candidate;
+        }
+        if (pick < 0) pick = i % items;
+        state.assign[i] = pick;
+        usage[pick] += 1;
+      });
       const data = new Float32Array(s.count * 4);
       state.tiles.forEach((tile, i) => data.set([tile[0], tile[1], tile[2], state.assign[i]], i * 4));
       gl.bindBuffer(gl.ARRAY_BUFFER, tileBuffer);
@@ -385,7 +357,7 @@ const InfiniteMenu = ({
       let firstZ = -2;
       state.tiles.forEach((tile, i) => {
         const z = rotate(state.orientation, tile)[2];
-        if (state.assign[i] === lead && z > firstZ) {
+        if (state.assign[i] === 0 && z > firstZ) {
           firstZ = z;
           first = i;
         }
@@ -393,50 +365,60 @@ const InfiniteMenu = ({
       state.target = first;
     };
 
-    // The site's: each face is drawn here by the page (drawItem), not loaded as an image, so nothing is requested and
-    // every face is ready at once. Each has its own layer, of the items' proportions (itemAspect), and the faces
-    // together stay within 2048 x 2048 texels.
-    const loadItems = list => {
-      const total = Math.max(1, list.length);
-      const aspect = settingsRef.current.itemAspect;
-      atlas.height = clamp(Math.floor(Math.sqrt((2048 * 2048) / (total * aspect))), 64, Math.round(512 / Math.min(1, aspect)));
-      atlas.width = Math.max(1, Math.round(atlas.height * aspect));
-      atlas.canvas.width = atlas.width;
-      atlas.canvas.height = atlas.height;
+    const uploadAtlas = () => {
+      atlas.dirty = false;
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, atlasTexture);
-      gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, atlas.width, atlas.height, total, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    };
+
+    const loadItems = list => {
+      const request = ++atlas.request;
+      const total = Math.max(1, list.length);
+      atlas.cells = Math.ceil(Math.sqrt(total));
+      atlas.cell = clamp(Math.floor(4096 / atlas.cells), 64, 512);
+      atlas.canvas.width = atlas.cells * atlas.cell;
+      atlas.canvas.height = atlas.cells * atlas.cell;
       const ctx = atlas.canvas.getContext('2d');
-      const draw = callbacksRef.current.drawItem;
-      // A face that cannot be printed (a browser without a drawing call the page uses) stops the sphere, as a lost
-      // context does, and the page shows its list instead.
-      try {
-        if (ctx && draw) {
-          list.forEach((item, index) => {
-            ctx.clearRect(0, 0, atlas.width, atlas.height);
-            ctx.save();
-            draw(ctx, item, atlas.width, atlas.height, index);
-            ctx.restore();
-            gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, index, atlas.width, atlas.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
-          });
-        }
-      } catch (error) {
-        alive = false;
-        cancelAnimationFrame(raf);
-        clearTimeout(timer);
-        giveUp('unavailable');
-        return;
-      }
-      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-      // A redrawn face (a typeface arriving) leaves the sphere where it is; only a different number of items lays
-      // the tiles out again.
-      if (list.length !== state.items) {
-        state.items = list.length;
-        state.count = 0;
-        layout();
-      }
-      state.started = true;
-      wake();
+      ctx?.clearRect(0, 0, atlas.canvas.width, atlas.canvas.height);
+      uploadAtlas();
+      state.count = 0;
+      layout();
+      let pending = list.length;
+      if (!pending) state.started = true;
+      list.forEach((item, index) => {
+        const image = new Image();
+        image.crossOrigin = 'anonymous';
+        image.decoding = 'async';
+        const done = () => {
+          pending -= 1;
+          if (pending <= 0) state.started = true;
+          wake();
+        };
+        image.onload = () => {
+          if (!alive || request !== atlas.request || !ctx) return;
+          const size = atlas.cell;
+          const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight);
+          const width = image.naturalWidth * scale;
+          const height = image.naturalHeight * scale;
+          const x = (index % atlas.cells) * size;
+          const y = Math.floor(index / atlas.cells) * size;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x, y, size, size);
+          ctx.clip();
+          ctx.drawImage(image, x + (size - width) / 2, y + (size - height) / 2, width, height);
+          ctx.restore();
+          atlas.dirty = true;
+          done();
+        };
+        image.onerror = () => {
+          if (!alive || request !== atlas.request) return;
+          done();
+        };
+        image.src = item?.image ?? '';
+      });
     };
 
     const tileRadius = () =>
@@ -457,14 +439,17 @@ const InfiniteMenu = ({
         state.tilePx = rounded;
         root.style.setProperty('--infinite-menu-tile', `${rounded}px`);
       }
+      const mode = state.width / 2 - radius < 120 ? 'stacked' : 'side';
+      if (mode !== state.layout) {
+        state.layout = mode;
+        setLayout(mode);
+      }
     };
 
     const nearest = () => {
       let best = 0;
       let bestZ = -2;
       for (let i = 0; i < state.tiles.length; i++) {
-        // The site's: the sphere comes to rest on a tile that has an item.
-        if (state.items > 0 && state.assign[i] < 0) continue;
         const z = rotate(state.orientation, state.tiles[i])[2];
         if (z > bestZ) {
           bestZ = z;
@@ -474,32 +459,27 @@ const InfiniteMenu = ({
       return best;
     };
 
-    // The site's: the arrow keys and autoplay step through the items in their order (upstream looks for the tile lying
-    // in the arrow's direction, which a few items on a mostly empty sphere cannot always offer).
-    const beside = (from, by) => {
-      const items = Math.min(itemsRef.current.length, state.tiles.length);
-      if (!items) return -1;
-      const at = state.assign[from] >= 0 ? state.assign[from] : 0;
-      return (at + by + items) % items;
-    };
-
-    // The site's: a turn asked for while the sphere is out of sight is made at once, so the page beside it (the
-    // facing item's details) follows; upstream waits until the sphere is back in view.
-    const snap = () => {
-      const current = normalize(rotate(state.orientation, state.tiles[state.target]));
-      const axis = cross(current, FRONT);
-      const angle = Math.acos(clamp(dot(current, FRONT), -1, 1));
-      if (Math.hypot(axis[0], axis[1], axis[2]) > 1e-6) {
-        state.orientation = quatNormalize(quatMultiply(quatAxisAngle(normalize(axis), angle), state.orientation));
+    const neighbor = (from, direction) => {
+      const origin = rotate(state.orientation, state.tiles[from]);
+      let best = -1;
+      let bestScore = Infinity;
+      for (let i = 0; i < state.tiles.length; i++) {
+        if (i === from) continue;
+        const c = rotate(state.orientation, state.tiles[i]);
+        if (c[2] < 0) continue;
+        const dx = c[0] - origin[0];
+        const dy = c[1] - origin[1];
+        const length = Math.hypot(dx, dy);
+        if (length < 0.0001) continue;
+        const align = (dx * direction[0] + dy * direction[1]) / length;
+        if (align < 0.55) continue;
+        const score = length * (2.2 - align);
+        if (score < bestScore) {
+          bestScore = score;
+          best = i;
+        }
       }
-      state.front = state.target;
-      state.target = -1;
-      state.speed = 0;
-      if (state.moving) {
-        state.moving = false;
-        setMoving(false);
-      }
-      report();
+      return best;
     };
 
     const goTo = index => {
@@ -507,7 +487,6 @@ const InfiniteMenu = ({
       state.target = index;
       state.speed = 0;
       state.idle = 0;
-      if (!visible) snap();
       wake();
     };
 
@@ -518,44 +497,18 @@ const InfiniteMenu = ({
       const x = (((clientX - rect.left) / rect.width) * 2 - 1) * aspect;
       const y = 1 - ((clientY - rect.top) / rect.height) * 2 - state.shift;
       const radius = tileRadius();
-      const itemAspect = settingsRef.current.itemAspect;
-      const corner = clamp(settingsRef.current.roundness, 0, Math.min(itemAspect, 1));
-      // The site's: a press counts anywhere on the rounded rectangle a tile is drawn as (upstream takes only the circle
-      // inside it, so a tile's corners took no press). The press is followed from the camera to the sphere the tile
-      // lies on, and the vertex shader's placing is undone there, so the press is measured on the tile as drawn.
-      const ray = normalize([x * span, y * span, -1]);
-      const near = state.camera * ray[2];
       let best = -1;
-      let bestZ = -Infinity;
+      let bestDistance = Infinity;
       for (let i = 0; i < state.tiles.length; i++) {
-        // The site's: an empty tile takes no press.
-        if (state.assign[i] < 0) continue;
-        const c = normalize(rotate(state.orientation, state.tiles[i]));
+        const c = rotate(state.orientation, state.tiles[i]);
         if (c[2] < 0.2) continue;
-        // Where the press meets the sphere this tile lies on (raised a little the nearer it is to the front).
-        const shell = RADIUS * (1 + 0.003 * c[2]);
-        const reach = near * near - (state.camera * state.camera - shell * shell);
-        if (reach < 0) continue;
-        const along = -near - Math.sqrt(reach);
-        const hit = [ray[0] * along, ray[1] * along, state.camera + ray[2] * along];
-        const toward = dot(hit, c) / shell;
-        if (toward <= 0) continue;
-        // The shader moves the tile's middle by an offset in the tile's plane and puts the result on the sphere; the
-        // offset is where the press's direction crosses that plane. In the tile's half-height, the fragment shader's
-        // rounded rectangle.
-        const reference = Math.abs(c[1]) > 0.999 ? [0, 0, 1] : [0, 1, 0];
-        const tangent = normalize(cross(reference, c));
-        const bitangent = cross(c, tangent);
-        const half = radius * (0.5 + 0.5 * c[2]);
-        const lift = RADIUS / (toward * shell);
-        const offset = hit.map((value, k) => value * lift - c[k] * RADIUS);
-        const qx = Math.abs(dot(offset, tangent) / half) - (itemAspect - corner);
-        const qy = Math.abs(dot(offset, bitangent) / half) - (1 - corner);
-        if (Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) > corner) continue;
-        // The site's: where tiles overlap, the press is the one drawn on top, the one nearer the front (upstream takes
-        // the nearest middle, which can be a tile hidden underneath).
-        if (c[2] > bestZ) {
-          bestZ = c[2];
+        const depth = state.camera - c[2] * RADIUS;
+        const sx = (c[0] * RADIUS) / (depth * span);
+        const sy = (c[1] * RADIUS) / (depth * span);
+        const reach = (radius * (0.5 + 0.5 * c[2])) / (depth * span);
+        const distance = Math.hypot(sx - x, sy - y);
+        if (distance < reach && distance < bestDistance) {
+          bestDistance = distance;
           best = i;
         }
       }
@@ -564,16 +517,17 @@ const InfiniteMenu = ({
 
     const activate = index => {
       const list = itemsRef.current;
-      if (!list.length || !(state.assign[index] >= 0)) return;
-      const itemIndex = state.assign[index] % list.length;
+      if (!list.length) return;
+      const itemIndex = (state.assign[index] ?? 0) % list.length;
       const item = list[itemIndex];
-      // The site's: opening an item is the page's to do, through its router; nothing is opened from here.
-      callbacksRef.current.onItemClick?.(item, itemIndex);
+      const handler = callbacksRef.current.onItemClick;
+      if (handler) handler(item, itemIndex);
+      else if (item?.link) window.open(item.link, item.link.startsWith('http') ? '_blank' : '_self', 'noopener');
     };
 
     const report = () => {
       const list = itemsRef.current;
-      const index = list.length ? Math.max(0, state.assign[state.front] ?? 0) % list.length : 0;
+      const index = list.length ? (state.assign[state.front] ?? 0) % list.length : 0;
       if (!state.moving && index !== state.shown) {
         state.shown = index;
         setActive(index);
@@ -588,7 +542,7 @@ const InfiniteMenu = ({
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
       last = now;
       layout();
-      const reduce = calm();
+      if (atlas.dirty) uploadAtlas();
       if (state.started) state.reveal = Math.min(1, state.reveal + dt / (reduce ? 0.01 : 0.7));
       const minSide = Math.min(state.width, state.height);
 
@@ -607,7 +561,7 @@ const InfiniteMenu = ({
           state.speed *= Math.exp(-dt * 14);
         }
       } else {
-        if (state.speed > 0.0005 && !reduce) {
+        if (state.speed > 0.0005) {
           state.orientation = quatNormalize(
             quatMultiply(quatAxisAngle(state.axis, state.speed * dt), state.orientation)
           );
@@ -621,10 +575,7 @@ const InfiniteMenu = ({
         const pull = clamp(1 - state.speed / 1.4, 0, 1);
         if (angle > 0.0002 && pull > 0) {
           const axis = cross(current, FRONT);
-          // The site's: the turn home has a top speed, and with motion paused it is made at once.
-          const step = reduce
-            ? angle
-            : Math.min(angle * (1 - Math.exp(-dt * (state.target >= 0 ? 6 : 8))) * pull, MAX_TURN * dt);
+          const step = angle * (1 - Math.exp(-dt * (state.target >= 0 ? 6 : 8))) * pull;
           if (Math.hypot(axis[0], axis[1], axis[2]) > 1e-6) {
             state.orientation = quatNormalize(quatMultiply(quatAxisAngle(normalize(axis), step), state.orientation));
           }
@@ -640,38 +591,37 @@ const InfiniteMenu = ({
         state.moving = moving;
         setMoving(moving);
       }
-      state.settle += ((moving ? 0 : 1) - state.settle) * (reduce ? 1 : 1 - Math.exp(-dt * (moving ? 10 : 3)));
+      state.settle += ((moving ? 0 : 1) - state.settle) * (1 - Math.exp(-dt * (moving ? 10 : 3)));
       if (!moving) report();
 
       const rest = restDistance();
-      const pullAmount = reduce ? 0 : clamp(drag.active ? 1 : state.speed / 2.2, 0, 1);
+      const pullAmount = clamp(drag.active ? 1 : state.speed / 2.2, 0, 1);
       const target = rest + s.pullBack * pullAmount * RADIUS * 1.25 + (1 - state.reveal) * RADIUS * 1.5;
-      if (!state.camera) state.camera = reduce ? target : target + RADIUS;
-      state.camera += (target - state.camera) * (reduce ? 1 : 1 - Math.exp(-dt * 4.5));
+      if (!state.camera) state.camera = target + RADIUS;
+      state.camera += (target - state.camera) * (1 - Math.exp(-dt * 4.5));
 
       if (s.autoplay > 0 && !moving && !state.hovered && !state.focused && !reduce) {
         state.idle += dt;
         if (state.idle >= s.autoplay) {
           state.idle = 0;
-          goTo(beside(state.front, 1));
+          goTo(neighbor(state.front, [1, 0]));
         }
       } else {
         state.idle = 0;
       }
 
       measure();
+      const shiftTarget = state.layout === 'stacked' ? Math.min(0.3, 72 / state.height) : 0;
+      state.shift += (shiftTarget - state.shift) * (1 - Math.exp(-dt * 6));
       render();
-      // The site's: the first frame with its faces drawn is reported once.
-      if (state.started && !state.reported) {
-        state.reported = true;
-        callbacksRef.current.onReady?.();
-      }
 
       const busy =
         moving ||
         Math.abs(target - state.camera) > 0.001 ||
+        Math.abs((state.layout === 'stacked' ? Math.min(0.3, 72 / state.height) : 0) - state.shift) > 0.0005 ||
         Math.abs((moving ? 0 : 1) - state.settle) > 0.002 ||
         state.reveal < 1 ||
+        atlas.dirty ||
         !state.started;
       if (busy) raf = requestAnimationFrame(frame);
       else {
@@ -720,20 +670,24 @@ const InfiniteMenu = ({
       gl.uniform1f(uniforms.uCamera, state.camera);
       gl.uniform1f(uniforms.uRadius, RADIUS);
       gl.uniform1f(uniforms.uTileRadius, tileRadius());
-      gl.uniform4f(uniforms.uSpin, state.axis[0], state.axis[1], state.axis[2], calm() ? 0 : state.speed);
+      gl.uniform4f(uniforms.uSpin, state.axis[0], state.axis[1], state.axis[2], reduce ? 0 : state.speed);
       gl.uniform1f(uniforms.uStretch, s.stretch);
       gl.uniform1f(uniforms.uShift, state.shift);
-      gl.uniform1f(uniforms.uAspect, s.itemAspect);
+      gl.uniform1f(uniforms.uCells, atlas.cells);
+      gl.uniform1f(uniforms.uInset, 2 / atlas.cell);
       gl.uniform1f(uniforms.uRoundness, s.roundness);
+      gl.uniform1f(uniforms.uGrayscale, s.grayscale ? 1 : 0);
       gl.uniform1f(uniforms.uDim, s.dim * (0.45 + 0.55 * state.settle));
       gl.uniform1f(uniforms.uReveal, state.reveal);
-      // The site's: the palette's colours, and a hairline one CSS pixel wide.
-      gl.uniform1f(uniforms.uLine, canvas.width / state.width);
-      gl.uniform1f(uniforms.uOutline, s.outline);
-      gl.uniform1f(uniforms.uRim, s.colors?.rim ? RIM : 0);
-      for (const [name, key] of PAINTS) gl.uniform3fv(uniforms[name], paint(s.colors?.[key]));
+      if (s.theme === 'light') {
+        gl.uniform3f(uniforms.uPlaceholder, 0.9, 0.9, 0.91);
+        gl.uniform3f(uniforms.uTone, 1, 1, 1);
+      } else {
+        gl.uniform3f(uniforms.uPlaceholder, 0.13, 0.12, 0.15);
+        gl.uniform3f(uniforms.uTone, 0.04, 0.035, 0.05);
+      }
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, atlasTexture);
+      gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
       gl.bindVertexArray(vao);
       gl.drawElementsInstanced(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0, state.tiles.length);
       gl.bindVertexArray(null);
@@ -745,25 +699,10 @@ const InfiniteMenu = ({
       raf = requestAnimationFrame(frame);
     };
 
-    const hold = () => {
-      drag.pending = false;
-      drag.active = true;
-      state.target = -1;
-      state.touched = true;
-      wake();
-    };
-
-    // The site's: a hold ends without a press when its release went elsewhere.
-    const letGo = id => {
-      drag.active = false;
-      drag.pending = false;
-      if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
-      wake();
-    };
-
     const onPointerDown = event => {
-      // The site's: a Control-click is a Mac's right click, and its release goes to the menu it opens.
-      if (event.pointerType === 'mouse' && (event.button !== 0 || event.ctrlKey)) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      canvas.setPointerCapture?.(event.pointerId);
+      drag.active = true;
       drag.id = event.pointerId;
       drag.x = event.clientX;
       drag.y = event.clientY;
@@ -771,32 +710,12 @@ const InfiniteMenu = ({
       drag.dy = 0;
       drag.moved = 0;
       drag.start = performance.now();
-      // The site's: a finger does not hold the sphere until its gesture is known to be a sideways one (the touch
-      // handlers below); until then the page may still take it for scrolling. A pen waits too: on a touch screen its
-      // strokes also come as touches, which the page scrolls with.
-      drag.pen = event.pointerType === 'pen';
-      if (event.pointerType === 'touch' || drag.pen) {
-        drag.pending = true;
-        return;
-      }
-      canvas.setPointerCapture?.(event.pointerId);
-      hold();
+      state.target = -1;
+      wake();
     };
 
     const onPointerMove = event => {
-      if (event.pointerId !== drag.id) return;
-      // The site's: a pen that brings no touches with it (a drawing tablet) holds the sphere once it moves, as a mouse
-      // does.
-      if (drag.pending && drag.pen && !finger.down) {
-        canvas.setPointerCapture?.(event.pointerId);
-        hold();
-      }
-      if (!drag.active) return;
-      // The site's: a mouse moving with no button down was released elsewhere (a menu, another window).
-      if (event.pointerType === 'mouse' && event.buttons === 0) {
-        letGo(event.pointerId);
-        return;
-      }
+      if (!drag.active || event.pointerId !== drag.id) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
       drag.x = event.clientX;
@@ -808,85 +727,22 @@ const InfiniteMenu = ({
     };
 
     const onPointerUp = event => {
-      if (event.pointerId !== drag.id || !(drag.active || drag.pending)) return;
-      // The site's: a finger lifted before its gesture became a drag is a press; a touch the browser or the page took
-      // for scrolling (pointercancel) is not.
-      const pressed = drag.pending || drag.moved < 6;
+      if (!drag.active || event.pointerId !== drag.id) return;
       drag.active = false;
-      drag.pending = false;
       canvas.releasePointerCapture?.(event.pointerId);
-      if (event.type !== 'pointercancel' && pressed && performance.now() - drag.start < 450) {
+      if (drag.moved < 6 && performance.now() - drag.start < 450) {
         const index = pick(event.clientX, event.clientY);
-        if (index >= 0) state.touched = true;
         if (index >= 0 && index === state.front) activate(index);
         else if (index >= 0) goTo(index);
       }
       wake();
     };
 
-    // The site's: on a touch screen the page's own scrolling reads every touch, so each gesture goes to one of the
-    // two. A mostly vertical one stays the page's. A sideways one turns the sphere, and is then hidden from the
-    // page's scrolling (sphereTouch.mjs), as a pull on a course pass is.
-    const finger = { id: -1, x: 0, y: 0, verdict: '', down: false };
-    const onTouchStart = event => {
-      finger.down = true;
-      if (event.touches.length !== 1) {
-        finger.verdict = 'page';
-        drag.pending = false;
-        if (drag.active) {
-          drag.active = false;
-          wake();
-        }
-        return;
-      }
-      const touch = event.touches[0];
-      finger.id = touch.identifier;
-      finger.x = touch.clientX;
-      finger.y = touch.clientY;
-      finger.verdict = '';
-    };
-    const onTouchMove = event => {
-      if (finger.verdict === 'page' || event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      if (touch.identifier !== finger.id) return;
-      if (!finger.verdict) {
-        const dx = Math.abs(touch.clientX - finger.x);
-        const dy = Math.abs(touch.clientY - finger.y);
-        if (Math.hypot(dx, dy) < 8) return;
-        if (dy >= dx || !event.cancelable || !drag.pending) {
-          finger.verdict = 'page';
-          drag.pending = false;
-          return;
-        }
-        finger.verdict = 'sphere';
-        drag.x = touch.clientX;
-        drag.y = touch.clientY;
-        hold();
-      }
-      if (event.cancelable) {
-        claimSphereTouch(event);
-        event.preventDefault();
-      }
-    };
-    const onTouchEnd = event => {
-      // The page's scrolling can reuse its last movement when the finger lifts.
-      if (finger.verdict === 'sphere') claimSphereTouch(event);
-      finger.verdict = '';
-      finger.down = event.touches.length > 0;
-    };
-    const onLostCapture = event => {
-      if (drag.active && event.pointerId === drag.id) letGo(event.pointerId);
-    };
-
     const onKeyDown = event => {
-      // The site's: only the sideways arrows turn the sphere, one item at a time. Up and down stay the page's, which
-      // scrolls with them, and a browser shortcut that uses an arrow is left alone.
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      const directions = { ArrowRight: 1, ArrowLeft: -1 };
+      const directions = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
       if (directions[event.key]) {
         event.preventDefault();
-        state.touched = true;
-        goTo(beside(state.target >= 0 ? state.target : state.front, directions[event.key]));
+        goTo(neighbor(state.target >= 0 ? state.target : state.front, directions[event.key]));
       } else if (event.key === 'Enter' && event.target === root) {
         event.preventDefault();
         activate(state.front);
@@ -919,33 +775,12 @@ const InfiniteMenu = ({
       wake();
     };
 
-    // The site's: the item that should face the front until the visitor turns the sphere themselves.
-    const face = index => {
-      if (state.touched || !(index >= 0) || index >= Math.min(itemsRef.current.length, state.tiles.length)) return;
-      state.target = index;
-      if (!visible) snap();
-      wake();
-    };
-    const onContextLost = event => {
-      event.preventDefault();
-      alive = false;
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
-      giveUp('lost');
-    };
-
-    engineRef.current = { loadItems, wake, face };
+    engineRef.current = { loadItems, wake };
 
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
-    canvas.addEventListener('lostpointercapture', onLostCapture);
-    canvas.addEventListener('touchstart', onTouchStart, { passive: true });
-    canvas.addEventListener('touchmove', onTouchMove, { passive: false });
-    canvas.addEventListener('touchend', onTouchEnd);
-    canvas.addEventListener('touchcancel', onTouchEnd);
-    canvas.addEventListener('webglcontextlost', onContextLost);
     root.addEventListener('keydown', onKeyDown);
     root.addEventListener('pointerenter', onEnter);
     root.addEventListener('pointerleave', onLeave);
@@ -973,12 +808,6 @@ const InfiniteMenu = ({
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
-      canvas.removeEventListener('lostpointercapture', onLostCapture);
-      canvas.removeEventListener('touchstart', onTouchStart);
-      canvas.removeEventListener('touchmove', onTouchMove);
-      canvas.removeEventListener('touchend', onTouchEnd);
-      canvas.removeEventListener('touchcancel', onTouchEnd);
-      canvas.removeEventListener('webglcontextlost', onContextLost);
       root.removeEventListener('keydown', onKeyDown);
       root.removeEventListener('pointerenter', onEnter);
       root.removeEventListener('pointerleave', onLeave);
@@ -994,40 +823,82 @@ const InfiniteMenu = ({
       gl.deleteProgram(program);
       gl.deleteShader(vertex);
       gl.deleteShader(fragment);
-      // The site's: once the canvas has left the page, its context is given back at once. A browser keeps only so
-      // many, and drops the oldest when a new one is one too many: on this site that is the shared 3D layer's.
-      if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
 
   useEffect(() => {
     engineRef.current?.loadItems(items);
-  }, [items, drawItem]);
-
-  useEffect(() => {
-    engineRef.current?.face(Math.round(lead) || 0);
-  }, [lead]);
+  }, [items]);
 
   useEffect(() => {
     engineRef.current?.wake();
   });
 
-  // The site's: the sphere alone. The page shows the facing item's details beside it, and has it by onActiveChange.
-  if (failed) return null;
+  const current = items.length ? items[active % items.length] : null;
+  const ink = settings.theme === 'light' ? '#120f17' : '#ffffff';
+  const accent = accentColor || ink;
+  const onAccent = luminance(accent) > 0.5 ? '#120f17' : '#ffffff';
+  const hasAction = Boolean(current?.link || onItemClick);
+
+  const handleAction = event => {
+    if (!current) return;
+    if (onItemClick) {
+      onItemClick(current, active % items.length);
+      if (!current.link) event.preventDefault();
+    }
+  };
 
   return (
     <div
       ref={rootRef}
-      className={`${styles.root}${className ? ` ${className}` : ''}`}
+      className={`infinite-menu${className ? ` ${className}` : ''}`}
       tabIndex={0}
       role="group"
       aria-roledescription="carousel"
-      aria-label={label}
-      data-moving={moving}
-      data-active={active}
-      style={style}
+      aria-label={current?.title || 'Infinite menu'}
+      style={{
+        backgroundColor,
+        '--infinite-menu-text': ink,
+        '--infinite-menu-accent': accent,
+        '--infinite-menu-on-accent': onAccent,
+        '--infinite-menu-shadow':
+          settings.theme === 'light' ? '0 2px 18px rgba(255, 255, 255, 0.7)' : '0 2px 18px rgba(0, 0, 0, 0.45)',
+        ...style
+      }}
     >
-      <canvas ref={canvasRef} className={styles.canvas} />
+      <canvas ref={canvasRef} className="infinite-menu__canvas" />
+      {showInfo &&
+        current &&
+        (renderInfo ? (
+          <div className="infinite-menu__custom">{renderInfo(current, active % items.length, moving)}</div>
+        ) : (
+          <div className="infinite-menu__info" data-moving={moving} data-layout={layout}>
+            {current.title && <h2 className="infinite-menu__title">{current.title}</h2>}
+            {current.description && <p className="infinite-menu__description">{current.description}</p>}
+            {hasAction &&
+              (current.link ? (
+                <a
+                  className="infinite-menu__action"
+                  href={current.link}
+                  target={current.link.startsWith('http') ? '_blank' : undefined}
+                  rel={current.link.startsWith('http') ? 'noreferrer' : undefined}
+                  aria-label={current.title ? `Open ${current.title}` : 'Open'}
+                  onClick={handleAction}
+                >
+                  <ArrowIcon />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="infinite-menu__action"
+                  aria-label={current.title ? `Open ${current.title}` : 'Open'}
+                  onClick={handleAction}
+                >
+                  <ArrowIcon />
+                </button>
+              ))}
+          </div>
+        ))}
     </div>
   );
 };
