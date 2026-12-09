@@ -146,7 +146,7 @@ test('the Courses page is its title, the sphere and the plain list of guides', a
   assert.doesNotMatch(list, /useWebGL|CourseBadge|<canvas/, 'the list needs no 3D');
 });
 
-test('the stage is drawn only where the sphere can be, and its pass only with it', async () => {
+test('the stage is drawn only where the sphere can be, and no pass hangs beside it', async () => {
   const stage = await read('../src/pages/components/courses/CourseSphere.jsx');
   assert.match(stage, /if \(webgl === false \|\| gone\) return null;/, 'no WebGL, or a sphere lost twice: the list is the page');
   assert.match(stage, /\{webgl && desk\?\.ready && \(\s*<InfiniteMenu\s/, 'no canvas in the exported page, before WebGL is known, or before the next deadline is');
@@ -154,16 +154,12 @@ test('the stage is drawn only where the sphere can be, and its pass only with it
   // each other but for the closest pair's corners; the zoom alone sets the front card's size on screen.
   assert.match(stage, /wide: \{ zoom: [\d.]+, tileSize: 0\.82 \},\s*stacked: \{ zoom: [\d.]+, tileSize: 0\.82 \},/);
   assert.match(stage, /lead=\{attempt > 0 && facing !== null \? facing : lead\}/, 'a sphere drawn again keeps the chosen course');
-  assert.match(stage, /<FacingPass courseId=\{webgl && course \? course\.id : null\} desk=\{desk\} \/>/, 'no pass is mounted without the sphere');
+  // The cards on the sphere are the page's passes: nothing hangs beside it, and the window clips no 3D pass.
+  assert.doesNotMatch(stage, /CourseBadge|FacingPass|PASS_GROUP|requestFrames|data-badge-clip/);
+  assert.match(stage, /<div className=\{styles\.backing\} data-surface="dark" data-courses-backing \/>/);
   assert.match(stage, /items=\{COURSES\}\s*count=\{DEGREE_COURSES\}/);
   assert.match(stage, /still=\{still\}/);
   assert.match(stage, /if \(reason === 'lost' && attempt === 0\) retry\.current = setTimeout\(\(\) => setAttempt\(1\), RETRY_MS\);\s*else setGone\(true\);/);
-  // One pass on one lanyard: a course's pass takes over from the last one's once it has drawn.
-  assert.match(stage, /<CourseBadge instanceId=\{`\$\{PASS_GROUP\}-\$\{id\}`\} courseId=\{id\} motionGroup=\{PASS_GROUP\}/);
-  assert.match(stage, /const settled = \(\) => node\.dataset\.badgeRendered === 'true' \|\| 'badgeFailed' in node\.dataset;/);
-  // With motion paused the shared 3D layer draws only when asked; hanging a new pass asks it for frames.
-  assert.match(stage, /\/\/ With motion paused the 3D layer draws only when asked: the new pass needs a few frames to be drawn\.\s*requestFrames\(\);/);
-  assert.match(await read('../src/components/canvas/DemandDriver.jsx'), /window\.addEventListener\(DRAW_REQUEST, kick\);/);
   // The tiles are the passes' cards, of their proportions, shaded into the window's ink as they turn away; the blank
   // cards are the window edge's hairlines; in dark mode the cards have the passes' rim.
   assert.match(stage, /const TILE_COLORS = Object\.freeze\(\{ shade: TOKENS\.ink, edge: TOKENS\.mutedOnDark \}\);/);
