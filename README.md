@@ -11,7 +11,7 @@ No account, installation or download is needed.
 ## Getting started
 
 1. **Start at the Desk.** **This week** shows open coursework for the next seven days across all five courses. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
-2. **Open a guide.** Tap the front card of the course deck on the Desk to open its guide; flick it away, or use the left and right arrow keys, to bring another course to the front. You can also choose it from the **Courses** page or the **Menu**.
+2. **Open a guide.** Tap the front card of the course deck on the Desk to open its guide; flick it away, or use the left and right arrow keys, to bring another course to the front. You can also choose it on **Courses** (turn the sphere to it, or use the list under it) or from the **Menu**.
 3. **Find your lab details.** MTH140 and MTH141 show the published quiz weeks. Check D2L for your lab date and room. In CEN100, you can select your Innovation Challenge group for group-specific submission instructions.
 4. **Open your work.** Each guide starts with a compact **Work** list. Use **Open**, **All** or **Done**, then open an assignment for its dates, requirements, checklist and notes. **Back** restores your filter and place in the list. Past-due and undated work stay visible.
 5. **Check the schedule.** **Schedule** has an agenda for phones and a calendar on wider screens. Both open the same assignment details. **All dates** includes earlier deadlines. Times are in Toronto; a quiz week or unconfirmed date is labelled as such.
@@ -23,7 +23,7 @@ No account, installation or download is needed.
 | Page | What it shows |
 |---|---|
 | **Desk** | A deck of cards for the five course guides, the next seven days and your next deadline. All courses appear by default, with an optional course filter saved in this browser. |
-| **Courses** | All five course guides in one list, each with its next date. |
+| **Courses** | A sphere of record sleeves, one for each of the degree's 45 courses, each appearing several times over: the five guides so far print their code, name and next deadline, and the other 40 are numbered test pressings still to come. Turn it to a guide and open it with its button or Enter. The same guides are listed underneath. |
 | **CEN100, MTH140, MTH141** | Work, Schedule, Grades and Course info, with Study in the math courses. Each assignment has its own detail view. |
 | **CHY102, PCS211** | The same views as the math guides, written from the Fall 2026 outlines: CHY102's Mastering Chemistry homework, both midterms and exam wrappers; PCS211's labs and tutorials in their two-week windows and the midterm. Course info lists the class times. |
 | **Privacy** | What the website stores and what it never collects. |
@@ -81,10 +81,10 @@ After one visit, the website keeps a copy of its own pages in your browser, so t
 
 - Course tabs and utility controls use a subtle glass finish; instructions and notes have solid backgrounds. **Pause motion** makes these controls solid, stops animations, holds the course badges still, removes the pointer effect and skips page transitions. The preference stays on in this browser. Mouse-wheel scrolling is still smoothed. Your device's reduced-motion setting has the same effect; reduced transparency and increased contrast also make the controls solid where supported.
 - If the effects feel slow on an older phone, turn on **Pause motion**.
-- The 3D effects need WebGL. If it is turned off or unavailable in your browser, the website still opens and works: the background's slow drift, the pointer effect and the pre-footer game are left out, and each course badge shows a plain card with the course code and name.
+- The 3D effects need WebGL. If it is turned off or unavailable in your browser, the website still opens and works: the background's slow drift, the pointer effect and the pre-footer game are left out, each course badge shows a plain card with the course code and name, and Courses shows its list of guides without the sphere.
 - Pinch zoom, text selection, keyboard navigation and visible focus all work.
 - The Desk's course cards are ordinary links to the five course guides: they work without WebGL or JavaScript, and reduced motion or **Pause motion** holds the deck and the heading still. Without JavaScript, course information, rules, grading and contacts are still readable; deadlines, countdowns, checklists and item details need JavaScript.
-- The website follows your device's light or dark setting. In dark mode everything is one black, with light text, a lighter TMU Blue and brighter deadline colours; cards, pills and the calendar are outlined with thin grey lines. The course badges, the Courses card and the footer look onto the same slowly moving light bands as in light mode, each with a thin edge. The selected tab is blue, and the main button (Mark done) stays TMU Blue. There is no separate switch, and printing stays light.
+- The website follows your device's light or dark setting. In dark mode everything is one black, with light text, a lighter TMU Blue and brighter deadline colours; cards, pills and the calendar are outlined with thin grey lines. The course badges and the footer look onto the same slowly moving light bands as in light mode, each with a thin edge, and the Courses sphere's dark stage has a thin edge too. The selected tab is blue, and the main button (Mark done) stays TMU Blue. There is no separate switch, and printing stays light.
 
 ## Privacy
 

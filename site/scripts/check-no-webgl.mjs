@@ -15,11 +15,16 @@
 //                   badge hides its HTML card once its 3D card is drawn: data-badge-rendered)
 //   gpu-lost        the GPU goes away after load and never comes back: the layer turns itself off
 //   gpu-reset       every context is lost and then restored: the layer stays on
+//   sphere-lost     the Courses sphere's own context is lost: it is drawn once more on a new canvas, and a second
+//                   loss leaves the page its list of guides while the rest of the layer stays on
+//   no-script       the exported Courses page without script: its list of guides, and no room kept for the sphere
+//
+// On /courses/ every scenario also checks the sphere: drawn with WebGL, absent without, the list of guides either way.
 //
 // Usage: PLAYWRIGHT_PATH=/path/to/node_modules/playwright QA_REPORT_DIR=<dir> node scripts/check-no-webgl.mjs
 // QA_BROWSER=chromium (default) | webkit | firefox; QA_CHROMIUM_PATH selects a Chromium binary; QA_ONLY=gpu,control
-// runs only the scenarios whose names start with those prefixes. Only `blocked`
-// runs outside Chromium (it needs no GPU flags), and the scroll-and-click navigation step is Chromium's alone.
+// runs only the scenarios whose names start with those prefixes. Only `blocked` and `no-script`
+// run outside Chromium (they need no GPU flags), and the scroll-and-click navigation step is Chromium's alone.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -84,7 +89,10 @@ const SCENARIOS = [
 // QA_ONLY=gpu,control runs only the scenarios whose names start with one of these (debugging aid)
 const only = (process.env.QA_ONLY || '').split(',').filter(Boolean);
 const wanted = (name) => !only.length || only.some((prefix) => name.startsWith(prefix));
-const ROUTES = ['/', '/courses/', '/cen100/', '/mth140/', '/mth141/', '/chy102/', '/pcs211/', '/privacy/', '/updates/', '/404.html'];
+const COURSE_ROUTES = ['/cen100/', '/mth140/', '/mth141/', '/chy102/', '/pcs211/'];
+const ROUTES = ['/', '/courses/', ...COURSE_ROUTES, '/privacy/', '/updates/', '/404.html'];
+// the Courses page's list of guides links every course route
+const GUIDE_LINKS = COURSE_ROUTES.map((route) => `${basePath}${route}`).sort();
 // the routes that end in the pre-footer, whose own canvas (the stickers) mounts only when the end of the page is near
 const PREFOOTER_ROUTES = ['/', '/courses/', '/privacy/', '/updates/'];
 
@@ -114,6 +122,18 @@ const pageState = (page) =>
     }),
   }));
 const drawn = (state) => state.badges.filter((badge) => badge.rendered);
+// The Courses page: the sphere's window (seen, and drawn) and the list of guides under it.
+const coursesState = (page) =>
+  page.evaluate(() => {
+    const stage = document.querySelector('[data-courses-stage]');
+    return {
+      stage: !!stage && stage.getClientRects().length > 0,
+      drawn: !!document.querySelector('[data-courses-window][data-drawn]'),
+      sphere: !!document.querySelector('[data-courses-sphere] canvas'),
+      links: [...document.querySelectorAll('[data-courses-list] a')].filter((link) => link.getClientRects().length > 0).map((link) => new URL(link.href).pathname).sort(),
+    };
+  });
+const waitForSphere = (page) => page.locator('[data-courses-window][data-drawn]').waitFor({ timeout: 15000 });
 // every badge shows its HTML card, naming its course, and none claims a drawn 3D card
 const allCards = (state) => state.badges.every((badge) => !badge.rendered && badge.card && badge.text.toUpperCase().includes(String(badge.course).toUpperCase()));
 const waitForDrawnBadge = (page) => page.waitForFunction(() => document.querySelector('[data-course-badge][data-badge-rendered="true"]'), null, { timeout: 30000 });
@@ -124,8 +144,12 @@ async function inspect(page, route, scenario, tracker, motion) {
   const where = route === '/404.html' ? '/' : route;
   if (where === '/') await page.clock.setFixedTime(new Date('2026-10-20T16:00:00Z'));
   await page.goto(url(route), { waitUntil: 'load' });
-  // the 404 page sends the reader to the Desk once it has hydrated
-  if (route === '/404.html') await page.waitForURL((address) => !address.pathname.endsWith('/404.html'), { timeout: 15000 });
+  // The 404 page sends the reader to the Desk once it has hydrated. The address changes before the Desk is drawn,
+  // and `ready` already holds on the 404 page, so wait for the Desk's sheet itself before reading it.
+  if (route === '/404.html') {
+    await page.waitForURL((address) => !address.pathname.endsWith('/404.html'), { timeout: 15000 });
+    await page.locator('main [data-desk-sheet] [data-desk-deck] a[data-desk-card]').first().waitFor({ state: 'attached', timeout: 15000 });
+  }
   await ready(page);
   if (where === '/') {
     // The Desk's sheet and deck need no WebGL: every course's card links to its guide in every scenario.
@@ -150,11 +174,26 @@ async function inspect(page, route, scenario, tracker, motion) {
       const now = await pageState(page);
       assert.ok(drawn(now).length >= 1 && drawn(now).every((badge) => !badge.card), `${label}: a 3D badge is drawn in place of its HTML card (${JSON.stringify(now.badges)})`);
     }
+    if (where === '/courses/') {
+      // the sphere draws its cards, and nothing hangs beside it (its cards are the passes); the list of guides is
+      // under it
+      await waitForSphere(page);
+      const courses = await coursesState(page);
+      assert.ok(courses.stage && courses.sphere, `${label}: the sphere's window is drawn (${JSON.stringify(courses)})`);
+      assert.equal(state.badges.length, 0, `${label}: no pass hangs on the Courses page (${JSON.stringify(state.badges)})`);
+      assert.deepEqual(courses.links, GUIDE_LINKS, `${label}: the list of guides is under the sphere`);
+    }
   } else {
     assert.equal(state.threeCanvases, 0, `${label}: no three.js canvas without WebGL`);
     assert.ok(!state.fluid, `${label}: no pointer fluid without WebGL`);
     assert.ok(allCards(state), `${label}: every course badge shows its HTML card (${JSON.stringify(state.badges)})`);
     if (where === '/') assert.ok(state.badges.length >= 1, `${label}: the Desk shows its next course's badge card`);
+    if (where === '/courses/') {
+      const courses = await coursesState(page);
+      assert.ok(!courses.stage && !courses.sphere, `${label}: no sphere and no room kept for it (${JSON.stringify(courses)})`);
+      assert.equal(state.badges.length, 0, `${label}: no pass card on the Courses page (${JSON.stringify(state.badges)})`);
+      assert.deepEqual(courses.links, GUIDE_LINKS, `${label}: the page is its list of guides`);
+    }
   }
 
   if (scenario.rendererFailure) {
@@ -231,6 +270,41 @@ async function inspectGpuLoss(page, tracker, { restore }) {
   // (uncaught errors are not asserted here: three.js itself throws from its shader-log reading at the instant of
   // a loss, outside React; what matters is that Next.js never shows its error screen, checked above)
   assert.ok(tracker.pageErrors.every((error) => !/Application error/i.test(error)), `${label}: ${tracker.pageErrors.join(' | ')}`);
+}
+
+// The sphere's own context is lost (not the rest of the layer's): it is drawn again on a new canvas, once. A second
+// loss leaves the page its list of guides, and the rest of the 3D layer stays on.
+async function inspectSphereLoss(page, tracker) {
+  const label = 'sphere-lost /courses/';
+  await page.goto(url('/courses/'), { waitUntil: 'load' });
+  await ready(page);
+  await waitForSphere(page);
+  const lose = () =>
+    page.evaluate(() => {
+      const canvas = document.querySelector('[data-courses-sphere] canvas');
+      window.__lostSphere = canvas;
+      canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+    });
+  await lose();
+  await page.waitForFunction(
+    () => {
+      const canvas = document.querySelector('[data-courses-window][data-drawn] [data-courses-sphere] canvas');
+      return !!canvas && canvas !== window.__lostSphere;
+    },
+    null,
+    { timeout: 15000 },
+  );
+  const again = await coursesState(page);
+  assert.ok(again.stage && again.sphere, `${label}: the sphere is drawn again after one loss (${JSON.stringify(again)})`);
+  await lose();
+  await page.waitForFunction(() => !document.querySelector('[data-courses-stage]'), null, { timeout: 15000 });
+  const after = await coursesState(page);
+  const state = await pageState(page);
+  assert.ok(!ERROR_SCREEN.test(state.text), `${label}: Next.js application error screen`);
+  assert.deepEqual(after.links, GUIDE_LINKS, `${label}: after a second loss the page is its list of guides`);
+  assert.ok(state.threeCanvases >= 3, `${label}: the rest of the 3D layer stays on (${state.threeCanvases})`);
+  assert.ok(state.heading, `${label}: the page still reads`);
+  assert.deepEqual(tracker.pageErrors, [], `${label}: uncaught errors`);
 }
 
 const results = [];
@@ -338,6 +412,38 @@ try {
       await screenshot(page, name);
       await context.close();
     }
+    if (wanted('sphere-lost')) {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const page = await context.newPage();
+      const tracker = track(page);
+      try {
+        await inspectSphereLoss(page, tracker);
+        record('sphere-lost');
+      } catch (error) {
+        record('sphere-lost', error);
+      }
+      await screenshot(page, 'sphere-lost');
+      await context.close();
+    }
+  }
+
+  // The exported Courses page without script: its list of guides, with no empty window kept for the sphere.
+  if (wanted('no-script')) {
+    const browser = await launch(engine === 'chromium' ? SOFTWARE_GL : []);
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, javaScriptEnabled: false });
+    const page = await context.newPage();
+    try {
+      await page.goto(url('/courses/'), { waitUntil: 'load' });
+      const courses = await coursesState(page);
+      assert.ok(await page.locator('main h1').isVisible(), 'no-script /courses/: the page has its heading');
+      assert.ok(!courses.stage && !courses.sphere, `no-script /courses/: no room kept for the sphere (${JSON.stringify(courses)})`);
+      assert.deepEqual(courses.links, GUIDE_LINKS, 'no-script /courses/: the page is its list of guides');
+      record('no-script-courses');
+    } catch (error) {
+      record('no-script-courses', error);
+    }
+    await screenshot(page, 'no-script-courses');
+    await context.close();
   }
 } finally {
   await Promise.all(Object.values(browsers).map(async (browser) => (await browser).close()));

@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-06-courses-sphere",
+  "date": "December 6, 2026",
+  "title": "Courses is a sphere",
+  "text": "The Courses page now shows a sphere of record sleeves, one for every course of the degree: 45 in all, each appearing several times around it. The five courses with a guide have their own sleeves, printed with the code, the name and the next deadline; the other 40 are numbered test pressings for the courses still to come. Drag the sphere, or use the arrow keys, to bring a course to the front. A guide shows a button that opens it, and Enter does too. The same guides are listed under the sphere.",
+  "items": []
+ },
+ {
   "id": "2026-12-06-desk-drafting-sheet",
   "date": "December 6, 2026",
   "title": "A new first screen for the Desk",

@@ -1,14 +1,14 @@
 /* eslint-disable react/jsx-props-no-spreading */
 import { DESK_TEXT } from '@src/lib';
-import CourseCards from '@src/pages/components/projects/CourseCards';
+import CourseList from '@src/pages/components/courses/CourseList';
+import CourseSphere from '@src/pages/components/courses/CourseSphere';
 import CustomHead from '@src/components/dom/CustomHead';
 import clsx from 'clsx';
 import styles from '@src/pages/courses/courses.module.scss';
 import useDesk from '@src/pages/components/useDesk';
 
-// The original /projects index as the course index: the title, then one stacked
-// window card per course (section, next date, code and name, the old Desk
-// description).
+// The course index: the title, the sphere of the degree's courses in its stage (React Bits' Infinite Menu, which
+// names the facing course itself), then every guide as a plain list.
 const seo = {
   title: 'Courses | TMU Course Guides',
   description: DESK_TEXT.description,
@@ -23,7 +23,8 @@ function Page() {
       <section className={clsx(styles.titleContainer, 'layout-block-inner')}>
         <h1 className={clsx(styles.title, 'h1')}>All Courses</h1>
       </section>
-      <CourseCards desk={desk} />
+      <CourseSphere desk={desk} />
+      <CourseList desk={desk} />
     </>
   );
 }

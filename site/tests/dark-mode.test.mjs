@@ -259,7 +259,8 @@ test('the dark-only tokens are used in dark mode only, so light mode draws exact
     'components/courseBadge/badge.module.scss',
     'pages/components/about/styles/about.module.scss',
     'pages/components/home/styles/home.module.scss',
-    'pages/components/projects/styles/projects.module.scss',
+    'pages/components/courses/styles/courseList.module.scss',
+    'pages/components/courses/styles/courseSphere.module.scss',
     'pages/course/components/tools/styles/guideTools.module.scss',
     'pages/course/components/workspace/calendar.module.scss',
     'pages/course/components/workspace/grades.module.scss',
@@ -322,10 +323,11 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   const home = await read('../src/pages/components/home/Index.jsx');
   assert.match(home, /const accent = dark \? DARK\.accent : TOKENS\.accent;/);
   assert.match(home, /ribbonColor=\{TOKENS\.accent\}\s*color=\{TOKENS\.onAccent\}/);
-  // Courses: the window shows the artwork untinted until hovered, and is edged.
-  const projects = await read('../src/pages/components/projects/styles/projects.module.scss');
-  assert.match(projects, /background-color: var\(--card-menu\);\s*(\/\/[^\n]*\s*)?@media screen and \(prefers-color-scheme: dark\) \{\s*opacity: 0;/);
-  assert.match(projects, /@media screen and \(prefers-color-scheme: dark\) and \(min-width: #\{\$mobile-breakpoint \+ 1\}\) \{\s*box-shadow:\s*inset 0 0 0 1px var\(--windowEdge\),\s*0 0 0 calc\(var\(--layout-columns-gap\) \* 1\) var\(--white\);/);
+  // Courses: the sphere's stage is the ink in either theme, edged in dark mode like every window; no pass hangs in it.
+  const stage = await read('../src/pages/components/courses/styles/courseSphere.module.scss');
+  assert.match(stage, /\.stage \{[^}]*border: 1px solid transparent;[^}]*background-color: var\(--black\);/);
+  assert.match(stage, /\.stage \{[\s\S]*?@media screen and \(prefers-color-scheme: dark\) \{\s*border-color: var\(--windowEdge\);/);
+  assert.doesNotMatch(stage, /\.(frame|pass|passColumn|backing) \{/);
   // The badge windows (Desk and course pages) and the footer.
   for (const path of ['../src/pages/components/about/styles/about.module.scss', '../src/pages/course/components/workspace/workspace.module.scss']) {
     assert.match(await read(path), /inset 0 0 0 1px var\(--windowEdge\),\s*0 0 0 300vw var\(--white\);/, path);
@@ -357,9 +359,10 @@ test('the badge rim is about one screen pixel at every size the badge is shown',
   assert.match(scene, /<PerspectiveCamera manual makeDefault position=\{\[0, 0, 10\]\} fov=\{25\} \/>/);
   assert.match(scene, /resolution=\{\[1, 1\]\}[^\n]*lineWidth=\{1\}/);
   assert.equal(CARD_WIDTH / CARD_HEIGHT, 1.6 / 2.25);
-  // The element sizes the badges are shown at: the Desk's Next up, a Courses card and a course page's header, on a
-  // desktop and on a phone. The rim's width on screen stays within about a pixel of 1.25 (clamped at the smallest).
-  for (const [width, height] of [[662, 763], [614, 288], [336, 190], [348, 390], [289, 135]]) {
+  // The element sizes the badges are shown at: the Desk's Next up, the Courses page's pass (beside the sphere on a
+  // desktop, under it on a tablet) and a course page's header, on a desktop and on a phone. The rim's width on screen
+  // stays within about a pixel of 1.25 (clamped at the smallest).
+  for (const [width, height] of [[662, 763], [314, 502], [256, 461], [336, 190], [348, 390]]) {
     const { card, band } = rimTexels(width, height);
     const cardPx = (card * CARD_SHARE * height) / CARD_WIDTH;
     const bandPx = (band * STRAP_SHARE * width) / BAND_HEIGHT;
@@ -368,6 +371,13 @@ test('the badge rim is about one screen pixel at every size the badge is shown',
   }
   assert.deepEqual(rimTexels(662, 763), { card: 2, band: 10 }, 'the large Desk badge gets a thin rim');
   assert.deepEqual(rimTexels(0, 0), { card: 8, band: 18 }, 'clamped');
+  // On a phone the Courses pass hangs in a narrow frame beside its course's name: its strap is a few pixels across,
+  // so the strap's rim is at its widest in texels and about half a pixel on screen. The card's rim keeps its width.
+  const narrow = rimTexels(130, 234);
+  assert.equal(narrow.band, 18);
+  const narrowCard = (narrow.card * CARD_SHARE * 234) / CARD_WIDTH;
+  assert.ok(narrowCard >= 0.7 && narrowCard <= 1.6, `card rim ${narrowCard.toFixed(2)}px in the phone's Courses frame`);
+  assert.ok((narrow.band * STRAP_SHARE * 130) / BAND_HEIGHT >= 0.4, 'the strap keeps a visible rim');
 });
 
 test('the document follows the device scheme', async () => {

@@ -772,55 +772,46 @@ try {
           'scrolling and toolbar resizing retain animation state without position-only canvas updates');
         return evidence;
       });
-      if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-directory-continuous-swing`, async (page) => {
+      // The Courses page's sphere (React Bits' Infinite Menu): the arrow keys turn it from course to course, the menu
+      // names the course facing the front, and nothing hangs beside it (its cards are record sleeves, and no pass is
+      // on the page).
+      if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-courses-sphere-round`, async (page) => {
         await page.goto(base + 'courses/');
         await ready(page);
-        await page.locator('[data-badge-rendered="true"]').first().waitFor();
-        const samples = await page.evaluate(async () => {
-          const element = document.querySelector('[data-badge-instance="directory-cen100"]');
-          let fiber = element[Object.keys(element).find(key => key.startsWith('__reactFiber$'))];
-          while (fiber && !fiber.memoizedProps?.value?.register) fiber = fiber.return;
-          const registry = fiber.memoizedProps.value;
-          const entries = registry.getState().entries.filter(entry => entry.id.startsWith('directory-'));
-          const keys = ['fixed', 'j1', 'j2', 'j3', 'card'];
-          const bodies = keys.map(key => entries[0].body[key].current);
-          const scroller = document.documentElement.dataset.scrollMode === 'document' ? window : document.querySelector('main');
-          const scrollTop = scroller === window ? scrollY : scroller.scrollTop;
-          const centres = entries.map(entry => {
-            const clip = entry.element.closest('[data-badge-clip]').getBoundingClientRect();
-            return Math.max(0, scrollTop + clip.top + clip.height / 2 - innerHeight / 2);
-          });
-          const records = [];
-          for (let frame = 0; frame <= 120; frame++) {
-            const progress = frame <= 60 ? frame / 60 : (120 - frame) / 60;
-            scroller.scrollTo(0, centres[0] + (centres.at(-1) - centres[0]) * progress);
-            await new Promise(requestAnimationFrame);
-            const current = registry.getState().entries.filter(entry => entry.id.startsWith('directory-'));
-            const anchor = bodies[0].translation();
-            const card = bodies[4].translation();
-            const velocity = bodies[4].linvel();
-            records.push({ frame, x: card.x - anchor.x, velocity: [velocity.x, velocity.y, velocity.z],
-              same: current.every(entry => keys.every((key, i) => entry.body[key].current === bodies[i] && bodies[i].isValid())),
-              shown: current.filter(entry => {
-                const clip = entry.element.closest('[data-badge-clip]').getBoundingClientRect();
-                return clip.top < innerHeight / 2 && clip.bottom > innerHeight / 2;
-              }).map(entry => entry.courseId) });
-          }
-          return records;
-        });
-        await writeFile(path.join(report, `${label}-directory-continuous-swing.json`), JSON.stringify(samples));
-        assert.ok(samples.every(sample => sample.same), 'every directory window reads the same live bodies through both scroll directions');
-        assert.ok(samples.every(sample => [sample.x, ...sample.velocity].every(Number.isFinite)), 'the shared pose and momentum remain finite');
-        for (const frames of [samples.slice(0, 61), samples.slice(60)]) {
-          assert.deepEqual([...new Set(frames.flatMap(sample => sample.shown))].sort(), ['cen100', 'chy102', 'mth140', 'mth141', 'pcs211'], 'cross every course in each direction');
+        await page.locator('[data-courses-window][data-drawn]').waitFor();
+        await page.locator('[data-courses-window]').scrollIntoViewIfNeeded();
+        const courses = ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211'];
+        const facing = () => page.evaluate(() => ({
+          id: document.querySelector('[data-courses-facing]')?.dataset.coursesFacing,
+          title: document.querySelector('[data-courses-sphere] .infinite-menu__info[data-moving="false"] .infinite-menu__title')?.textContent,
+          button: Boolean(document.querySelector('[data-courses-sphere] .infinite-menu__action')),
+        }));
+        // A guide shows its code and a button; a course to come shows "Course n" and none.
+        const named = ({ id, title, button }) => (courses.includes(id) ? title === id.toUpperCase() && button : title === `Course ${id.replace('course-', '')}` && !button);
+        await page.waitForFunction(() => document.querySelector('[data-courses-facing]') && document.querySelector('[data-courses-sphere] .infinite-menu__info')?.dataset.moving === 'false');
+        const first = await facing();
+        assert.ok(courses.includes(first.id), `a course with a guide faces the front first: ${JSON.stringify(first)}`);
+        assert.ok(named(first), JSON.stringify(first));
+        await page.locator('[data-courses-sphere] [role="group"]').focus();
+        const order = [first.id];
+        for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowRight']) {
+          await page.keyboard.press(key);
+          await page.waitForFunction((was) => {
+            const id = document.querySelector('[data-courses-facing]')?.dataset.coursesFacing;
+            return id && id !== was && document.querySelector('[data-courses-sphere] .infinite-menu__info')?.dataset.moving === 'false';
+          }, order.at(-1));
+          const now = await facing();
+          assert.ok(named(now), `the menu names the facing course: ${JSON.stringify(now)}`);
+          order.push(now.id);
+          assert.equal(await page.locator('main [data-course-badge]').count(), 0, `no pass hangs beside the sphere (${now.id})`);
         }
-        assert.ok(Math.max(...samples.map(sample => sample.x)) - Math.min(...samples.map(sample => sample.x)) > 0.01, 'the continuous rig is swinging');
         await assertPageWidth(page);
-        return { frames: samples.length, courses: 5, directions: 2 };
+        await page.screenshot({ path: path.join(report, `${label}-courses-sphere-round.png`) });
+        return { order };
       });
       if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-badge-rapid-scroll`, async (page) => {
         const routes = [];
-        for (const route of ['', 'cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/', 'courses/']) {
+        for (const route of ['', 'cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/']) {
           await page.goto(base + route);
           await ready(page);
           if (!route) await openDeskDetails(page);

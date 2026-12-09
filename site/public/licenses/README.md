@@ -61,6 +61,34 @@ themes are removed; its cards are the site's links to the five guides, and their
 resting places are also in the stylesheet, so the exported page shows the deck
 before any script runs. No React Bits demo content, font or brand is reused.
 
+## React Bits Courses sphere
+
+The sphere on the Courses page is David Haz's
+[Infinite Menu](https://github.com/DavidHDev/react-bits/tree/c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3/src/content/Components/InfiniteMenu),
+the official component, unchanged: `src/components/courseSphere/InfiniteMenu.jsx`
+and `InfiniteMenu.css` are upstream's `InfiniteMenu.jsx` and `InfiniteMenu.css`
+at revision `c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3` (`main` when they were
+fetched, on 2026-12-09), byte for byte, but for an `eslint-disable` line at the
+top of the component and one comment at the top of each file that gives its
+source, its revision and the SHA-256 of the upstream bytes
+(`241eca2d0325ed7fdb03253d85ab61cf8f8b8b076d8f62141d1893d1b7ac1c28` and
+`43b8f2f6cb0b09cf820a5016148b358dd4732bb5a3509a235420fa3f12d4409b`). The upstream
+MIT + Commons Clause notice applies to both files and is reproduced in
+[`React-Bits-InfiniteMenu.txt`](React-Bits-InfiniteMenu.txt), the `LICENSE.md` of
+the same revision.
+
+Everything the site needs is done outside those files. The cards are the site's
+own record sleeves, painted in the page (`components/courseSphere/sleeves.mjs`).
+The stylesheet is imported by `_app`, and `next.config.js` makes the component's
+own import of it an empty module. The touches it takes from the page scroll, the
+press or key that turns it and the pointer fluid kept off its stage are in
+`components/courseSphere/sphereTouch.mjs`; the watch on its graphics context is in
+`components/courseSphere/sphereContext.mjs`; its items are made in
+`pages/components/courses/sphereItems.mjs`; and the plain list of guides, which is
+the page where WebGL 2 is missing, is `pages/components/courses/CourseList.jsx`.
+`pages/components/courses/CourseSphere.jsx` puts these together around the menu.
+No React Bits demo content, image, font or brand is reused.
+
 ## Atelier North pixel reveal
 
 - Project: [codrops/atelier-north](https://github.com/codrops/atelier-north).

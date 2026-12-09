@@ -165,6 +165,8 @@ function lightBlocks() {
     const style = getComputedStyle(el);
     const bg = parse(style.backgroundColor);
     if (!bg || bg.a < 0.5 || style.visibility !== 'visible' || Number(style.opacity) < 0.2) continue;
+    // React Bits' Infinite Menu (the Courses sphere) is kept as published: its round button is its theme's light.
+    if (el.closest('.infinite-menu__action')) continue;
     const box = el.getBoundingClientRect();
     if (box.width * box.height < 1600 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) continue;
     if ((bg.r + bg.g + bg.b) / 3 > 128) found.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${style.backgroundColor}`);
@@ -314,18 +316,16 @@ async function main() {
           });
         }
         if (name === 'courses' && label === 'desktop') {
-          // The Courses card is a window onto the artwork: its light bands show, and its darkest is the page's ink
-          // (the artwork is floored at it). Measured against a bare stretch of the page beside the title.
-          const card = await page.evaluate(() => {
-            const node = document.querySelector('main [class*="projects_innerContainer"]');
-            const box = node.getBoundingClientRect();
-            return { x: box.x + 8, y: box.y + 8, width: Math.min(box.width - 16, 1200), height: Math.min(innerHeight - box.y - 16, 400), edge: getComputedStyle(node).boxShadow };
+          // The Courses stage is the ink in either theme, edged like every window, and React Bits' Infinite Menu
+          // fills it on the same ink.
+          await page.locator('[data-courses-window][data-drawn]').waitFor();
+          const stage = await page.evaluate(() => {
+            const node = document.querySelector('main [data-courses-window]');
+            const style = getComputedStyle(node);
+            return { edge: `${style.borderTopColor} ${style.borderTopWidth}`, background: style.backgroundColor, menu: getComputedStyle(node.querySelector('.infinite-menu')).backgroundColor };
           });
-          assert.ok(card.edge.startsWith(`${rgb(DARK.windowEdge)} 0px 0px 0px 1px inset`), `the Courses window's edge: ${card.edge}`);
-          const inside = await levels(page, { x: card.x, y: card.y, width: card.width, height: card.height });
-          const bare = await levels(page, { x: 700, y: 120, width: 600, height: 60 });
-          assert.ok(Math.abs(inside.low - bare.low) <= 2, `the window's darkest (${inside.low}) is the page's ink (${bare.low})`);
-          assert.ok(inside.high >= bare.high + 12, `the window shows the artwork's light (${inside.high} against ${bare.high})`);
+          assert.equal(stage.edge, `${rgb(DARK.windowEdge)} 1px`, "the Courses stage's edge");
+          assert.deepEqual([stage.background, stage.menu], [rgb(TOKENS.ink), rgb(TOKENS.ink)], 'the stage and the menu are the ink');
         }
         assert.deepEqual(await page.evaluate(lightBlocks), [], `${name}: light blocks on the ink`);
         const { low } = await page.evaluate(sweep);
