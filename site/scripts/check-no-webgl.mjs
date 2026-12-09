@@ -144,8 +144,12 @@ async function inspect(page, route, scenario, tracker, motion) {
   const where = route === '/404.html' ? '/' : route;
   if (where === '/') await page.clock.setFixedTime(new Date('2026-10-20T16:00:00Z'));
   await page.goto(url(route), { waitUntil: 'load' });
-  // the 404 page sends the reader to the Desk once it has hydrated
-  if (route === '/404.html') await page.waitForURL((address) => !address.pathname.endsWith('/404.html'), { timeout: 15000 });
+  // The 404 page sends the reader to the Desk once it has hydrated. The address changes before the Desk is drawn,
+  // and `ready` already holds on the 404 page, so wait for the Desk's sheet itself before reading it.
+  if (route === '/404.html') {
+    await page.waitForURL((address) => !address.pathname.endsWith('/404.html'), { timeout: 15000 });
+    await page.locator('main [data-desk-sheet] [data-desk-deck] a[data-desk-card]').first().waitFor({ state: 'attached', timeout: 15000 });
+  }
   await ready(page);
   if (where === '/') {
     // The Desk's sheet and deck need no WebGL: every course's card links to its guide in every scenario.
