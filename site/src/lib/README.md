@@ -15,6 +15,7 @@ The data layer every page uses. Pages import from `@src/lib` (plain functions) a
 | `index.js` | The public API (re-exports). |
 | `react.js` | Hooks: `useNow`, `useProgress`, `useSection`, `useMotionPaused`, `useGrades`. |
 | `courses.mjs` | `COURSES`, `DEGREE_COURSES`, palettes, links and the saved CEN100 project group. |
+| `courseInks.mjs` | The course inks: each department's ink and tint, and each guide's record-sleeve inks (ground, type, second ink). The Courses sphere's sleeves and the lanyard passes (`badgeLook` in `palette.mjs`) both read it. |
 | `data.mjs` | `DATA`: the vendored math records plus CHY102 and PCS211; `isScience(id)`. Lib modules read course records from here. |
 | `science.mjs` | CHY102 / PCS211 deadline rules in the vendored target shape: due vs starts, week windows, their calendar file. |
 | `deadlines.mjs` | `deadlines`, `buckets`, `nextDeadline`, `countdown`, `weeklyChecklist`, `assessments`, `deskSnapshot`, `workList`. |
@@ -80,9 +81,9 @@ getCourse('mth141');
 getCourse('nope'); // null
 ```
 
-**`PALETTES`**, **`DEFAULT_PALETTE`**: every course shares one palette, built from **`TOKENS`** in `palette.mjs` (neutral zinc with one TMU Blue accent; `styles/colors.scss` mirrors it as CSS variables and `tests/palette.test.mjs` keeps the two equal). The same values colour page CSS, course cards and generated 3D textures. Apply them with the original `updateCSSVariables` mapping (`--black` = `primary`, `--white` = `secondary`, `--accent` = `accent`, …) and `setFluidColor(palette.fluidColor)`. The fluid dye is `#E4E4E7` on every route over a black difference-blend base, so the page colour shows unchanged.
+**`PALETTES`**, **`DEFAULT_PALETTE`**: every course shares one palette, built from **`TOKENS`** in `palette.mjs` (neutral zinc with one TMU Blue accent; `styles/colors.scss` mirrors it as CSS variables and `tests/palette.test.mjs` keeps the two equal). The same values colour page CSS, course cards and generated 3D textures; only what is printed for a course (its sleeve and its pass) uses the course inks instead. Apply them with the original `updateCSSVariables` mapping (`--black` = `primary`, `--white` = `secondary`, `--accent` = `accent`, …) and `setFluidColor(palette.fluidColor)`. The fluid dye is `#E4E4E7` on every route over a black difference-blend base, so the page colour shows unchanged.
 
-**`BADGE`**: the printed colours of the lanyard ID badge, identical for every course. The prefooter game uses locally hosted Fluent Emoji images in their original colours. **`countdownStatus({ ms, done })`** → `'onTrack' | 'soon' | 'urgent' | 'done' | null` (more than 72 h, 72 h or less, 24 h or less, completed); **`STATUS[key]`** gives its colour and badge label. Only the Desk countdown uses these colours.
+**`badgeLook(courseId, { dark })`**: the printed colours of a course's lanyard pass, taken from the inks of its record sleeve on the Courses sphere (`courseInks.mjs`, which `courseSphere/sleeves.mjs` paints from too; a course without its own sleeve takes its department's): `background` is the sleeve's ground, `color` (code and name, at least 3:1) and `smallColor` ("GUIDES", "COURSE PASS", at least 4.5:1) its type ink or the next ink that reads, `accent` its second ink (diagram and deadline band) and `onAccent` the band's text (at least 4.5:1). The strap, woven text and clip (`PASS`) are the same for every course; `dark: true` adds the light rim (`PASS_RIM`). Looks are frozen and cached per course and mode. The prefooter game uses locally hosted Fluent Emoji images in their original colours. **`countdownStatus({ ms, done })`** → `'onTrack' | 'soon' | 'urgent' | 'done' | null` (more than 72 h, 72 h or less, 24 h or less, completed); **`STATUS[key]`** gives its colour and badge label. Only the Desk countdown uses these colours.
 
 ### CEN100 project groups
 

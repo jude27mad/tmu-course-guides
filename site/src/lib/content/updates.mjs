@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-10-passes-in-sleeve-colours",
+  "date": "December 10, 2026",
+  "title": "Passes in their course's colours",
+  "text": "Each course's hanging pass is now printed in the colours of its record sleeve on the Courses page, so the pass on a guide and on the Desk matches the course you see on the sphere: CEN100 blue, MTH140 cream and orange, MTH141 orange and black, CHY102 teal and PCS211 mustard.",
+  "items": []
+ },
+ {
   "id": "2026-12-06-courses-sphere",
   "date": "December 6, 2026",
   "title": "Courses is a sphere",

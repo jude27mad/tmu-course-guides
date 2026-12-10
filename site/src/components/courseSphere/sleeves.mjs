@@ -7,7 +7,8 @@
 //
 // Grid    512 square, 48 margin. Header on baseline 72: catalogue line left, the label's "45" roundel right (442, 66).
 //         Guides: code on baseline 180, name and due date on 218, art from about 240 to the bleed.
-// Inks    Two inks per sleeve plus cream #F3EEDF and black #161617. CEN blue, MTH vermilion, CHY teal, PCS mustard.
+// Inks    Two inks per sleeve plus cream and black, all from lib/courseInks.mjs, which the course passes read too:
+//         CEN blue, MTH vermilion, CHY teal, PCS mustard. A guide's board and type are its entry there (sleeveInks).
 //         Test pressings: plain board in five muted stocks, printed in one lighter tone of the same stock, with one
 //         full-bleed band in a muted colour behind the die-cut; the label repeats it. The cut, its side, the band's
 //         height, the stock, the band's colour and the label's turn all follow from the catalogue number.
@@ -18,11 +19,13 @@
 // set by hand, glyph by glyph), and the label's curved line is laid along its arc one glyph at a time. Nothing here
 // is random or reads a clock: the same course and date always paint the same card.
 
+import { BLACK, CREAM, departmentInks, sleeveInks } from '../../lib/courseInks.mjs';
+
+export { departmentInks };
+
 export const SLEEVE_SIZE = 512;
 const W = SLEEVE_SIZE;
 const M = 48;
-const CREAM = '#F3EEDF';
-const BLACK = '#161617';
 const VINYL = '#19191B';
 const GROOVE = '#2B2B2E';
 
@@ -46,27 +49,6 @@ const fontOf = (type, size = type.size) => `${type.weight} ${size}px ${type.fami
 export const SLEEVE_FONTS = Object.freeze([...new Set(Object.values(TYPE).map((type) => `${type.weight} 16px ${type.family.split(',')[0]}`))]);
 export const SLEEVE_FONT_FILES = Object.freeze(['Inter-Bold', 'InterDisplay-SemiBold', 'InterDisplay-ExtraBold']);
 
-// Each department's two inks. A department not listed here takes one of the spare pairs, the same one every time.
-const DEPARTMENTS = Object.freeze({
-  CEN: { ink: '#004C9B', tint: '#8DB2DC' },
-  MTH: { ink: '#E0482A', tint: '#F4A48D' },
-  CHY: { ink: '#0D6E5F', tint: '#86C2B5' },
-  PCS: { ink: '#EDAA1F', tint: '#F7D58A' },
-});
-const SPARE_INKS = Object.freeze([
-  { ink: '#5A3D8A', tint: '#B7A4DB' },
-  { ink: '#2E6B3A', tint: '#A3CFA9' },
-  { ink: '#A8324A', tint: '#EBA0AE' },
-  { ink: '#1D5C78', tint: '#8FC3D8' },
-  { ink: '#8A5A1E', tint: '#E3BF8A' },
-]);
-export function departmentInks(code) {
-  const department = String(code).slice(0, 3).toUpperCase();
-  if (DEPARTMENTS[department]) return DEPARTMENTS[department];
-  const sum = Array.from(department).reduce((total, char) => total + char.charCodeAt(0), 0);
-  return SPARE_INKS[sum % SPARE_INKS.length];
-}
-
 const pad = (n, k = 3) => String(n).padStart(k, '0');
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const hex = (a) =>
@@ -81,10 +63,6 @@ const mix = (a, b, t) => {
   const x = rgb(a);
   const y = rgb(b);
   return hex(x.map((v, i) => v + (y[i] - v) * t));
-};
-const luminance = (c) => {
-  const [r, g, b] = rgb(c);
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 };
 // The design's seeded generator (mulberry32): a pressing's catalogue number decides its turns and offsets.
 /* eslint-disable no-bitwise */
@@ -232,10 +210,10 @@ function disc(ctx, cx, cy, R, turn, label) {
   ctx.restore();
 }
 
+// Each guide's art. Its board and type are its sleeve inks (sleeveInks); its drawing is in its department's inks.
 const ART = {
   // A suspension bridge in silhouette against a low sun, its reflection broken into bands.
   CEN100: {
-    colors: (d) => ({ bg: d.ink, fg: CREAM }),
     draw(ctx, d) {
       const DECK = 400;
       const SUN = { x: 256, y: DECK, r: 140 };
@@ -297,7 +275,6 @@ const ART = {
   // A rising curve and its tangent at one point; the area gathered up to that point is printed in the tint, so the
   // sleeve carries both halves of the course: the slope and the integral.
   MTH140: {
-    colors: () => ({ bg: CREAM, fg: BLACK }),
     draw(ctx, d) {
       const A = 230;
       const B = 530;
@@ -338,7 +315,6 @@ const ART = {
 
   // The plane's checkerboard under a shear; the image of the unit square picked out in cream.
   MTH141: {
-    colors: (d) => ({ bg: d.ink, fg: CREAM }),
     draw(ctx) {
       const s = 64;
       const k = 0.5;
@@ -368,7 +344,6 @@ const ART = {
 
   // The periodic table in its blocks: s cream, d tint, p black, f set below; carbon picked out.
   CHY102: {
-    colors: (d) => ({ bg: d.ink, fg: CREAM }),
     draw(ctx, d) {
       const p = 23;
       const put = (col, row, fill, dy = 0) => box(ctx, 49 + (col - 1) * p, 252 + (row - 1) * p + dy, 21, 21, fill);
@@ -387,7 +362,6 @@ const ART = {
 
   // A stroboscopic throw: equal steps across, a parabola up and over.
   PCS211: {
-    colors: (d) => ({ bg: d.ink, fg: BLACK }),
     draw(ctx, d) {
       const G = 448;
       const R = 23;
@@ -412,10 +386,9 @@ const ART = {
   },
 };
 
-// Any other course with a guide: its department's inks, and the record itself half out of the sleeve, its label
-// printed in the department's tint with the sleeve's catalogue number.
+// Any other course with a guide: its department's inks (sleeveInks: the ink for the board, black or cream type), and
+// the record itself half out of the sleeve, its label printed in the department's tint with the catalogue number.
 const DEPARTMENT_ART = {
-  colors: (d) => ({ bg: d.ink, fg: luminance(d.ink) > 0.5 ? BLACK : CREAM }),
   draw(ctx, d, sleeve) {
     disc(ctx, 256, 478, 214, 0, {
       paper: d.tint,
@@ -430,7 +403,7 @@ const DEPARTMENT_ART = {
 function paintGuide(ctx, sleeve) {
   const d = departmentInks(sleeve.code);
   const art = ART[sleeve.code] || DEPARTMENT_ART;
-  const { bg, fg } = art.colors(d);
+  const { ground: bg, type: fg } = sleeveInks(sleeve.code);
   box(ctx, 0, 0, W, W, bg);
   art.draw(ctx, d, sleeve);
   print(ctx, `CG ${pad(sleeve.cat)}  /  SIDE A`, M, 72, TYPE.catalogue, fg, { fit: 360 });

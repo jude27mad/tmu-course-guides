@@ -1,6 +1,10 @@
-/* The site's one palette: neutral zinc with a single TMU Blue accent, used by every page, card, badge and
-   generated texture. styles/colors.scss mirrors these values as CSS variables; tests/palette.test.mjs keeps the
-   two in step. Proportions: page 60%, ink panels 30%, accent 10% (small, meaningful elements only). */
+import { BLACK, CREAM, FULL_BLACK, sleeveInks } from './courseInks.mjs';
+
+/* The site's one palette: neutral zinc with a single TMU Blue accent, used by every page, card and generated texture.
+   styles/colors.scss mirrors these values as CSS variables; tests/palette.test.mjs keeps the two in step.
+   Proportions: page 60%, ink panels 30%, accent 10% (small, meaningful elements only). The one exception is a
+   course's own printed things, its record sleeve on the Courses sphere and its hanging pass: they are printed in its
+   course inks (./courseInks.mjs; badgeLook below). */
 export const TOKENS = Object.freeze({
   page: '#F4F4F5', // page background
   pageUnderGrain: '#F1F1F1', // the page as seen through its film grain (an iPhone shows #F4F4F5 under it as this)
@@ -8,7 +12,6 @@ export const TOKENS = Object.freeze({
   raised: '#27272A', // a raised tile on a dark panel
   sheen: '#3F3F46', // the brightest point of a dark panel's sheen
   card: '#FFFFFF', // cards on dark panels, light pills
-  badgeStock: '#F7F4E9', // the lanyard's matte printed stock
   onDark: '#FAFAFA', // text on dark
   muted: '#71717A', // muted text on light
   mutedOnDark: '#A1A1AA', // muted text on dark
@@ -67,21 +70,61 @@ export const prefersDark = () => typeof matchMedia === 'function' && matchMedia(
    to 5%, where only the paper's light edge still shows, so `dimmed` keeps that. */
 export const pageEdgeColor = (dimmed = false) => (prefersDark() && !dimmed ? DARK.pageEdge : TOKENS.page);
 
-/* The physical pass keeps its stock and blue ink in either theme. Only its silhouette uses the dark-mode rim. */
-export const BADGE = Object.freeze({
-  background: TOKENS.badgeStock,
-  color: TOKENS.text,
-  accent: TOKENS.accent,
-  onAccent: TOKENS.onAccent,
+/* "r, g, b" for canvases and translucent CSS (rgba(var(--inkRgb), 0.2)). */
+export function rgbOf(hex) {
+  return [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16)).join(', ');
+}
+
+/* WCAG 2 relative luminance and contrast ratio, of two #RRGGBB colours. */
+const relativeLuminance = (hex) => {
+  const [r, g, b] = rgbOf(hex)
+    .split(', ')
+    .map((byte) => {
+      const c = Number(byte) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export function contrast(a, b) {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/* The hanging pass (components/courseBadge). Its card is printed as its course's record sleeve: the sleeve's ground,
+   its type, and its second ink for the subject drawing and the footer band (courseInks.mjs). Its strap, the code
+   woven into it and the metal clip are the same on every pass. The pass keeps its colours in either theme; dark mode
+   adds a light rim round the card and along the strap, so its silhouette shows on the ink.
+   Its type must read: the 18-27 px lines ("GUIDES", "COURSE PASS", the footer's label) at 4.5:1, the code, the name and
+   the footer's date at 3:1. Each takes the sleeve's own ink where it reads, else the first of the sleeve's other inks
+   that does, else black at full strength (or white, on a ground too dark for it). */
+export const PASS_CONTRAST = Object.freeze({ small: 4.5, large: 3 });
+export const PASS = Object.freeze({
   strap: TOKENS.raised,
   strapColor: TOKENS.onDark,
   clip: TOKENS.mutedOnDark,
 });
-export const BADGE_DARK = Object.freeze({ ...BADGE, rim: TOKENS.mutedOnDark });
-
-/* "r, g, b" for canvases and translucent CSS (rgba(var(--inkRgb), 0.2)). */
-export function rgbOf(hex) {
-  return [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16)).join(', ');
+export const PASS_RIM = TOKENS.mutedOnDark;
+const legible = (ground, target, inks) => inks.find((ink) => contrast(ink, ground) >= target) || (contrast(FULL_BLACK, ground) >= target ? FULL_BLACK : TOKENS.card);
+const looks = new Map();
+/* A course's pass, from its id or code: { background, color (the code, the name and the hairline), smallColor ("GUIDES"
+   and "COURSE PASS"), accent (the drawing and the footer band), onAccent (the footer's lines), strap, strapColor, clip }
+   and, with { dark: true }, rim. The same object for the same course and scheme. */
+export function badgeLook(course, { dark = false } = {}) {
+  const key = `${String(course).toUpperCase()} ${dark ? 'dark' : 'light'}`;
+  if (!looks.has(key)) {
+    const { ground, type, second } = sleeveInks(course);
+    const color = legible(ground, PASS_CONTRAST.large, [type, BLACK, CREAM]);
+    const look = {
+      background: ground,
+      color,
+      smallColor: legible(ground, PASS_CONTRAST.small, [color, BLACK, CREAM]),
+      accent: second,
+      onAccent: legible(second, PASS_CONTRAST.small, [type, ground, BLACK, CREAM]),
+      ...PASS,
+    };
+    looks.set(key, Object.freeze(dark ? { ...look, rim: PASS_RIM } : look));
+  }
+  return looks.get(key);
 }
 
 /* The artwork's floor in dark mode: its darkest output is clamped to the page's ink, so a window onto it adds light

@@ -4,8 +4,9 @@ import { readdir, readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { BADGE, STATUS, TOKENS, countdownStatus, rgbOf } from '../src/lib/palette.mjs';
-import { DEFAULT_PALETTE, PALETTES } from '../src/lib/courses.mjs';
+import { STATUS, TOKENS, badgeLook, countdownStatus, rgbOf } from '../src/lib/palette.mjs';
+import { COURSE_INK_COLOURS } from '../src/lib/courseInks.mjs';
+import { COURSES, DEFAULT_PALETTE, PALETTES } from '../src/lib/courses.mjs';
 
 const HOUR = 3600000;
 const scss = await readFile(new URL('../src/styles/colors.scss', import.meta.url), 'utf8');
@@ -60,9 +61,14 @@ test('every course shares one palette with the single accent', () => {
   for (const palette of Object.values(PALETTES)) assert.equal(palette, DEFAULT_PALETTE);
 });
 
-test('badge textures are drawn only from tokens', () => {
-  const values = new Set(Object.values(TOKENS));
-  for (const [key, value] of Object.entries(BADGE)) assert.ok(values.has(value), `${key}: ${value}`);
+test('badge textures are drawn only from tokens and the course inks', () => {
+  // A pass's card is printed in its course's inks (lib/courseInks.mjs, shared with its record sleeve); its strap, clip
+  // and dark-mode rim are tokens.
+  const values = new Set([...Object.values(TOKENS), ...COURSE_INK_COLOURS]);
+  [...COURSES.map((course) => course.code), 'ELE202', 'BME100'].forEach((code) =>
+    [false, true].forEach((dark) => Object.entries(badgeLook(code, { dark })).forEach(([key, value]) => assert.ok(values.has(value), `${code} ${key}: ${value}`))),
+  );
+  COURSE_INK_COLOURS.forEach((ink) => assert.match(ink, /^#[0-9A-F]{6}$/));
 });
 
 test('countdown status follows the time left', () => {
@@ -139,4 +145,6 @@ test('no old colour remains in the site source', async () => {
   for (const dir of ['src', 'public']) for await (const path of sourceFiles(join(site, dir))) await scan(path);
   await scan(join(site, 'scripts', 'pages-site.mjs'));
   assert.deepEqual(hits, []);
+  // The course inks (the sleeves and passes) are none of the old colours either.
+  assert.equal(COURSE_INK_COLOURS.join().match(OLD), null);
 });

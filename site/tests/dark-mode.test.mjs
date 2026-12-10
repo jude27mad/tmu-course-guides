@@ -6,7 +6,8 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-import { ARTWORK_FLOOR, ARTWORK_GLOW, BADGE, BADGE_DARK, DARK, DARK_QUERY, TOKENS, pageEdgeColor, prefersDark, rgbOf } from '../src/lib/palette.mjs';
+import { ARTWORK_FLOOR, ARTWORK_GLOW, DARK, DARK_QUERY, PASS_RIM, TOKENS, badgeLook, pageEdgeColor, prefersDark, rgbOf } from '../src/lib/palette.mjs';
+import { COURSES } from '../src/lib/courses.mjs';
 import { BAND_HEIGHT, CARD_HEIGHT, CARD_SHARE, CARD_WIDTH, STRAP_SHARE, rimTexels } from '../src/components/courseBadge/badgeRim.mjs';
 
 // Dark mode follows the device setting. It has one black, the ink: the page, the panels, every card and pill, and the
@@ -339,18 +340,26 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
 });
 
 test('the 3D badges carry a light rim in dark mode only', async () => {
-  assert.equal(BADGE.rim, undefined);
-  assert.deepEqual(BADGE_DARK, { ...BADGE, rim: TOKENS.mutedOnDark });
+  // Every pass keeps its course's colours in either theme (course-inks.test.mjs checks they read); dark mode only adds
+  // the light rim, on every course colour.
+  assert.equal(PASS_RIM, TOKENS.mutedOnDark);
+  for (const { code } of COURSES) {
+    const light = badgeLook(code);
+    assert.equal(light.rim, undefined, `${code}: no rim in light mode`);
+    assert.deepEqual(badgeLook(code, { dark: true }), { ...light, rim: TOKENS.mutedOnDark }, `${code}: the rim in dark mode`);
+    assert.ok(contrast(light.smallColor, light.background) >= 4.5, `${code}: the small type reads against the card`);
+    assert.ok(contrast(light.color, light.background) >= 3, `${code}: the course code reads against the card`);
+    assert.ok(contrast(light.onAccent, light.accent) >= 4.5, `${code}: the next date reads against its footer band`);
+  }
   const textures = await read('../src/components/courseBadge/badgeTextures.js');
-  assert.ok(contrast(BADGE.color, BADGE.background) >= 4.5, 'the subject and course code read against the stock');
-  assert.ok(contrast(BADGE.onAccent, BADGE.accent) >= 4.5, 'the next date reads against its blue strip');
   assert.match(textures, /if \(rim\) \{[\s\S]*?ctx\.strokeStyle = rim;[\s\S]*?ctx\.lineWidth = rimCard;[\s\S]*?ctx\.stroke\(\);/);
   assert.match(textures, /ctx\.globalAlpha = 0\.7;\s*ctx\.fillRect\(0, 0, canvas\.width, rimBand\);\s*ctx\.fillRect\(0, canvas\.height - rimBand, canvas\.width, rimBand\);/);
   const badge = await read('../src/components/courseBadge/CourseBadge.jsx');
-  assert.match(badge, /\.\.\.\(dark \? \{ \.\.\.BADGE_DARK, rimCard, rimBand \} : BADGE\),/);
+  assert.match(badge, /\.\.\.\(dark \? \{ \.\.\.badgeLook\(course\.code, \{ dark \}\), rimCard, rimBand \} : badgeLook\(course\.code\)\),/);
   assert.match(badge, /if \(!dark \|\| !node \|\| typeof ResizeObserver === 'undefined'\) return undefined;/, 'light mode measures nothing');
   const scene = await read('../src/components/courseBadge/BadgeScene.jsx');
-  assert.match(scene, /look\.strapColor, look\.rim, look\.rimBand, invalidate\]/);
+  // The card is printed again when any of its colours changes, the rim's included.
+  assert.match(scene, /look\.background, look\.color, look\.smallColor, look\.accent, look\.onAccent, look\.strap, look\.strapColor, look\.rim, look\.rimBand, invalidate\]/);
 });
 
 test('the badge rim is about one screen pixel at every size the badge is shown', async () => {

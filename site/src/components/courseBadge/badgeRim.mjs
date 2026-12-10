@@ -1,5 +1,5 @@
-/* The sizes of the badge's printed faces, and the width of the light rim dark mode paints into them (BADGE_DARK in
-   lib/palette.mjs). The rim should read as a soft hairline, about one screen pixel, however large the badge is shown,
+/* The sizes of the badge's printed faces, and the width of the light rim dark mode paints into them (PASS_RIM, which
+   badgeLook in lib/palette.mjs adds in dark mode). The rim should read as a soft hairline, about one screen pixel, however large the badge is shown,
    so its width in texels follows the size of the badge's element. Plain numbers, without three.js, so CourseBadge
    can work it out before the 3D layer loads. */
 export const CARD_WIDTH = 512;
