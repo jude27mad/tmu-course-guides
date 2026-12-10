@@ -3,9 +3,10 @@ import { sleeveImages } from './sleeves.mjs';
 // One PNG per catalogue position. Replacing a deadline overwrites the old
 // picture. Close each connection promptly so a saved tab can go into bfcache.
 const STORE = 'cards';
+const DATABASE = `tmu-course-cards:${process.env.NEXT_PUBLIC_BASE_PATH}`;
 function accessCards(changes) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open(`tmu-course-cards:${process.env.NEXT_PUBLIC_BASE_PATH}`, 1);
+    const open = indexedDB.open(DATABASE, 1);
     open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: 'slot' });
     open.onerror = () => reject(open.error);
     open.onblocked = () => reject(new Error('Course card storage unavailable'));
@@ -14,10 +15,14 @@ function accessCards(changes) {
       try {
         const tx = db.transaction(STORE, changes ? 'readwrite' : 'readonly');
         const cards = tx.objectStore(STORE);
-        const read = changes ? null : cards.getAll();
-        if (changes) changes.forEach((card) => cards.put(card));
-        tx.oncomplete = () => resolve(read?.result);
         tx.onabort = () => reject(tx.error);
+        if (changes) {
+          changes.forEach((card) => cards.put(card));
+          tx.oncomplete = () => resolve();
+        } else {
+          const read = cards.getAll();
+          read.onsuccess = () => resolve(read.result);
+        }
       } catch (error) {
         reject(error);
       } finally {
@@ -27,14 +32,20 @@ function accessCards(changes) {
   });
 }
 
-// A blocked or slow database should never hold up the sphere.
+// Skip creating an empty database on the first visit. On a reload, normal
+// reads can exceed 100 ms while WebGL starts. Bound the wait for stuck storage.
+async function existingCards() {
+  if (indexedDB.databases && !(await indexedDB.databases()).some((entry) => entry.name === DATABASE)) return [];
+  return accessCards();
+}
+
 async function readCards() {
   let timer;
   try {
     const timeout = new Promise((resolve) => {
-      timer = setTimeout(() => resolve([]), 100);
+      timer = setTimeout(() => resolve([]), 800);
     });
-    return await Promise.race([accessCards(), timeout]);
+    return await Promise.race([existingCards(), timeout]);
   } catch {
     return [];
   } finally {
@@ -43,14 +54,16 @@ async function readCards() {
 }
 
 export default function createSleeveCache({ paint = sleeveImages, read = readCards, write = accessCards, art = process.env.NEXT_PUBLIC_SLEEVE_ART } = {}) {
-  let cards;
+  let loading;
   let pending = Promise.resolve();
 
+  function preload() {
+    if (!loading) loading = read().then((saved) => new Map(saved.map((card) => [card.slot, card])));
+    return loading;
+  }
+
   async function pictures(sleeves) {
-    if (!cards) {
-      const saved = await read();
-      cards = new Map(saved.map((card) => [card.slot, card]));
-    }
+    const cards = await preload();
 
     // Compare the actual printed content in catalogue order, before the menu
     // moves the next course to the front. Paint misses together on one canvas.
@@ -72,7 +85,7 @@ export default function createSleeveCache({ paint = sleeveImages, read = readCar
     return sleeves.map((_, slot) => cards.get(slot).image);
   }
 
-  return (sleeves, faces) => {
+  function imagesFor(sleeves, faces) {
     // Fallback typefaces can change even during a print. Never save them.
     if (!faces) return paint(sleeves);
     // A quick return or a second deadline update can arrive mid-print.
@@ -80,5 +93,7 @@ export default function createSleeveCache({ paint = sleeveImages, read = readCar
     const result = pending.then(() => pictures(sleeves));
     pending = result.catch(() => {});
     return result;
-  };
+  }
+  imagesFor.preload = preload;
+  return imagesFor;
 }

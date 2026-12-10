@@ -77,6 +77,40 @@ test('missing or invalid stored pictures are repaired individually', async () =>
   assert.deepEqual(writes[1], [4, 7]);
 });
 
+test('a slow reload shares the early read and uses its result without waiting for transaction cleanup', async (t) => {
+  const { create, saved, paint, painted } = harness();
+  const original = await create()(deck(), true);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'indexedDB', previous);
+    else delete globalThis.indexedDB;
+  });
+  let opens = 0;
+  const read = { result: [...saved.values()] };
+  const db = {
+    transaction: () => ({ objectStore: () => ({ getAll: () => read }) }),
+    close() {},
+  };
+  globalThis.indexedDB = {
+    open() {
+      opens += 1;
+      const request = { result: db };
+      queueMicrotask(() => request.onsuccess());
+      return request;
+    },
+  };
+  const images = createSleeveCache({ art: 'v1', paint });
+  const loading = images.preload();
+  assert.equal(opens, 1);
+  const result = images(deck(), true);
+  await new Promise((resolve) => setTimeout(resolve, 160));
+  read.onsuccess();
+  await loading;
+  assert.deepEqual(await result, original);
+  assert.equal(opens, 1);
+  assert.equal(painted.length, 45);
+});
+
 test('overlapping visits share work and preserve separate results for different deadlines', async () => {
   const { create, painted } = harness();
   const images = create();

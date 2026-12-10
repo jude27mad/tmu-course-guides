@@ -26,7 +26,7 @@ import useWebGL from '@src/hooks/useWebGL';
 // How long the cards wait for their typefaces (asked for as the stage mounts, and preloaded by the page) before they
 // are printed in the stand-in face.
 const FONT_WAIT = 1200;
-// Survives navigation away from Courses. No storage access until the first print.
+// Survives navigation away from Courses. Storage stays idle until WebGL is available.
 const courseImages = createSleeveCache();
 
 function CourseSphere({ desk }) {
@@ -52,6 +52,11 @@ function CourseSphere({ desk }) {
   const present = webgl !== false && !gone;
   const show = webgl === true && !gone;
   const ready = Boolean(desk?.ready);
+
+  // Read saved pictures in parallel with the typefaces and the Desk.
+  useEffect(() => {
+    if (show) courseImages.preload();
+  }, [show]);
 
   // The cards' typefaces (the site's Inter faces), asked for as soon as the stage is on the page.
   useEffect(() => {
