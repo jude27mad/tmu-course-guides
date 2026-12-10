@@ -187,7 +187,7 @@ function useBadgeTextures(look, element) {
         const density = printScale(element.clientHeight);
         if (cancelled || density === made?.density) return;
         const previous = made?.card;
-        made = { code: lookRef.current.code, card: cardTexture(lookRef.current, density), band, density };
+        made = { code: lookRef.current.code, painted: lookRef.current, card: cardTexture(lookRef.current, density), band, density };
         setTextures(made);
         previous?.dispose();
         invalidate();
@@ -208,8 +208,9 @@ function useBadgeTextures(look, element) {
 
   // the next date changes on the card face without a new texture
   useEffect(() => {
-    if (textures?.code === look.code) {
+    if (textures?.code === look.code && textures.painted !== look) {
       redrawCard(textures.card, look);
+      textures.painted = look;
       invalidate();
     }
   }, [textures, look, invalidate]);
@@ -224,6 +225,14 @@ function BadgeCard({ body, offsetX, look, geometry, idle, element, layout, maxSp
   const textures = useBadgeTextures(look, element);
   const camera = useThree((state) => state.camera);
   const faceMesh = useRef();
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+
+  // Start linking the actual portal materials in the lazy-load margin.
+  // No extra draw or new render loop, and no work on the initial screen.
+  useEffect(() => {
+    if (textures && !layout.draw) gl.compile(scene, camera);
+  }, [textures, layout, gl, scene, camera]);
 
   useEffect(() => {
     if (idle || !textures || !element) return undefined;

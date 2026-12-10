@@ -57,11 +57,12 @@ function Scrollbar() {
 
   useScroll(({ scroll, limit }) => {
     if (!isLoading && !isMenuOpen && !isSearchOpen && scrollbarRef.current) {
-      opacity(1, 0.3);
+      if (!fadeTimeout.current || bound.current !== progressBar.current) opacity(1, 0.3);
       updateScrollbar(scroll, limit);
 
       clearTimeout(fadeTimeout.current);
       fadeTimeout.current = setTimeout(() => {
+        fadeTimeout.current = null;
         if (scrollbarRef?.current) opacity(0, 0.5);
       }, 1500);
     }
@@ -70,9 +71,10 @@ function Scrollbar() {
   useEffect(
     () => () => {
       clearTimeout(fadeTimeout.current);
+      fadeTimeout.current = null;
       fade.current?.kill();
     },
-    [],
+    [isLoading, isMenuOpen, isSearchOpen],
   );
 
   if (isLoading && introOut) {

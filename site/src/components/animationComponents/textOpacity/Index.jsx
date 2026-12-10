@@ -38,21 +38,30 @@ function TextOpacity({ children, trigger }) {
     // statement is centred beside the game, across the existing short stage.
     timeline.to(words, { opacity: 1, duration: 0.25, ease: 'expo.out', stagger: 0.006 }, 0);
     timeline.to(words, { rotationX: 0, rotationY: 0, xPercent: 0, yPercent: 0, z: 0, duration: 1, ease: 'none', stagger: 0.006 }, 0);
-    return splitted;
+    return { split: splitted, reveal: timeline.scrollTrigger };
   };
 
   useIsomorphicLayoutEffect(() => {
     // Motion off: the sentence is simply shown (no scroll-driven fly-in).
     if (still) return undefined;
     const element = containerRef.current;
-    let split;
+    let animation;
     const ctx = gsap.context(() => {
-      split = createTextOpacityAnimation(element, trigger);
+      animation = createTextOpacityAnimation(element, trigger);
     }, element);
 
+    // Saved deadlines and fonts can move the closing statement after its
+    // initial measurement. Reuse the timeline and the same word positions.
+    const observer = new ResizeObserver(() => {
+      animation.reveal.refresh();
+      animation.reveal.update();
+    });
+    observer.observe(element.closest('#mainContainer'), { box: 'border-box' });
+
     return () => {
+      observer.disconnect();
       ctx.revert();
-      split?.revert();
+      animation.split.revert();
     };
   }, [trigger, still]);
 

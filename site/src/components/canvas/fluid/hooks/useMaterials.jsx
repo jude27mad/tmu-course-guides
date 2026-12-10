@@ -94,6 +94,7 @@ const useMaterials = () => {
 
     const pressure = new ShaderMaterial({
       uniforms: {
+        uFromZero: { value: false },
         uPressure: {
           value: new Texture(),
         },

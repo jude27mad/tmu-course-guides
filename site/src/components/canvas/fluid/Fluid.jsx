@@ -70,16 +70,10 @@ function Fluid({ mainRef, fluidColor }) {
   const setRenderTarget = useCallback(
     (name) => {
       const target = FBOs[name];
-      if ('write' in target) {
-        gl.setRenderTarget(target.write);
-        gl.clear();
-        gl.render(bufferScene.current, bufferCamera.current);
-        target.swap();
-      } else {
-        gl.setRenderTarget(target);
-        gl.clear();
-        gl.render(bufferScene.current, bufferCamera.current);
-      }
+      // Each simulation shader overwrites the entire target with an opaque quad.
+      gl.setRenderTarget(target.write ?? target);
+      gl.render(bufferScene.current, bufferCamera.current);
+      if ('write' in target) target.swap();
     },
     [bufferCamera, bufferScene, FBOs, gl],
   );
@@ -135,14 +129,19 @@ function Fluid({ mainRef, fluidColor }) {
     setUniforms('divergence', 'uVelocity', velocityTexture);
     setRenderTarget('divergence');
 
-    setShaderMaterial('clear');
-    setUniforms('clear', 'uTexture', FBOs.pressure.read.texture);
-    setUniforms('clear', 'uClearValue', pressure);
-    setRenderTarget('pressure');
+    // A zero initial field has no neighbour contribution in the first solve.
+    const fromZero = pressure === 0 && swirl > 0;
+    if (!fromZero) {
+      setShaderMaterial('clear');
+      setUniforms('clear', 'uTexture', FBOs.pressure.read.texture);
+      setUniforms('clear', 'uClearValue', pressure);
+      setRenderTarget('pressure');
+    }
 
     setShaderMaterial('pressure');
     setUniforms('pressure', 'uDivergence', FBOs.divergence.texture);
     for (let i = 0; i < swirl; i += 1) {
+      setUniforms('pressure', 'uFromZero', fromZero && i === 0);
       setUniforms('pressure', 'uPressure', FBOs.pressure.read.texture);
       setRenderTarget('pressure');
     }

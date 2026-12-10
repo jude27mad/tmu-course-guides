@@ -49,7 +49,13 @@ test('paper covers the reach above the start of a page and below a light end, fa
   // Elsewhere nothing reaches under a browser bar, so it costs no layout reads on each DOM change.
   assert.match(navbar, /const edges = \(\) => \{\s*if \(!nativeIOSScroll\(\)\) return;/);
   assert.match(navbar, /Array\.from\(main\.querySelectorAll\('\[data-surface="dark"\]'\)\)/);
-  assert.match(navbar, /setEdgeBleed\(\{ scrollTop: scrolled, maxScroll: scrollable, endsDark: !!main\.querySelector\('footer \[data-surface="dark"\]'\), darkFromStart, darkFromEnd \}\)/);
+  assert.ok(navbar.includes(`const nextFooter = main.querySelector('footer [data-surface="dark"]')`));
+  assert.ok(navbar.includes('setEdgeBleed({ scrollTop: scrolled, maxScroll: scrollable, endsDark: !!footer, darkFromStart, darkFromEnd })'));
+  assert.ok(navbar.includes('new MutationObserver(refreshPanels)'));
+  const scrollPath = navbar.slice(navbar.indexOf('let edgeFooterRect;'), navbar.indexOf('const refreshPanels ='));
+  assert.doesNotMatch(scrollPath, /querySelector/);
+  assert.ok(scrollPath.includes('if (panel === footer) edgeFooterRect = rect;'));
+  assert.ok(scrollPath.includes('const footerRect = nativeIOSScroll() ? edgeFooterRect : footer?.getBoundingClientRect();'));
 });
 
 test('the paper steps aside for a dark panel near either end, and otherwise 480px from it', () => {
