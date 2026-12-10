@@ -208,7 +208,7 @@ async function checkBrowser(site) {
         panel: getComputedStyle(document.querySelector('[data-courses-window]')).backgroundColor,
         menu: getComputedStyle(document.querySelector('[data-courses-window] .infinite-menu')).backgroundColor,
         count: document.querySelector('[data-courses-window] > p')?.textContent,
-        list: document.querySelector('[data-courses-list]').getBoundingClientRect().height,
+        list: document.querySelector('[data-courses-list]').closest('section').getBoundingClientRect().height,
         cards: Array.from(document.querySelectorAll('[data-courses-list] a'), (link) => ({
           course: link.getAttribute('href').split('/').filter(Boolean).pop(),
           background: getComputedStyle(link).backgroundColor,
@@ -233,15 +233,16 @@ async function checkBrowser(site) {
     // A keyboard reaches the list: with a link in it focused, it is on the page.
     const shown = await page.evaluate(() => {
       document.querySelector('[data-courses-list] a').focus({ preventScroll: true });
-      return document.querySelector('[data-courses-list]').getBoundingClientRect().height;
+      return document.querySelector('[data-courses-list]').closest('section').getBoundingClientRect().height;
     });
     assert.ok(shown > 100, `the list is shown to a keyboard that tabs into it: ${shown}px`);
     await scrollTo('[data-courses-list]', -120);
     await shot('courses-guide-cards');
-    const hidden = await page.evaluate(() => {
-      document.activeElement?.blur();
-      return document.querySelector('[data-courses-list]').getBoundingClientRect().height;
-    });
+    // Read a moment after the focus leaves: with motion off every change still runs a 0.01 ms transition, and the
+    // section's padding is read at its old size in the frame the focus leaves.
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.waitForTimeout(200);
+    const hidden = await page.evaluate(() => document.querySelector('[data-courses-list]').closest('section').getBoundingClientRect().height);
     assert.ok(hidden <= 1, `the list goes out of sight again: ${hidden}px`);
     await scrollTo(null);
   };
