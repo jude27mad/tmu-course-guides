@@ -7,7 +7,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
 import { openDeskDetails } from './desk-details.mjs';
-import { openFolds } from './folds.mjs';
 
 const require = createRequire(import.meta.url);
 const engine = process.env.QA_BROWSER || 'chromium';
@@ -529,7 +528,6 @@ try {
     await page.goto(url + 'cen100/#assignment-m2');
     await ready(page);
     const note = page.locator('[data-assignment-detail] textarea').first();
-    await openFolds(page);
     await note.fill('Glass must not lose this note.');
     await page.locator(nav + ' a[href$="#schedule"]').click();
     await page.getByRole('heading', { name: 'Schedule', exact: true }).waitFor();

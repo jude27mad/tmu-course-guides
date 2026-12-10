@@ -224,7 +224,6 @@ async function assertDeskPalette(page) {
       menuInk: getComputedStyle(document.querySelector('#menu-button p:not([aria-hidden])')).color,
       theme: document.querySelector('meta[name="theme-color"]').content,
       browserSurface: document.documentElement.dataset.browserSurface,
-      browserBottom: document.documentElement.dataset.browserBottom,
       footerReachesBottom: (() => {
         const main = document.querySelector("main");
         const footer = main?.querySelector("footer");
@@ -253,11 +252,8 @@ async function assertDeskPalette(page) {
   assert.deepEqual(menuChannels.slice(0, 3), [24, 24, 27]);
   assert.ok((menuChannels[3] ?? 1) >= 0.9, `MENU backing lost its contrast: ${shown.menu}`);
   assert.equal(shown.menuInk, 'rgb(250, 250, 250)');
-  // No panel is open, so the top bar and theme-color stay paper. A course page can be short enough that its dark
-  // footer is on the first screen; that darkens the bottom bar alone (setBrowserSurfaces in utils/theme.js).
-  assert.equal(shown.theme.toLowerCase(), '#f4f4f5');
-  assert.equal(shown.browserSurface, 'light');
-  assert.equal(shown.browserBottom, shown.footerReachesBottom ? 'dark' : 'light');
+  assert.equal(shown.theme.toLowerCase(), shown.footerReachesBottom ? '#18181b' : '#f4f4f5');
+  assert.equal(shown.browserSurface, shown.footerReachesBottom ? 'dark' : 'light');
   // No route opens on a tinted panel: the Courses page's cards are now its sphere's record sleeves (CourseSphere.jsx),
   // and a course page's next-course card is at its end.
   assert.deepEqual(shown.panels, [], 'tinted panels at the top of the page');

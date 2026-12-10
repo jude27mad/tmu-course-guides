@@ -153,18 +153,6 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
-  "id": "2026-12-10-answers-first",
-  "date": "December 10, 2026",
-  "title": "Shorter course pages",
-  "text": "Course pages now put the answers first.",
-  "items": [
-   "Work opens on what is still coming up. Earlier work is one tap away under All, and nothing is called past due just because you did not mark it.",
-   "A piece of work opens on a short list: when it is due, what it is worth, where it goes and what it covers, with Mark done beside each date. The checklist, the rules, your notes and the source are folded underneath; a note you have saved opens with the page.",
-   "The next deadline is one line under the tabs. D2L, Guide tools and the CEN100 group picker are at the foot of the page.",
-   "The Courses page lists the five guides with their next deadline first, above the sphere."
-  ]
- },
- {
   "id": "2026-12-10-desk-heading-stays-put",
   "date": "December 10, 2026",
   "title": "The Desk's heading stays put",

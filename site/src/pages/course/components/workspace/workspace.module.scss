@@ -98,7 +98,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 32px;
-  padding-bottom: 16px;
+  padding-bottom: 24px;
 }
 .headingCopy {
   min-width: 0;
@@ -112,6 +112,10 @@
   @include type.role(context);
   text-transform: uppercase;
   display: block;
+}
+.headerNote {
+  margin-top: 12px;
+  font-size: 16px;
 }
 .artwork {
   width: clamp(156px, 26vw, 336px);
@@ -225,17 +229,13 @@
     box-shadow: inset 0 0 0 1px var(--borderStrong);
   }
 }
-// The course's last row: its group (CEN100), D2L and the guide's own tools. They are set once or used rarely, so
-// they sit under the content rather than between the student and it.
 .utilities {
   display: flex;
   // Wrap whole groups at their real width; retain the existing spacing.
   align-items: center;
   justify-content: space-between;
   gap: 12px 20px;
-  margin-top: 32px;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--border);
+  padding: 12px 0;
   flex-wrap: wrap;
 }
 .sectionControls {
@@ -291,47 +291,37 @@
     }
   }
 }
-// The next deadline as one tappable strip, the first thing under the tabs: the answer most visits come for.
-// A piece of work's own page leaves it out.
 .summary {
-  margin: 16px 0 0;
+  padding: 16px 20px;
   border-radius: 12px;
   background: var(--fillColor);
   box-shadow: inset 0 0 0 1px var(--border);
-  // Dark mode: the strip's fill is the page's ink, so it is edged like every other surface there.
-  @media screen and (prefers-color-scheme: dark) {
-    box-shadow: inset 0 0 0 1px var(--borderStrong);
-  }
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 8px 0 24px;
 }
 .next {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 2px 16px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  // The link is the accent, which its title takes; the label and the facts stay the page's ink.
-  color: var(--accent);
-  text-decoration: none;
-  strong {
-    @include type.role(title);
-    grid-column: 1;
+  min-width: 0;
+  a {
+    display: block;
+    margin-top: 4px;
+    color: var(--accent);
+    strong {
+      @include type.role(title);
+      display: block;
+    }
+    span {
+      @include type.role(meta);
+      display: block;
+      font-variant-numeric: tabular-nums;
+    }
   }
 }
-p.next {
-  display: block;
-  color: var(--text);
-}
-.nextFacts {
-  @include type.role(meta);
-  grid-column: 1 / -1;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-// The label row: "Next" with the time left beside it, in the Desk's status colours (lib/palette.mjs).
+// The label row: "Next deadline" with the time left beside it, in the Desk's status
+// colours (lib/palette.mjs). Same line height as the label, so the card keeps its size.
 .nextHeading {
-  grid-column: 1 / -1;
-  color: var(--text);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -353,6 +343,28 @@ p.next {
     --status: var(--statusUrgent);
   }
 }
+.progress {
+  min-width: 160px;
+  font-size: 14px;
+  progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    margin-top: 8px;
+    border: none;
+  }
+  progress::-webkit-progress-bar {
+    background: var(--border);
+  }
+  progress::-webkit-progress-value {
+    background: var(--accent);
+  }
+  progress::-moz-progress-bar {
+    background: var(--accent);
+  }
+}
 .content {
   min-height: 230px;
   scroll-margin-top: 84px;
@@ -364,7 +376,7 @@ p.next {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  margin: 20px 0 12px;
+  margin: 24px 0 20px;
 }
 .filters {
   display: flex;
@@ -444,6 +456,11 @@ p.next {
     }
   }
 }
+.workSummary {
+  margin-top: -8px;
+  font-size: 16px;
+  line-height: 1.5;
+}
 .workResults {
   min-height: 230px;
 }
@@ -485,15 +502,13 @@ p.next {
 .workList {
   border-top: 1px solid var(--text);
 }
-// One piece of work as one row: its name and weight on the left, its date on the right.
 .workRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 16px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.75fr) 24px;
+  gap: 20px;
   align-items: center;
   border-bottom: 1px solid var(--border);
-  padding: 14px 8px 14px 0;
-  min-height: 56px;
+  padding: 18px 8px 18px 0;
   transition: background-color 0.3s;
   &:hover {
     background: var(--fillColor);
@@ -508,7 +523,8 @@ p.next {
   }
 }
 .rowMain,
-.rowDate {
+.rowDate,
+.rowStatus {
   min-width: 0;
 }
 .rowTitle {
@@ -521,27 +537,13 @@ p.next {
   margin-top: 4px;
   opacity: 0.8;
 }
-.rowDate {
+.rowDate,
+.rowStatus {
   font-size: 16px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
 }
 .rowArrow {
-  font-size: 22px;
-  line-height: 1;
-  opacity: 0.6;
-}
-// "Earlier work (17)" under the upcoming list: the same underlined accent action as Back.
-.earlier {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin-top: 16px;
-  border-bottom: 1px solid currentColor;
-  font-size: 16px;
-  color: var(--accent);
+  font-size: 24px;
 }
 .studyRow {
   @extend .workRow;
@@ -566,92 +568,62 @@ p.next {
   color: var(--accent);
 }
 .detailHeading {
-  margin-bottom: 16px;
+  margin-bottom: 28px;
   h2 {
+    margin-top: 8px;
     max-width: 28ch;
-  }
-  // The topic's sections or the work's one-line brief, under its name.
-  h2 + p {
-    margin-top: 8px;
-    max-width: 60ch;
-  }
-  .eyebrow + h2 {
-    margin-top: 8px;
   }
 }
 .status {
   display: inline-block;
-  margin-top: 12px;
+  margin-top: 14px;
   background: var(--accentTint);
   color: var(--accent);
-  padding: 4px 12px;
+  padding: 6px 12px;
   border-radius: 20px;
   font-size: 16px;
 }
-// A piece of work's answers, one labelled line each: When, Worth, where it goes, what it covers.
-.facts {
-  border-top: 1px solid var(--text);
-  margin-bottom: 8px;
+.dates {
   font-variant-numeric: tabular-nums;
-  > div {
+  border-top: 1px solid var(--text);
+  border-bottom: 1px solid var(--border);
+  padding: 20px 0;
+  margin-bottom: 28px;
+  h3 {
+    margin-bottom: 12px;
+  }
+  ul {
     display: grid;
-    grid-template-columns: 6.5rem minmax(0, 1fr);
-    gap: 4px 16px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--border);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 20px;
   }
-  dt {
-    @include type.role(meta);
-    padding-top: 2px;
-    opacity: 0.8;
-  }
-  dd {
-    min-width: 0;
-    max-width: 68ch;
-  }
-  dd > .meta {
-    margin-top: 8px;
-  }
-}
-// The dates of a piece of work, each with its own "Mark done".
-.whenList {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px 16px;
-  }
-  li > span > * {
+  li > span {
     display: block;
   }
   strong {
     font-weight: 600;
   }
-}
-// The same underlined accent action as Back, at the 44px tap height.
-.markRow {
-  flex: 0 0 auto;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  border-bottom: 1px solid currentColor;
-  font-size: 16px;
-  color: var(--accent);
-  &:disabled {
-    opacity: 0.5;
+  // The same underlined accent action as Back, at the 44px tap height.
+  .markRow {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    border-bottom: 1px solid currentColor;
+    font-size: 16px;
+    color: var(--accent);
+    &:disabled {
+      opacity: 0.5;
+    }
   }
-}
-// What marking said ("Saved on this device"), only when there is something to say.
-.recordNote:empty {
-  display: none;
+  // The confirmation line takes no space until it has something to say.
+  > .meta:empty {
+    margin: 0;
+  }
 }
 .detailBody {
   display: flex;
   flex-direction: column;
+  gap: 24px;
   width: 100%;
   max-width: 100%;
   margin-bottom: 24px;
@@ -663,9 +635,9 @@ p.next {
   textarea {
     max-width: min(100%, 60rem);
   }
-  // The topic's opening lines, above its folds.
-  > p {
-    margin-bottom: 16px;
+  details {
+    max-width: 68ch;
+    border-top: 1px solid var(--border);
   }
   :global(.p-x) {
     opacity: 1;
@@ -846,6 +818,9 @@ p.next {
     height: 112px;
     border-radius: 10px;
   }
+  .headerNote {
+    display: none;
+  }
   .navigation {
     a {
       font-size: 16px;
@@ -880,31 +855,55 @@ p.next {
     width: 100%;
     justify-content: center;
   }
-  .next {
-    padding: 10px 14px;
+  .summary {
+    padding: 14px;
+    gap: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 20px;
   }
-  .utilities {
-    justify-content: flex-start;
+  .progress {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    progress {
+      flex: 1;
+      width: 40%;
+      margin-top: 0;
+      max-width: 160px;
+    }
   }
   .viewHeading {
-    margin-top: 16px;
+    margin-top: 20px;
   }
   .filters button {
     padding: 9px 14px;
   }
   .workRow {
-    gap: 12px;
-    padding: 12px 0;
+    grid-template-columns: minmax(0, 1fr) auto 20px;
+    gap: 6px 12px;
+    padding: 16px 0;
   }
-  .rowTitle {
-    font-size: 18px;
+  .rowMain {
+    grid-column: 1 / 3;
+  }
+  .rowArrow {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    align-self: center;
   }
   .rowDate {
-    font-size: 15px;
+    grid-column: 1;
+    grid-row: 2;
   }
-  .facts > div {
-    grid-template-columns: 5.25rem minmax(0, 1fr);
-    gap: 4px 12px;
+  .rowStatus {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: right;
+  }
+  .rowTitle {
+    font-size: 19px;
   }
   .studyRow {
     grid-template-columns: minmax(0, 1fr) auto 20px;
@@ -924,5 +923,8 @@ p.next {
   .artwork {
     width: 84px;
     height: 98px;
+  }
+  .rowStatus .meta {
+    max-width: 90px;
   }
 }

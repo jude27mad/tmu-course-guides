@@ -8,7 +8,6 @@ import { createPreview } from '../../tools/preview-server.mjs';
 import { createProgress, deadlines, deskAgenda, deskSnapshot, nextDeadline } from '../src/lib/index.js';
 import { memoryStorage } from '../tests/helpers.mjs';
 import { measureDeskBadge, openDeskDetails, passGrounds } from './desk-details.mjs';
-import { openFolds } from './folds.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -275,10 +274,6 @@ try {
   await check('note, target and checklist survive immediate navigation and reload', async () => {
     await ready(page, 'cen100/#assignment-m2');
     await page.locator('[data-assignment-detail]').waitFor();
-    // The page opens on its facts: the checklist, the notes and the source start folded.
-    assert.equal(await page.locator('[data-assignment-detail] details[open]').count(), 0);
-    assert.equal(await page.locator('[data-item-facts] dt').first().innerText(), 'When');
-    await page.locator('[data-fold="notes"] > summary').click();
     await page.locator('textarea').fill('Check participant roles; keep interview names private.');
     // Same task: navigate before any debounce or blur-based save could run.
     const savedImmediately = await page.evaluate(() => {
@@ -289,11 +284,9 @@ try {
     assert.equal(savedImmediately, 'Check participant roles; keep interview names private.');
     await page.getByRole('heading', { name: 'Schedule', exact: true }).waitFor();
     await page.goBack();
-    // A saved note opens its own fold when the page comes back.
     await page.locator('textarea').waitFor();
     assert.equal(await page.locator('textarea').inputValue(), savedImmediately);
     await page.locator('input[type=date]').fill('2026-11-01');
-    await page.locator('[data-fold="checklist"] > summary').click();
     await page.locator('[data-assignment-detail] input[type=checkbox]').first().check({ force: true });
     const before = await page.evaluate(() => ({ plan: localStorage.getItem('cen100-personal-plan-v1'), ticks: localStorage.getItem('cen100-g9-ticks') }));
     assert.ok(JSON.parse(before.ticks)['m2-0-0']);
@@ -307,20 +300,17 @@ try {
       before,
     );
   });
-  await check('multi-submission assignment stays upcoming until every record is marked', async () => {
+  await check('multi-submission assignment stays Open until every record is marked', async () => {
     await ready(page, 'cen100/#assignment-y2');
-    const records = page.locator('[data-assignment-detail] [data-mark-row]');
+    const records = page.locator('[data-assignment-detail] fieldset input[type=checkbox]');
     assert.equal(await records.count(), 2);
-    await records.first().click();
-    assert.equal(await records.first().getAttribute('aria-pressed'), 'true');
-    assert.equal(await records.first().innerText(), '✓ Done');
+    await records.first().check({ force: true });
     await page.getByRole('navigation', { name: 'Course views' }).getByRole('link', { name: 'Work', exact: true }).click();
     const row = page.locator('#open-assignment-y2');
     await row.waitFor();
     assert.match(await row.innerText(), /1\/2 recorded/);
     await row.click();
-    await page.locator('[data-assignment-detail] [data-mark-row]').last().click();
-    await page.locator('[data-assignment-detail] [data-mark-row][aria-pressed="true"]').nth(1).waitFor();
+    await page.locator('[data-assignment-detail] fieldset input[type=checkbox]').last().check({ force: true });
     await page
       .getByRole('button', { name: /Back to Work/ })
       .first()
@@ -352,12 +342,8 @@ try {
   await check('Back to Work goes to Work after a directly opened detail opens another', async () => {
     await ready(page, 'cen100/#assignment-m2');
     await page.locator('#course-view-assignment-m2[data-assignment-detail]').waitFor();
-    // A piece of work's page leaves the next-deadline strip out; a link to another piece of work (Search, the Desk,
-    // an address) opens the second detail from the first.
-    assert.equal(await page.locator('[class*="workspace_summary"]').count(), 0);
-    await page.evaluate(() => {
-      window.location.hash = 'assignment-y9';
-    });
+    // The header's Next deadline link opens a second detail from the first.
+    await page.locator('[class*="workspace_summary"] a').first().click();
     await page.waitForFunction(() => document.querySelector('[data-assignment-detail]') && !document.getElementById('course-view-assignment-m2'));
     const back = page.getByRole('button', { name: /Back to Work/ }).first();
     await back.click();
@@ -482,7 +468,6 @@ try {
         return !content.inert && getComputedStyle(content).opacity === '1' && getComputedStyle(content).transform === 'none';
       });
       await ready(motion, 'cen100/#assignment-m2');
-      await openFolds(motion);
       await motion.locator('textarea').fill('Keep this note through a rapid transition.');
       const before = await motion.evaluate(() => history.length);
       await motion.evaluate(() => document.querySelector('nav[aria-label="Course views"] a[href$="#schedule"]').click());
@@ -696,14 +681,13 @@ try {
   });
   await check('full backup restores coursework and calculator marks from another course', async () => {
     await ready(page, 'cen100/#assignment-m2');
-    await openFolds(page);
     await page.locator('textarea').fill('Backup round trip note');
     await page.locator('input[type=date]').fill('2026-11-01');
     await page.locator('[data-assignment-detail] input[type=checkbox]').first().check({ force: true });
     await page.evaluate(() => {
       localStorage.setItem('mth140-grades-v1', JSON.stringify({ marks: { midterm: '17/20' }, target: 80 }));
     });
-    await page.getByRole('button', { name: 'Guide tools', exact: true }).click();
+    await page.getByRole('button', { name: 'Guide tools ↗', exact: true }).click();
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download full backup', exact: true }).click();
     const download = await downloadPromise;
@@ -719,10 +703,9 @@ try {
       localStorage.removeItem('mth140-grades-v1');
     });
     await page.reload();
-    await openFolds(page);
     await page.locator('textarea').waitFor();
     assert.equal(await page.locator('textarea').inputValue(), '');
-    await page.getByRole('button', { name: 'Guide tools', exact: true }).click();
+    await page.getByRole('button', { name: 'Guide tools ↗', exact: true }).click();
     await page.locator('#guide-tools input[type=file]').setInputFiles(backupPath);
     await page
       .locator('#guide-tools [role=status]')
@@ -733,7 +716,7 @@ try {
     assert.equal(await page.locator('input[type=date]').inputValue(), '2026-11-01');
     assert.equal(await page.locator('[data-assignment-detail] input[type=checkbox]').first().isChecked(), true);
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('mth140-grades-v1'))), { marks: { midterm: '17/20' }, target: 80 });
-    await page.getByRole('button', { name: 'Guide tools', exact: true }).click();
+    await page.getByRole('button', { name: 'Guide tools ↗', exact: true }).click();
     await page.keyboard.press('Escape');
     await page.locator('#guide-tools[open]').waitFor({ state: 'hidden' });
   });
@@ -791,12 +774,9 @@ try {
       assert.ok(box.y < 900, JSON.stringify(box));
       await page.screenshot({ path: path.join(report, `mth141-work-${width}.png`) });
       await page.locator('[data-assignment-link]').first().click();
-      // The answers first, then everything folded under them, all at a readable size.
-      await page.locator('[data-item-facts] dd').first().waitFor();
-      await openFolds(page);
       await page.locator('[data-assignment-detail] .p-l').first().waitFor();
       const fonts = await page
-        .locator('[data-item-facts] dd, [data-assignment-detail] .p-l, [data-assignment-detail] .p-x')
+        .locator('[data-assignment-detail] .p-l, [data-assignment-detail] .p-x')
         .evaluateAll((nodes) => nodes.filter((n) => n.getClientRects().length).map((n) => parseFloat(getComputedStyle(n).fontSize)));
       assert.ok(fonts.length && fonts.every((font) => font >= 16), JSON.stringify(fonts));
       assert.equal(await page.evaluate(() => document.querySelector('main').scrollWidth > innerWidth + 1), false);

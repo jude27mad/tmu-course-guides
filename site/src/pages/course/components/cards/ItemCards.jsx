@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import AppearTitle from '@src/components/animationComponents/appearTitle/Index';
 import Arrow from '@src/components/imageComponents/Arrow';
@@ -9,7 +9,6 @@ import { flushSync } from 'react-dom';
 import overview from '@src/pages/course/components/overview/styles/overview.module.scss';
 import styles from '@src/pages/course/components/cards/styles/cards.module.scss';
 import { useCourse } from '@src/pages/course/hooks/useCourseState';
-import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
 
 // The old guides' cards (CEN100 assignments, MTH140/141 assessments and
 // topics) as rows of the original Overview line list. Each row keeps the old deep
@@ -64,53 +63,20 @@ function Lines({ items, className = 'p-l' }) {
   );
 }
 
-// One folded part of a piece of work: its heading and a count stay on the page, and the reading inside opens on a
-// tap. Folds start closed, so a piece of work opens on its facts rather than on everything there is to read. A fold
-// that holds something of the student's own (openOnce) opens itself when that is known, and is theirs to close; a
-// study topic's practice is what the page is for, so it starts open (startOpen).
-function Fold({ name, title, count, openOnce = false, startOpen = false, children }) {
-  const fold = useRef(null);
-  // Before the page restores a remembered scroll position and focus (a layout effect of the course page): the
-  // open fold is part of the page they were saved on.
-  useIsomorphicLayoutEffect(() => {
-    if (openOnce && fold.current) fold.current.open = true;
-  }, [openOnce]);
-  return (
-    <details ref={fold} className={styles.fold} data-fold={name} open={startOpen || undefined}>
-      <summary className={styles.foldTitle}>
-        {title}
-        {count ? <span className={styles.foldCount}>{count}</span> : null}
-      </summary>
-      <div className={styles.foldBody}>{children}</div>
-    </details>
-  );
-}
-
-// "3/19" once the saved ticks are read; the number of lines until then.
-const tickCount = (progress, courseId, item, total) => (progress.ready ? `${progress.tickCount(courseId, item.id).checked}/${total}` : String(total));
-
-// The student's own note and target date. With either saved, the fold is open when the page opens.
-function Notes({ itemId, notesLabel, targetLabel }) {
-  const { courseId, progress } = useCourse();
-  const saved = progress.ready && Boolean(progress.getNote(courseId, itemId) || progress.getTarget(courseId, itemId));
-  return (
-    <Fold name="notes" title="My notes" openOnce={saved}>
-      <PlanFields itemId={itemId} notesLabel={notesLabel} targetLabel={targetLabel} notes={['Saved on this device only.']} />
-    </Fold>
-  );
-}
-
 export function CenBody({ item }) {
   const { courseId, progress, copy } = useCourse();
-  const checks = (item.groups || []).reduce((sum, group) => sum + group.checks.length, 0);
+  const records = item.records || [];
+  const doneCount = records.filter((record) => progress.isDone(courseId, record.id)).length;
   return (
     <>
-      {item.what || checks ? (
-        <Fold name="checklist" title={`How to get ${copy.fullMarks.toLowerCase()}`} count={checks ? tickCount(progress, courseId, item, checks) : ''}>
-          <p className="p-l">{item.what}</p>
-          {(item.groups || []).map((group) => (
+      <p className="p-l">{item.what}</p>
+      <Lines items={(item.facts || []).map((fact) => fact.text)} />
+      {item.groups?.length ? (
+        <div className={styles.block}>
+          <h4 className={clsx('p-x', styles.heading)}>{copy.fullMarks}</h4>
+          {item.groups.map((group) => (
             <div key={group.checks[0]?.id || group.heading} className={styles.group}>
-              {group.heading ? <h3 className={clsx('p-l', styles.groupHeading)}>{group.heading}</h3> : null}
+              {group.heading ? <h5 className={clsx('p-l', styles.groupHeading)}>{group.heading}</h5> : null}
               <ul className={styles.checks}>
                 {group.checks.map((check) => (
                   <CheckRow
@@ -125,18 +91,37 @@ export function CenBody({ item }) {
               </ul>
             </div>
           ))}
-        </Fold>
+        </div>
       ) : null}
       {item.traps?.length ? (
-        <Fold name="traps" title="What loses marks" count={String(item.traps.length)}>
+        <div className={styles.block}>
+          <h4 className={clsx('p-x', styles.heading)}>{copy.loseMarks}</h4>
           <Lines items={item.traps} />
-        </Fold>
+        </div>
       ) : null}
-      <Notes itemId={item.id} notesLabel={copy.notesLabel} targetLabel={copy.targetLabel} />
       {item.source ? (
-        <Fold name="source" title="Source">
+        <details className={styles.block}>
+          <summary className="p-l">{item.source.summary}</summary>
           <p className="p-l">{item.source.note}</p>
-        </Fold>
+        </details>
+      ) : null}
+      {records.length ? (
+        <div className={styles.block}>
+          <h4 className={clsx('p-x', styles.heading)}>{copy.personalSummary}</h4>
+          <fieldset className={styles.fieldset}>
+            <legend className={clsx('p-l', styles.legend)}>{copy.personalLegend}</legend>
+            <ul className={styles.checks}>
+              {records.map((record) => (
+                <CheckRow key={record.id} checked={progress.isDone(courseId, record.id)} disabled={!progress.ready} onChange={(value) => progress.setDone(courseId, record.id, value)}>
+                  {record.text}
+                </CheckRow>
+              ))}
+            </ul>
+          </fieldset>
+          <p className={clsx('p-x', styles.muted)}>{progress.ready ? copy.completionCount(doneCount, records.length) : ''}</p>
+          <p className={clsx('p-x', styles.muted)}>{copy.personalHint}</p>
+          <PlanFields itemId={item.id} notesLabel={copy.notesLabel} targetLabel={copy.targetLabel} notes={[copy.notesInfo]} />
+        </div>
       ) : null}
     </>
   );
@@ -146,34 +131,57 @@ export function AssessmentBody({ item }) {
   const { courseId, progress } = useCourse();
   return (
     <>
+      <dl className={styles.facts}>
+        {item.room ? (
+          <div>
+            <dt className="p-x">{item.roomLabel}</dt>
+            <dd className="p-l">{item.room}</dd>
+          </div>
+        ) : null}
+        {item.category ? (
+          <div>
+            <dt className="p-x">{item.categoryLabel}</dt>
+            <dd className="p-l">{item.category}</dd>
+          </div>
+        ) : null}
+      </dl>
+      {item.dateNote ? <p className={clsx('p-x', styles.muted)}>{item.dateNote}</p> : null}
+      <div className={styles.block}>
+        <h4 className={clsx('p-x', styles.heading)}>{item.coversHeading}</h4>
+        <p className="p-l">{item.scope}</p>
+        {item.unconfirmed ? <p className={clsx('p-x', styles.muted)}>{item.unconfirmed}</p> : null}
+      </div>
       {item.rules?.length ? (
-        <Fold name="rules" title={item.rulesHeading} count={String(item.rules.length)}>
+        <div className={styles.block}>
+          <h4 className={clsx('p-x', styles.heading)}>{item.rulesHeading}</h4>
           <Lines items={item.rules} />
           {item.roomNote ? <p className={clsx('p-x', styles.muted)}>{item.roomNote}</p> : null}
-        </Fold>
+        </div>
       ) : null}
-      {item.checklist?.length ? (
-        <Fold name="checklist" title="Checklist" count={tickCount(progress, courseId, item, item.checklist.length)}>
-          <ul className={styles.checks}>
-            {item.checklist.map((check) => (
-              <CheckRow
-                key={check.id}
-                checked={progress.isTicked(courseId, item.id, check.id)}
-                disabled={!progress.ready}
-                onChange={(value) => progress.toggleTick(courseId, item.id, check.id, value)}
-              >
-                {check.text}
-              </CheckRow>
-            ))}
-          </ul>
-        </Fold>
-      ) : null}
-      <Notes itemId={item.id} notesLabel={item.notesLabel} targetLabel={item.targetLabel} />
-      {item.source ? (
-        <Fold name="source" title="Source">
-          <p className="p-l">{item.source}</p>
-        </Fold>
-      ) : null}
+      <div className={styles.block}>
+        <h4 className={clsx('p-x', styles.heading)}>{item.checklistHeading}</h4>
+        <ul className={styles.checks}>
+          {item.checklist.map((check) => (
+            <CheckRow key={check.id} checked={progress.isTicked(courseId, item.id, check.id)} disabled={!progress.ready} onChange={(value) => progress.toggleTick(courseId, item.id, check.id, value)}>
+              {check.text}
+            </CheckRow>
+          ))}
+        </ul>
+      </div>
+      <details>
+        <summary className="p-l">{item.sourceLabel}</summary>
+        <p className="p-l">{item.source}</p>
+      </details>
+      <div className={styles.block}>
+        <h4 className={clsx('p-x', styles.heading)}>{item.personalSummary}</h4>
+        <ul className={styles.checks}>
+          <CheckRow checked={progress.isDone(courseId, item.id)} disabled={!progress.ready} onChange={(value) => progress.setDone(courseId, item.id, value)}>
+            {item.completedLabel}
+          </CheckRow>
+        </ul>
+        <p className={clsx('p-x', styles.muted)}>{item.completedNote}</p>
+        <PlanFields itemId={item.id} notesLabel={item.notesLabel} targetLabel={item.targetLabel} notes={[item.targetNote]} />
+      </div>
     </>
   );
 }
@@ -184,7 +192,8 @@ export function TopicBody({ item, review }) {
     <>
       <p className="p-l">{item.description}</p>
       {item.midterm ? <p className={clsx('p-x', styles.pill)}>{item.midterm}</p> : null}
-      <Fold name="practice" title={item.practiceHeading} startOpen>
+      <div className={styles.block}>
+        <h4 className={clsx('p-x', styles.heading)}>{item.practiceHeading}</h4>
         <p className={clsx('p-x', styles.muted)}>{item.practiceNote}</p>
         <dl className={styles.practice}>
           {item.practice.map((entry) => (
@@ -199,8 +208,9 @@ export function TopicBody({ item, review }) {
             </div>
           ))}
         </dl>
-      </Fold>
-      <Fold name="textbook" title={info.textbooks.topicHeading || 'Open textbook'}>
+      </div>
+      <div className={styles.block}>
+        <h4 className={clsx('p-x', styles.heading)}>{info.textbooks.topicHeading || 'Open textbook'}</h4>
         {info.textbooks.books.map((book) => (
           <div key={book.title} className={styles.group}>
             <a className="p-l" href={book.url} target="_blank" rel="noopener noreferrer">
@@ -210,8 +220,9 @@ export function TopicBody({ item, review }) {
             <p className="p-l">{book.note}</p>
           </div>
         ))}
-      </Fold>
-      <Fold name="skills" title={item.skillsHeading} count={tickCount(progress, courseId, item, item.skills.length)}>
+      </div>
+      <div className={styles.block}>
+        <h4 className={clsx('p-x', styles.heading)}>{item.skillsHeading}</h4>
         <ul className={styles.checks}>
           {item.skills.map((skill) => (
             <CheckRow key={skill.id} checked={progress.isTicked(courseId, item.id, skill.id)} disabled={!progress.ready} onChange={(value) => progress.toggleTick(courseId, item.id, skill.id, value)}>
@@ -220,10 +231,8 @@ export function TopicBody({ item, review }) {
           ))}
         </ul>
         {review?.note ? <p className={clsx('p-x', styles.muted)}>{review.note}</p> : null}
-      </Fold>
-      <Fold name="source" title="Source">
-        <p className="p-l">{item.source}</p>
-      </Fold>
+      </div>
+      <p className={clsx('p-x', styles.muted)}>{item.source}</p>
     </>
   );
 }

@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
 import { openDeskDetails } from './desk-details.mjs';
-import { openFolds } from './folds.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -180,15 +179,11 @@ try {
         await page.locator('a[href*="#topic-"]').first().click();
         const detail = page.locator('[data-assignment-detail]');
         await detail.waitFor();
-        // The practice comes first and is open; the textbook, the skill checks and the source are folded under it.
         const positions = await detail.evaluate((e) => {
-          const fold = (name) => e.querySelector(`[data-fold="${name}"]`);
-          return { practice: fold('practice')?.getBoundingClientRect().top, skills: fold('skills')?.getBoundingClientRect().top, open: [...e.querySelectorAll('details[open]')].map((node) => node.dataset.fold) };
+          const headings = [...e.querySelectorAll('h3,h4')];
+          return { practice: headings.find((h) => /recommended practice/i.test(h.textContent))?.getBoundingClientRect().top, skills: e.querySelector('input[type=checkbox]')?.getBoundingClientRect().top };
         });
         assert.ok(positions.practice < positions.skills, JSON.stringify(positions));
-        assert.deepEqual(positions.open, ['practice']);
-        await openFolds(page);
-        assert.ok(await detail.locator('[data-fold="skills"] input[type=checkbox]').count());
         assert.ok(await detail.getByRole('link', { name: /textbook/i }).count());
       }
     } finally { await context.close(); }

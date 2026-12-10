@@ -28,31 +28,43 @@
   pointer-events: none;
 }
 
-// The box: an outlined square, 18px, that holds the tick when checked.
 .glyph {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin-top: 0.2em;
-  border: 1.5px solid var(--text);
-  border-radius: 4px;
+  width: 1.2vw;
+  height: 1.6vw;
   fill: var(--text);
   @include mobile {
-    margin-top: 0;
+    width: max(3vw, 14px);
+    height: max(3vw, 14px);
   }
 }
 
 .input:focus-visible + .glyph {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.arrow {
+  width: 0.8vw;
+  height: 0.8vw;
+  transform: rotate(-90deg);
+  @include mobile {
+    width: max(1.8vw, 8px);
+    height: max(1.8vw, 8px);
+  }
 }
 
 .tick {
-  width: 11px;
-  height: 11px;
+  width: 1.05vw;
+  height: 1.05vw;
+  @include mobile {
+    width: max(2.8vw, 12px);
+    height: max(2.8vw, 12px);
+  }
 }
 
 .text {

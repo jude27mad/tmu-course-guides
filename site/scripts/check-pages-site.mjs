@@ -58,8 +58,8 @@ const PROGRESS = {
 // Text each page shows only when it has read the saved progress above.
 const SHOWN = [
   ['', null],
-  ['cen100/', /\bDone \(1\)/],
-  ['mth140/', /\bDone \(1\)/],
+  ['cen100/', /\b1\/\d+ records done/],
+  ['mth140/', /\b1\/\d+ records done/],
   ['mth141/', null],
 ];
 
