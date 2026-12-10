@@ -66,6 +66,7 @@ function Index() {
   return (
     <WebGLGate>
       <Canvas
+        resize={{ scroll: false, debounce: { resize: 0, scroll: 0 } }}
         flat
         linear
         frameloop="demand"

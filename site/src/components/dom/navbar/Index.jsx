@@ -1,4 +1,4 @@
-import { nativeIOSScroll, scrollRoot, scrollTop, scrollViewport } from '@src/utils/scrollRoot';
+import { nativeIOSScroll, scrollRoot, scrollTop } from '@src/utils/scrollRoot';
 import { buildShellTimeline } from '@src/components/dom/navbar/panelShell';
 import { setBrowserSurfaces, setEdgeBleed } from '@src/utils/theme';
 import Link from 'next/link';
@@ -119,13 +119,18 @@ function Navbar() {
     const main = document.querySelector('main');
     const scroller = scrollRoot();
     if (!main || !scroller) return undefined;
+    let panels = [];
+    let footer;
+    let edgeFooterRect;
+
     const update = () => {
       frame = 0;
       const current = useStore.getState();
       const overlay = current.isMenuOpen || current.isSearchOpen;
-      const footer = main.querySelector('footer [data-surface="dark"]');
-      const scrollerRect = scrollViewport();
-      const footerRect = footer?.getBoundingClientRect();
+      // In document mode the scroll event already measured the footer.
+      // Reading it again after SVG updates can force another layout.
+      const footerRect = nativeIOSScroll() ? edgeFooterRect : footer?.getBoundingClientRect();
+      const scrollerRect = footerRect && (nativeIOSScroll() ? { bottom: window.innerHeight } : main.getBoundingClientRect());
       // Sample what reaches the BOTTOM of the real scroll viewport, rather
       // than the route or menu state. This works across all course pages.
       // On iPhone and iPad the footer ends the document, and Safari stops the
@@ -153,12 +158,17 @@ function Navbar() {
       const scrolled = window.scrollY;
       const viewport = window.innerHeight;
       const scrollable = document.scrollingElement.scrollHeight - viewport;
-      const panels = Array.from(main.querySelectorAll('[data-surface="dark"]'))
-        .map((panel) => panel.getBoundingClientRect())
-        .filter((rect) => rect.height);
-      const darkFromStart = Math.min(Infinity, ...panels.map((rect) => scrolled + rect.top));
-      const darkFromEnd = Math.min(Infinity, ...panels.map((rect) => scrollable - scrolled + viewport - rect.bottom));
-      setEdgeBleed({ scrollTop: scrolled, maxScroll: scrollable, endsDark: !!main.querySelector('footer [data-surface="dark"]'), darkFromStart, darkFromEnd });
+      let darkFromStart = Infinity;
+      let darkFromEnd = Infinity;
+      edgeFooterRect = undefined;
+      panels.forEach((panel) => {
+        const rect = panel.getBoundingClientRect();
+        if (panel === footer) edgeFooterRect = rect;
+        if (!rect.height) return;
+        darkFromStart = Math.min(darkFromStart, scrolled + rect.top);
+        darkFromEnd = Math.min(darkFromEnd, scrollable - scrolled + viewport - rect.bottom);
+      });
+      setEdgeBleed({ scrollTop: scrolled, maxScroll: scrollable, endsDark: !!footer, darkFromStart, darkFromEnd });
     };
     const schedule = () => {
       edges();
@@ -166,16 +176,26 @@ function Navbar() {
     };
     scroller.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule, { passive: true });
-    const observer = new MutationObserver(schedule);
-    observer.observe(main, { childList: true, subtree: true });
     // Course content can expand after hydration and its route transition.
     // Recheck when layout geometry changes even without a scroll event.
     const resizeObserver = new ResizeObserver(schedule);
     resizeObserver.observe(main);
     if (main.firstElementChild) resizeObserver.observe(main.firstElementChild);
-    const footer = main.querySelector('footer [data-surface="dark"]');
-    if (footer) resizeObserver.observe(footer);
-    schedule();
+    // Route transitions can replace the footer. Rediscover the surfaces on
+    // structural changes, keeping all selector queries out of the scroll path.
+    const refreshPanels = () => {
+      panels = Array.from(main.querySelectorAll('[data-surface="dark"]'));
+      const nextFooter = main.querySelector('footer [data-surface="dark"]');
+      if (footer !== nextFooter) {
+        if (footer) resizeObserver.unobserve(footer);
+        footer = nextFooter;
+        if (footer) resizeObserver.observe(footer);
+      }
+      schedule();
+    };
+    const observer = new MutationObserver(refreshPanels);
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-surface'] });
+    refreshPanels();
     return () => {
       if (frame) cancelAnimationFrame(frame);
       observer.disconnect();

@@ -2,7 +2,7 @@ export const GAME_CELEBRATION_EVENT = 'tmu-guide:disc-game-first-slice';
 export const GAME_RECORD_EVENT = 'tmu-guide:disc-game-new-best';
 
 // Every 0-to-1 transition keeps the original four-splat bloom. The browser's
-// first discovery adds four screen-wide splats to the same simulation, with
+// first discovery (unless also a record) adds four screen-wide splats, with
 // no timers, extra animation loop, or changes to ordinary pointer splats.
 // Bursts are one-off splats: their dye does not scale with the frame rate.
 export function listenForGameCelebration(target, splatStack, size) {
@@ -13,7 +13,9 @@ export function listenForGameCelebration(target, splatStack, size) {
       { mouseX: 0.5, mouseY: 0.4, velocityX: 0, velocityY: -90, radiusScale: 36, burst: true },
       { mouseX: 0.5, mouseY: 0.6, velocityX: 0, velocityY: 90, radiusScale: 36, burst: true },
     );
-    if (event.detail?.discovery) {
+    // A first-ever record already fills the canvas. Stacking both effects
+    // would saturate the dye and hide the moving jets.
+    if (event.detail?.discovery && !event.detail.newBest) {
       // The splat shader scales horizontal distance by the canvas aspect.
       // Compensate its squared distance so the bloom reaches every edge on
       // phones, landscape displays and ultrawide screens alike.
@@ -28,10 +30,12 @@ export function listenForGameCelebration(target, splatStack, size) {
     }
   };
   const record = () => {
+    // One canvas-wide impulse plus the two accents beside the title. The
+    // shader uses X for outward speed and Y for spin on the wide impulse.
     splatStack.current.push(
+      { mouseX: 0.5, mouseY: 0.5, velocityX: 52, velocityY: 78, burst: true, recordBurst: true },
       { mouseX: 0.35, mouseY: 0.8, velocityX: -65, velocityY: 12, radiusScale: 12, burst: true },
       { mouseX: 0.65, mouseY: 0.8, velocityX: 65, velocityY: 12, radiusScale: 12, burst: true },
-      { record: true },
     );
   };
   target.addEventListener(GAME_CELEBRATION_EVENT, celebrate);

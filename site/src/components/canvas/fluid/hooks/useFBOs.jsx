@@ -13,35 +13,35 @@ const useFBOs = () => {
     type: THREE.HalfFloatType,
     format: THREE.RGBAFormat,
     minFilter: THREE.LinearFilter,
-    depth: false,
+    depthBuffer: false,
   });
 
   const velocity = useDoubleFBO(OPTS.simRes, OPTS.simRes, {
     type: THREE.HalfFloatType,
     format: THREE.RGFormat,
     minFilter: THREE.LinearFilter,
-    depth: false,
+    depthBuffer: false,
   });
 
   const pressure = useDoubleFBO(OPTS.simRes, OPTS.simRes, {
     type: THREE.HalfFloatType,
     format: THREE.RedFormat,
     minFilter: THREE.NearestFilter,
-    depth: false,
+    depthBuffer: false,
   });
 
   const divergence = useFBO(OPTS.simRes, OPTS.simRes, {
     type: THREE.HalfFloatType,
     format: THREE.RedFormat,
     minFilter: THREE.NearestFilter,
-    depth: false,
+    depthBuffer: false,
   });
 
   const curl = useFBO(OPTS.simRes, OPTS.simRes, {
     type: THREE.HalfFloatType,
     format: THREE.RedFormat,
     minFilter: THREE.NearestFilter,
-    depth: false,
+    depthBuffer: false,
   });
 
   const FBOs = useMemo(

@@ -272,6 +272,9 @@ const TextLoop = ({
     const circular = !custom && shape === 'circle';
     const radius = circleRadius(curviness, ribbonWidth);
     const boosting = scrollBoost > 0 && !reduced;
+    // Moving a textPath lays the glyphs out again. On touch screens give
+    // scrolling priority, then continue from the same point without a jump.
+    const yieldToScroll = !boosting && !reduced && window.matchMedia('(any-pointer: coarse)').matches;
 
     let fling = 0;
     let boost = 0;
@@ -289,7 +292,7 @@ const TextLoop = ({
     let running = false;
 
     const tick = (_, deltaMs) => {
-      if (dragging) return;
+      if (dragging || (yieldToScroll && scrollSource && performance.now() - scrollAt < 140)) return;
       const dt = Math.min(0.05, deltaMs / 1000);
       fling *= Math.exp(-dt / 0.55);
       if (boosting) {
@@ -376,6 +379,11 @@ const TextLoop = ({
       const source = event.target;
       const isPage = source === document || source === document.documentElement || source === document.body;
       if (!isPage && !(source instanceof Node && source.contains(root))) return;
+      if (yieldToScroll) {
+        scrollSource = source;
+        scrollAt = performance.now();
+        return;
+      }
       const pos = isPage ? window.scrollY : source.scrollTop;
       const now = performance.now();
       if (source !== scrollSource || now - scrollAt > 200) {
@@ -400,7 +408,7 @@ const TextLoop = ({
       root.addEventListener('pointerup', onUp);
       root.addEventListener('pointercancel', onUp);
     }
-    if (boosting) window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    if (boosting || yieldToScroll) window.addEventListener('scroll', onScroll, { capture: true, passive: true });
 
     const observer =
       typeof IntersectionObserver !== 'undefined'

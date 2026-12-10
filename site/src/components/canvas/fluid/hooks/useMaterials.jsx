@@ -94,6 +94,7 @@ const useMaterials = () => {
 
     const pressure = new ShaderMaterial({
       uniforms: {
+        uFromZero: { value: false },
         uPressure: {
           value: new Texture(),
         },
@@ -109,6 +110,7 @@ const useMaterials = () => {
 
     const splat = new ShaderMaterial({
       uniforms: {
+        uRecordBurst: { value: false },
         uTarget: {
           value: new Texture(),
         },

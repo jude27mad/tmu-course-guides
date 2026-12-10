@@ -46,15 +46,16 @@ test('two tabs preserve a higher saved record and the first-slice claim', () => 
 const gameSource = readFileSync(new URL('../src/components/dom/prefooter/Index.jsx', import.meta.url), 'utf8');
 function mountGame(records, target) {
   let game = { started: false, score: 0, best: records.read().best };
+  const titles = [];
   const start = gameSource.indexOf('  const streakScore =');
   const end = gameSource.indexOf('\n  return (', start);
   assert.ok(start >= 0 && end > start, 'game event callbacks are available');
-  const callbacks = new Function('useRef', 'useCallback', 'dispatch', 'gameRecords', 'window', 'GAME_CELEBRATION_EVENT', 'GAME_RECORD_EVENT',
+  const callbacks = new Function('useRef', 'useCallback', 'dispatch', 'setRecord', 'gameRecords', 'window', 'GAME_CELEBRATION_EVENT', 'GAME_RECORD_EVENT',
     gameSource.slice(start, end) + '\nreturn { onSlice, onMiss };')(
     value => ({ current: value }), callback => callback,
-    event => { game = scoreAfterEvent(game, event); }, records, target, GAME_CELEBRATION_EVENT, GAME_RECORD_EVENT,
+    event => { game = scoreAfterEvent(game, event); }, score => titles.push(score), records, target, GAME_CELEBRATION_EVENT, GAME_RECORD_EVENT,
   );
-  return { ...callbacks, state: () => game };
+  return { ...callbacks, titles, state: () => game };
 }
 
 const regularBloom = [
@@ -105,16 +106,22 @@ test('the original bloom recurs on each 0-to-1; full-screen discovery happens on
   nextCleanup();
 });
 
-test('existing browser discovery records stay claimed, while a different browser gets the huge burst', () => {
+test('a first-ever record claims discovery but uses only one full-screen burst', () => {
   const storage = browserStorage();
   storage.values.set('tmu-guide:disc-game:v1', JSON.stringify({ best: 42, celebrated: true }));
-  for (const [saved, expected] of [[storage, 4], [browserStorage(), 11]]) {
+  for (const [saved, expected] of [[storage, 4], [browserStorage(), 7]]) {
     const target = new EventTarget();
+    const discoveries = [];
+    target.addEventListener(GAME_CELEBRATION_EVENT, event => discoveries.push(event.detail.discovery));
     const queue = { current: [] };
     const cleanup = listenForGameCelebration(target, queue, { width: 400, height: 800 });
     const game = mountGame(createGameRecords(() => saved), target);
     game.onSlice();
     assert.equal(queue.current.length, expected);
+    assert.deepEqual(discoveries, [saved !== storage], 'first discovery is still announced exactly once');
+    assert.equal(queue.current.filter(s => s.recordBurst).length, saved === storage ? 0 : 1);
+    assert.equal(createGameRecords(() => saved).read().celebrated, true);
+    assert.deepEqual(queue.current.slice(0, 4), regularBloom);
     if (saved === storage) assert.equal(game.state().best, 42);
     cleanup();
   }
@@ -124,6 +131,7 @@ test('new best celebrates once per record-breaking streak, including batched hit
   for (const storage of [browserStorage(), null]) {
     const records = createGameRecords(() => storage);
     records.saveBest(3);
+    records.claimCelebration();
     const target = new EventTarget();
     const queue = { current: [] };
     const cleanup = listenForGameCelebration(target, queue, { width: 400, height: 800 });
@@ -132,16 +140,21 @@ test('new best celebrates once per record-breaking streak, including batched hit
     const game = mountGame(records, target);
     for (let i = 0; i < 3; i++) game.onSlice();
     assert.equal(celebrations, 0, 'matching the saved best does not celebrate');
+    assert.deepEqual(queue.current.splice(0), regularBloom);
     game.onSlice();
     game.onSlice();
     assert.equal(celebrations, 1, 'several hits in one gesture celebrate the crossing once');
     assert.equal(records.read().best, 5, 'the new best is saved before React renders or unmounts');
-    assert.equal(queue.current.filter(splat => splat.record).length, 1);
+    assert.deepEqual(game.titles, [4], 'the title appears once, on the slice that beats the record');
+    assert.equal(queue.current.filter(s => s.recordBurst).length, 1);
+    assert.deepEqual(queue.current.slice(-2).map(s => [s.mouseX, s.mouseY]), [[0.35, 0.8], [0.65, 0.8]]);
     game.onMiss();
     for (let i = 0; i < 5; i++) game.onSlice();
     assert.equal(celebrations, 1);
     game.onSlice();
     assert.equal(celebrations, 2, 'beating the next record gets a fresh reaction');
+    assert.equal(queue.current.filter(s => s.recordBurst).length, 2);
+    assert.deepEqual(game.titles, [4, 6], 'a new record restarts the title even before its fade ends');
     const remounted = mountGame(records, target);
     remounted.onSlice();
     assert.equal(celebrations, 2, 'remounting keeps the saved target');

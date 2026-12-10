@@ -1173,27 +1173,29 @@ try {
         assert.equal(hit.repeated, hit.first, 'repeated input on the same discs cannot score twice');
         await page.waitForFunction(() => window.gameScoreHistory.some(entry => entry.visible && entry.score === `Score ${entry.slices}` && entry.slices > 0));
         assert.equal(await page.evaluate(() => window.gameRecordCelebrations), 1, 'the first record celebrates once even when a swipe slices a group');
-        await page.waitForFunction(() => {
+        // The lettering now animates above the discs as SVG. Check it while
+        // visible and keep checking the fluid renderer that paints the bursts.
+        const recordRendering = await page.waitForFunction(() => {
+          const title = document.querySelector('svg[data-game-record]');
+          if (!title || Number(getComputedStyle(title).opacity) < 0.8) return false;
+          const bounds = title.getBoundingClientRect();
           const state = [...window.canvasStores].map(store => store.getState()).find(item => item.gl.domElement.closest('#fluidCanvas'));
-          let ready = false;
+          let fluid = false;
           state?.scene.traverse(object => {
-            ready ||= object.__r3f?.objects?.some(effect => effect.name === 'FluidEffect' && effect.uniforms.get('tRecord')?.value?.isCanvasTexture);
+            fluid ||= object.__r3f?.objects?.some(effect => effect.name === 'FluidEffect' && effect.uniforms.get('tFluid')?.value?.isTexture);
           });
-          return ready;
+          if (!fluid) return false;
+          return {
+            label: title.querySelector('title')?.textContent,
+            letters: [...title.querySelectorAll('path')].filter(path => path.getBBox().height > 0 && getComputedStyle(path).fill !== 'none').length,
+            visible: bounds.width > 0 && bounds.height > 0 && bounds.bottom > 0 && bounds.top < innerHeight && bounds.right > 0 && bounds.left < innerWidth,
+            shaders: state.gl.info.programs.length > 0 && state.gl.info.programs.every(program => program.diagnostics?.runnable !== false),
+          };
         });
-        const recordRendering = await page.evaluate(() => {
-          const state = [...window.canvasStores].map(store => store.getState()).find(item => item.gl.domElement.closest('#fluidCanvas'));
-          let effect;
-          state.scene.traverse(object => {
-            effect ||= object.__r3f?.objects?.find(item => item.name === 'FluidEffect');
-          });
-          const canvas = effect.uniforms.get('tRecord').value.image;
-          const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-          let ink = 0;
-          for (let index = 3; index < pixels.length; index += 4) if (pixels[index] > 128) ink++;
-          return { ink, shaders: state.gl.info.programs.every(program => program.diagnostics?.runnable !== false) };
-        });
-        assert.ok(recordRendering.ink > 5000 && recordRendering.shaders, 'New Best lettering reaches the working touch-fluid shader');
+        const record = await recordRendering.jsonValue();
+        assert.equal(record.label, 'New Best');
+        assert.ok(record.visible && record.letters >= 7, 'the record title has visible vector lettering above the game');
+        assert.ok(record.shaders, 'the touch-fluid shaders are working during the record burst');
         await page.screenshot({ path: path.join(report, `${label}-new-best.png`) });
         const score = page.locator('[data-game-score]');
         assert.equal(await score.isVisible(), true);
@@ -1226,6 +1228,7 @@ try {
           const first = window.gameScoreHistory.findIndex(entry => entry.visible && entry.slices > 0 && entry.score === `Score ${entry.slices}`);
           return first >= 0 && window.gameScoreHistory.slice(first + 1).some(entry => entry.visible && entry.score === 'Score 0');
         }, null, { timeout: 18000 });
+        await page.locator('svg[data-game-record]').waitFor({ state: 'detached', timeout: 8000 });
         const scoreHistory = await page.evaluate(() => {
           window.gameScoreObserver.disconnect();
           return window.gameScoreHistory;

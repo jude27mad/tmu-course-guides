@@ -373,6 +373,7 @@ function MyApp({ Component, pageProps, router }) {
             <WebGLGate>
               <Canvas
                 id="fluidCanvas"
+                resize={{ scroll: false, debounce: { resize: 0, scroll: 0 } }}
                 flat
                 gl={{
                   antialias: false,

@@ -1,9 +1,10 @@
 import { Canvas, events } from '@react-three/fiber';
-import { Suspense, useCallback, useEffect, useReducer, useRef } from 'react';
+import { Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import WebGLGate from '@src/components/canvas/WebGLGate';
 import dynamic from 'next/dynamic';
 import { useCoarsePointer } from '@src/hooks/useMediaQuery';
+import NewBest from './NewBest';
 import styles from './game.module.scss';
 // eslint-disable-next-line import/extensions
 import { scoreAfterEvent } from './gameTiming.mjs';
@@ -22,6 +23,7 @@ function Index({ active, eventSource }) {
   const coarse = useCoarsePointer();
   const scoreRef = useRef();
   const ceilingAnchorRef = useRef();
+  const [record, setRecord] = useState(null);
   const [game, dispatch] = useReducer(scoreAfterEvent, { started: false, score: 0, best: 0 });
   useEffect(() => {
     dispatch({ type: 'restore', best: gameRecords.read().best });
@@ -35,10 +37,11 @@ function Index({ active, eventSource }) {
     dispatch('slice');
     const newBest = gameRecords.saveBest(streakScore.current);
     if (streakScore.current === 1) {
-      window.dispatchEvent(new CustomEvent(GAME_CELEBRATION_EVENT, { detail: { discovery: gameRecords.claimCelebration() } }));
+      window.dispatchEvent(new CustomEvent(GAME_CELEBRATION_EVENT, { detail: { discovery: gameRecords.claimCelebration(), newBest } }));
     }
     if (newBest && !recordCelebrated.current) {
       recordCelebrated.current = true;
+      setRecord(streakScore.current);
       window.dispatchEvent(new CustomEvent(GAME_RECORD_EVENT));
     }
   }, []);
@@ -89,6 +92,8 @@ function Index({ active, eventSource }) {
           </Suspense>
         </Canvas>
       </WebGLGate>
+      {/* A second record before the fade ends gets a fresh animation. */}
+      {record !== null && <NewBest key={record} onDone={() => setRecord(null)} />}
       {eventSource.current &&
         createPortal(
           <>

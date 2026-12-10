@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
+import { GAME_RECORD_EVENT, listenForGameCelebration } from '../src/components/canvas/fluid/gameCelebration.mjs';
 import { decayFor, frameShare } from '../src/utils/frameStep.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -19,35 +20,34 @@ function hook(name, scope) {
 
 // Execute the production callbacks, materials and buffer swap. Only React's
 // mounting lifecycle and the GPU draw boundary are replaced for this Node test.
-function mount() {
+function mount({ pressure = 0, swirl = 3 } = {}) {
   const targets = [];
   const size = { width: 400, height: 800 };
-  const opts = { radius: 0.11, curl: 1, swirl: 3, pressure: 0,
+  const opts = { radius: 0.11, curl: 1, swirl, pressure,
     simRes: 16, dyeRes: 64, velocityDissipation: 0.93, densityDissipation: 0.96 };
   const useRef = current => ({ current });
   const scope = {
     ...THREE, THREE, useRef, useMemo: create => create(),
     useOpts: () => opts, useThree: select => select({ size }),
     useIsomorphicLayoutEffect: () => {},
-    useFBO: () => {
-      const target = new THREE.WebGLRenderTarget(4, 4);
+    useFBO: (width, height, options) => {
+      const target = new THREE.WebGLRenderTarget(width, height, options);
       targets.push(target);
       return target;
     },
   };
-  const doubleFBO = hook('useDoubleFBO', scope);
-  const FBOs = {
-    velocity: doubleFBO(4, 4, {}), density: doubleFBO(4, 4, {}),
-    pressure: doubleFBO(4, 4, {}), curl: scope.useFBO(), divergence: scope.useFBO(),
-  };
+  const useDoubleFBO = hook('useDoubleFBO', scope);
+  const FBOs = hook('useFBOs', { ...scope, useDoubleFBO })();
   const materials = hook('useMaterials', scope)();
   for (const [name, material] of Object.entries(materials)) material.name = name;
   const draws = [];
+  const clears = [];
   const splatStack = { current: [] };
   let frame;
   let refs;
   const gl = {
-    setRenderTarget() {}, clear() {},
+    setRenderTarget(target) { this.target = target; },
+    clear() { clears.push(this.target); },
     render() {
       const material = refs.meshRef.current.material;
       const uniforms = Object.fromEntries(Object.entries(material.uniforms).map(([name, uniform]) => [
@@ -70,14 +70,12 @@ function mount() {
     component + '\n  return { meshRef, postRef };\n}\nreturn Fluid({ mainRef: {} });')(...Object.values(componentScope));
   refs.meshRef.current = {};
   const shown = [];
-  const records = [];
   refs.postRef.current = {
     updateUniform: (name, value) => { if (name === 'tFluid') shown.push(value); },
-    showRecord: size => records.push(size),
   };
   return {
-    FBOs, splatStack, draws, shown, wakes, records,
-    frame(delta = 1 / 60) { draws.length = 0; frame({}, delta); },
+    FBOs, splatStack, draws, shown, wakes, clears, targets,
+    frame(delta = 1 / 60) { draws.length = 0; clears.length = 0; frame({}, delta); },
     dispose() {
       targets.forEach(target => target.dispose());
       Object.values(materials).forEach(material => material.dispose());
@@ -85,17 +83,68 @@ function mount() {
   };
 }
 
-test('a new-best message wakes the existing fluid loop without feeding invalid values into its simulation', () => {
+const stepUniforms = (h, material) => h.draws.filter(draw => draw.material === material).map(draw => draw.uniforms);
+
+test('a zero pressure start takes nine draws and clears only the screen', () => {
   const h = mount();
   try {
-    h.splatStack.current.push({ record: true });
-    h.frame();
-    assert.deepEqual(h.records, [{ width: 400, height: 800 }]);
-    assert.ok(h.wakes.count > 0);
-    assert.equal(h.draws.filter(draw => draw.material === 'splat').length, 0);
-    h.frame();
-    assert.equal(h.records.length, 1);
+    assert.ok(h.targets.every(target => !target.depthBuffer));
+    for (let frame = 0; frame < 3; frame += 1) {
+      const { read, write } = h.FBOs.pressure;
+      h.frame();
+      assert.equal(h.draws.length, 9);
+      assert.deepEqual(h.clears, [null]);
+      assert.equal(stepUniforms(h, 'clear').length, 0);
+      const solves = stepUniforms(h, 'pressure');
+      assert.deepEqual(solves.map(u => u.uFromZero), [true, false, false]);
+      assert.ok(solves.every(u => u.uDivergence === h.FBOs.divergence.texture));
+      assert.equal(solves[1].uPressure, write.texture);
+      assert.equal(solves[2].uPressure, read.texture);
+      assert.equal(stepUniforms(h, 'gradientSubstract')[0].uPressure, write.texture);
+    }
   } finally { h.dispose(); }
+});
+
+test('pressure decay and zero-iteration frames retain the explicit initialization pass', () => {
+  for (const [pressure, swirl] of [[0.25, 3], [0, 0]]) {
+    const h = mount({ pressure, swirl });
+    try {
+      const { read, write } = h.FBOs.pressure;
+      h.frame();
+      assert.equal(h.draws.length, 7 + swirl);
+      const [initial] = stepUniforms(h, 'clear');
+      assert.equal(initial.uClearValue, pressure);
+      assert.equal(initial.uTexture, read.texture);
+      const solves = stepUniforms(h, 'pressure');
+      assert.equal(solves.length, swirl);
+      assert.ok(solves.every(u => u.uFromZero === false));
+      assert.equal(stepUniforms(h, 'gradientSubstract')[0].uPressure, swirl ? read.texture : write.texture);
+    } finally { h.dispose(); }
+  }
+});
+
+test('a record drives the whole velocity and dye fields once without changing ordinary splats', () => {
+  const h = mount();
+  const target = new EventTarget();
+  const cleanup = listenForGameCelebration(target, h.splatStack, { width: 400, height: 800 });
+  try {
+    // The stack drains in reverse order. A normal pointer queued first
+    // should still use the ordinary brush immediately after the burst.
+    h.splatStack.current.push({ mouseX: 0.2, mouseY: 0.4, velocityX: 3, velocityY: -2 });
+    target.dispatchEvent(new Event(GAME_RECORD_EVENT));
+    h.frame(1 / 120);
+    assert.ok(h.wakes.count > 0);
+    const draws = stepUniforms(h, 'splat');
+    assert.deepEqual(draws.map(u => u.uRecordBurst), [false, false, false, false, true, true, false, false]);
+    const [velocity, dye] = draws.slice(4, 6);
+    assert.notEqual(velocity.uTarget, dye.uTarget);
+    assert.deepEqual(velocity.uPointer, [0.5, 0.5]);
+    assert.deepEqual(velocity.uColor, [52, 78, 10], 'outward motion, spin and full dye even at 120 Hz');
+    assert.deepEqual(dye.uColor, velocity.uColor);
+    assert.deepEqual(draws.at(-1).uColor, [3, -2, 5]);
+    h.frame();
+    assert.equal(stepUniforms(h, 'splat').length, 0, 'subsequent frames use normal fluid motion');
+  } finally { cleanup(); h.dispose(); }
 });
 
 for (const splatCount of [0, 1, 2]) {
@@ -143,8 +192,6 @@ test('reused splat vectors preserve each input and celebration radius at draw ti
 // The simulation was tuned per 60 Hz frame. Two 120 Hz frames must advance it
 // as far as one 60 Hz frame: the same total time step and the same total
 // dissipation, with a pointer stroke's dye spread across both frames.
-const stepUniforms = (h, material) => h.draws.filter(draw => draw.material === material).map(draw => draw.uniforms);
-
 test('one 60 Hz frame keeps the original step, dissipation and dye', () => {
   const h = mount();
   try {
