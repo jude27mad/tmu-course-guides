@@ -980,6 +980,27 @@ try {
           const words = [...document.querySelectorAll('[data-companion-statement] .word')];
           const opacity = words.reduce((sum, word) => sum + Number(getComputedStyle(word).opacity), 0) / words.length;
           return opacity > 0 && opacity < 0.8;
+        }).catch(async (error) => {
+          // This wait has timed out on the iPhone runner with nothing to say why. Report what the page held:
+          // no words, words still hidden, words already shown, or a statement that is not where the scroll left it.
+          const seen = await page.evaluate(() => {
+            const section = document.querySelector('[data-companion-statement]');
+            const box = section.getBoundingClientRect();
+            const documentMode = document.documentElement.dataset.scrollMode === 'document';
+            const scroller = documentMode ? document.scrollingElement : document.querySelector('main');
+            const pass = document.querySelector('[data-desk-course-link] [data-course-badge]');
+            return {
+              opacity: [...section.querySelectorAll('.word')].map((word) => Number(Number(getComputedStyle(word).opacity).toFixed(2))),
+              sectionTop: Math.round(box.top),
+              sectionHeight: Math.round(box.height),
+              viewport: innerHeight,
+              scroll: Math.round(scroller.scrollTop),
+              pageHeight: scroller.scrollHeight,
+              loading: !!document.querySelector('#loader[aria-hidden="false"]'),
+              pass: pass ? { rendered: pass.dataset.badgeRendered || '', pending: 'badgePending' in pass.dataset } : null,
+            };
+          }).catch((reason) => `the page could not be read: ${reason.message}`);
+          throw new Error(`${error.message.split('\n')[0]} The statement's words never showed their early opacity: ${JSON.stringify(seen)}`);
         });
         await page.locator('[data-companion-game] canvas').waitFor();
         assert.equal(await page.locator('[data-companion-game] canvas').count(), 1);

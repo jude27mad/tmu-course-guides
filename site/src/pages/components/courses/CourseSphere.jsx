@@ -18,18 +18,26 @@ import useStill from '@src/hooks/useStill';
 import useWebGL from '@src/hooks/useWebGL';
 
 // The Courses stage: React Bits' Infinite Menu, unchanged (components/courseSphere/InfiniteMenu.jsx), in a dark
-// rounded stage in either theme. Its sphere holds a card for every course of the degree, each course several times
-// over: a course with a guide is its record sleeve (sleeves.mjs), printed with its code, its name and its next
-// deadline, and a course still to come is a numbered test pressing. The menu shows the facing course's code and line
+// rounded stage in either theme. Its sphere holds one card for every course of the degree (the menu is given as many
+// tiles as there are courses, so no card repeats): a course with a guide is its record sleeve (sleeves.mjs), printed
+// with its code, its name and its next deadline, and a course still to come is a numbered test pressing. The menu
+// lays its tiles out in a spiral from the one that faces the front first, so the guides sit together at the front and
+// the courses to come follow in number order (sphereItems.mjs). The menu shows the facing course's code and line
 // itself, and a guide's button (or Enter) opens it. Everything the site needs is done here, around the menu.
 
 // How long the cards wait for their typefaces (asked for as the stage mounts, and preloaded by the page) before they
 // are printed in the stand-in face.
 const FONT_WAIT = 1200;
+// The menu's settings for a sphere of one tile to a course. With that few tiles the facing card's neighbours are
+// large, so the tiles are a little smaller than the menu's own (0.63) and the neighbours stay clear of the course's
+// code and line. The cards keep their colours all round the sphere, so a guide is told from a course to come at a
+// glance, and the sphere rests on the course it faces: left to turn by itself, it would walk off the guides and
+// through the courses to come.
+const TILE_SIZE = 0.5;
 // Survives navigation away from Courses. Storage stays idle until WebGL is available.
 const courseImages = createSleeveCache();
 
-function CourseSphere({ desk }) {
+function CourseSphere({ desk, onPresence }) {
   const webgl = useWebGL();
   const still = useStill();
   const { basePath } = useRouter();
@@ -52,6 +60,11 @@ function CourseSphere({ desk }) {
   const present = webgl !== false && !gone;
   const show = webgl === true && !gone;
   const ready = Boolean(desk?.ready);
+
+  // The page shows its list of guides only where the sphere is not on it.
+  useEffect(() => {
+    onPresence?.(present);
+  }, [present, onPresence]);
 
   // Read saved pictures in parallel with the typefaces and the Desk.
   useEffect(() => {
@@ -155,7 +168,18 @@ function CourseSphere({ desk }) {
         <div ref={stageRef} className={styles.stage} data-courses-window data-surface="dark" data-drawn={drawn ? '' : undefined} data-courses-facing={facingId ?? undefined}>
           <div ref={sphereRef} className={styles.sphere} data-courses-sphere>
             {mounted && (
-              <InfiniteMenu key={attempt} items={sphere.items} backgroundColor={TOKENS.ink} theme="dark" autoplay={still ? 0 : 3} intro={!still && attempt === 0} onActiveChange={onActiveChange} />
+              <InfiniteMenu
+                key={attempt}
+                items={sphere.items}
+                count={sphere.items.length}
+                tileSize={TILE_SIZE}
+                grayscale={false}
+                autoplay={0}
+                backgroundColor={TOKENS.ink}
+                theme="dark"
+                intro={!still && attempt === 0}
+                onActiveChange={onActiveChange}
+              />
             )}
           </div>
           {show && !mounted && <p className={styles.wait}>Loading the courses…</p>}

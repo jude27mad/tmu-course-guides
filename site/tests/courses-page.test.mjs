@@ -471,13 +471,15 @@ test("the stage's source keeps the print, the order and the menu's props as desc
   // The facing course is read from the index the menu reports and the items shown, as the menu reads its title.
   assert.match(stage, /const onActiveChange = useCallback\(\(item, index\) => setFacing\(index\), \[\]\);/);
   assert.match(stage, /const facingId = \(sphere && facing !== null && sphere\.ids\[facing\]\) \|\| null;/);
-  // The menu's props: the items, primitives, and a callback made once. The count stays at the menu's own.
-  const menu = stage.match(/<InfiniteMenu[^>]*\/>/)[0];
+  // The menu's props: the items, primitives, and a callback made once. One tile to a course, so no card repeats; the
+  // cards in colour all round; and no turning by itself, which would walk off the guides into the courses to come.
+  const menu = stage.match(/<InfiniteMenu[^>]*\/>/)[0].replace(/\s+/g, ' ');
   assert.equal(
     menu,
-    '<InfiniteMenu key={attempt} items={sphere.items} backgroundColor={TOKENS.ink} theme="dark" autoplay={still ? 0 : 3} intro={!still && attempt === 0} onActiveChange={onActiveChange} />',
+    '<InfiniteMenu key={attempt} items={sphere.items} count={sphere.items.length} tileSize={TILE_SIZE} grayscale={false} autoplay={0} backgroundColor={TOKENS.ink} theme="dark" intro={!still && attempt === 0} onActiveChange={onActiveChange} />',
   );
-  assert.doesNotMatch(stage, /onItemClick|count=|renderInfo/, 'only the guides have a button: the menu gives one to items with a link');
+  assert.match(stage, /^const TILE_SIZE = 0\.5;$/m);
+  assert.doesNotMatch(stage, /onItemClick|renderInfo/, 'only the guides have a button: the menu gives one to items with a link');
   // The typefaces are asked for as the stage mounts, and the page preloads their files.
   assert.match(stage, /useEffect\(\(\) => \{\s*if \(!present\) return undefined;[\s\S]*?loadSleeveFonts\(\)/);
   assert.match(
@@ -488,12 +490,27 @@ test("the stage's source keeps the print, the order and the menu's props as desc
   assert.match(stage, /\{show && !mounted && <p className=\{styles\.wait\}>Loading the courses…<\/p>\}/);
 });
 
-test('the Courses page is its title, the sphere and the plain list of guides', async () => {
+test('the Courses page is its title and the sphere, and the plain list of guides only where the sphere is not', async () => {
   const page = await read('../src/pages/courses/index.page.jsx');
   assert.match(page, /title: 'Courses \| TMU Course Guides',/);
-  assert.match(page, /<h1 className=\{clsx\(styles\.title, 'h1'\)\}>All Courses<\/h1>\s*<\/section>\s*<CourseSphere desk=\{desk\} \/>\s*<CourseList desk=\{desk\} \/>/);
+  assert.match(page, /const \[sphere, setSphere\] = useState\(true\);/);
+  assert.match(
+    page,
+    /<h1 className=\{clsx\(styles\.title, 'h1'\)\}>All Courses<\/h1>\s*<\/section>\s*<CourseSphere desk=\{desk\} onPresence=\{setSphere\} \/>\s*<CourseList desk=\{desk\} standIn=\{!sphere\} \/>/,
+  );
+  // The stage says whether it is on the page, and the list is shown in its place only when it is not.
+  const stage = await read('../src/pages/components/courses/CourseSphere.jsx');
+  assert.match(stage, /useEffect\(\(\) => \{\s*onPresence\?\.\(present\);\s*\}, \[present, onPresence\]\);/);
+  const listStyles = await read('../src/pages/components/courses/styles/courseList.module.scss');
+  assert.match(
+    listStyles,
+    /@media screen \{\s*:global\(html\.js\) &:not\(\[data-stand-in\]\):not\(:focus-within\) \{\s*position: absolute;\s*width: 1px;\s*height: 1px;[\s\S]*?clip: rect\(0, 0, 0, 0\);/,
+    'with the sphere on the page the list is kept for screen readers and for a keyboard that tabs into it, not shown twice',
+  );
 
   const list = await read('../src/pages/components/courses/CourseList.jsx');
+  assert.match(list, /function CourseList\(\{ desk, standIn = false \}\) \{/);
+  assert.match(list, /aria-labelledby="courses-list-heading" data-stand-in=\{standIn \? '' : undefined\}>/);
   assert.match(list, /\{COURSES\.map\(\(course\) => \(\s*<li key=\{course\.id\}[^>]*>\s*<Link className=\{styles\.link\} href=\{course\.href\} scroll=\{false\} aria-label=\{course\.ariaLabel\}>/);
   assert.match(list, /const toCome = DEGREE_COURSES - COURSES\.length;/);
   assert.doesNotMatch(list, /useWebGL|CourseBadge|<canvas/, 'the list needs no 3D');
@@ -504,7 +521,7 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
   assert.match(stage, /const present = webgl !== false && !gone;\s*const show = webgl === true && !gone;/);
   assert.match(stage, /if \(!present\) return null;/, 'no WebGL, or a sphere lost twice: the list is the page');
   assert.match(stage, /const mounted = show && Boolean\(sphere\);/, 'no canvas in the exported page, before WebGL is known, or before the cards are printed');
-  assert.match(stage, /\{mounted && \(\s*<InfiniteMenu /);
+  assert.match(stage, /\{mounted && \(\s*<InfiniteMenu\s/);
   // The menu shows the facing course itself: no panel of the site's beside it.
   assert.doesNotMatch(stage, /ButtonLink|kickerFor|styles\.(facing|detail|sizers)|CourseBadge|useMediaQuery/);
   ['data-courses-stage=', 'data-courses-window', 'data-courses-sphere', 'data-courses-facing=', 'data-drawn=', 'data-surface="dark"'].forEach((attribute) =>
@@ -745,13 +762,14 @@ test('a lost sphere is given one new canvas facing the same course, a second los
   );
   assert.match(stage, /facingRef\.current = facingId;/);
   assert.match(stage, /\}, \[mounted, attempt\]\);/);
-  assert.match(stage, /<InfiniteMenu key=\{attempt\} /, 'a new menu, with a new canvas');
+  assert.match(stage, /<InfiniteMenu\s+key=\{attempt\}\s/, 'a new menu, with a new canvas');
   assert.match(stage, /intro=\{!still && attempt === 0\}/);
 });
 
-test('with motion paused the sphere neither spins in nor turns by itself', async () => {
+test('the sphere never turns by itself, and with motion paused it does not spin in either', async () => {
   const stage = await read('../src/pages/components/courses/CourseSphere.jsx');
   assert.match(stage, /const still = useStill\(\);/);
-  assert.match(stage, /autoplay=\{still \? 0 : 3\} intro=\{!still && attempt === 0\}/);
-  assert.match(stage, /backgroundColor=\{TOKENS\.ink\} theme="dark"/);
+  assert.match(stage, /autoplay=\{0\}/, 'it rests on the course it faces');
+  assert.match(stage, /intro=\{!still && attempt === 0\}/);
+  assert.match(stage, /backgroundColor=\{TOKENS\.ink\}\s+theme="dark"/);
 });

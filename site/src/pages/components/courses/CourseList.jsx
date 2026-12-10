@@ -7,11 +7,12 @@ import { kickerFor } from '@src/pages/components/courses/kicker.mjs';
 import styles from '@src/pages/components/courses/styles/courseList.module.scss';
 
 // Every guide as a plain link, in course order. This is the Courses page in the exported HTML, without script and
-// where the sphere cannot be drawn; under the sphere it is the same courses to read down.
-function CourseList({ desk }) {
+// where the sphere cannot be drawn (standIn). Where the sphere is on the page the list is not shown a second time:
+// it stays for screen readers and comes into view for a keyboard that tabs into it (courseList.module.scss).
+function CourseList({ desk, standIn = false }) {
   const toCome = DEGREE_COURSES - COURSES.length;
   return (
-    <section className={clsx(styles.root, 'layout-block-inner')} aria-labelledby="courses-list-heading">
+    <section className={clsx(styles.root, 'layout-block-inner')} aria-labelledby="courses-list-heading" data-stand-in={standIn ? '' : undefined}>
       <h2 id="courses-list-heading" className={styles.heading}>
         Guides
       </h2>
