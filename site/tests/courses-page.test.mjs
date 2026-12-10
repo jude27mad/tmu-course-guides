@@ -19,7 +19,7 @@ import {
 } from '../src/components/courseSphere/sleeves.mjs';
 import { FLUID_HUSH, claimCanvasTouches, claimSphereTouch, hushFluidOver, isSphereTouch, watchTurns } from '../src/components/courseSphere/sphereTouch.mjs';
 import { RETRY_MS, watchSphereContext } from '../src/components/courseSphere/sphereContext.mjs';
-import { SEPARATOR, TO_COME_LINE, dueWords, guideLine, needsPrint, nextDate, sphereItems } from '../src/pages/components/courses/sphereItems.mjs';
+import { SEPARATOR, TO_COME_LINE, dueWords, guideLine, needsPrint, nextDate, sphereItems, tileOrder, tilePlaces } from '../src/pages/components/courses/sphereItems.mjs';
 import { NO_DEADLINES, kickerFor } from '../src/pages/components/courses/kicker.mjs';
 import { createTouchScrollFilter } from '../src/utils/touch-scroll.mjs';
 
@@ -359,45 +359,127 @@ test('the cards wait for their faces where a document can load them, and never h
 
 // ---------- the items ----------
 
-test('the items: the first course first, each guide linked under the basePath, the courses to come with no link', () => {
+// The angle between two tiles, in degrees, and a tile's nearest tiles, nearest first.
+const apart = (a, b) => (Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180) / Math.PI;
+const nearestTo = (places, tile) =>
+  places
+    .map((_, index) => index)
+    .filter((index) => index !== tile)
+    .sort((a, b) => apart(places[tile], places[a]) - apart(places[tile], places[b]));
+
+test("the tiles are the menu's own, and the cards take them front first, each course to come beside the one before", async () => {
+  // The menu's sphere(count), as published: the places here are that spiral, tile for tile.
+  const menu = await read('../src/components/courseSphere/InfiniteMenu.jsx');
+  assert.ok(
+    menu.includes(
+      [
+        'const sphere = count => {',
+        '  const golden = Math.PI * (3 - Math.sqrt(5));',
+        '  return Array.from({ length: count }, (_, i) => {',
+        '    const y = 1 - (2 * (i + 0.5)) / count;',
+        '    const ring = Math.sqrt(1 - y * y);',
+        '    return [Math.cos(golden * i) * ring, y, Math.sin(golden * i) * ring];',
+        '  });',
+        '};',
+      ].join('\n'),
+    ),
+  );
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const places = tilePlaces(DEGREE_COURSES);
+  assert.equal(places.length, DEGREE_COURSES);
+  places.forEach(([x, y, z], i) => {
+    const height = 1 - (2 * (i + 0.5)) / DEGREE_COURSES;
+    const ring = Math.sqrt(1 - height * height);
+    assert.deepEqual([x, y, z], [Math.cos(golden * i) * ring, height, Math.sin(golden * i) * ring]);
+  });
+  // Along the spiral itself a tile is far from the one before it, which is why the cards are not given out that way.
+  assert.ok(apart(places[10], places[11]) > 60);
+
+  // Every number of guides the degree can have: each tile is taken once, the guides take the front tile and the
+  // tiles nearest it, and each course to come is one of the nearest tiles to the one before.
+  for (let guides = 1; guides <= DEGREE_COURSES; guides += 1) {
+    const order = tileOrder(DEGREE_COURSES, guides);
+    assert.deepEqual(
+      [...order].sort((a, b) => a - b),
+      places.map((_, index) => index),
+      `${guides} guides: every tile once`,
+    );
+    assert.equal(order[0], 0, 'the menu turns tile 0 to the front');
+    const front = order.slice(0, guides);
+    const round = nearestTo(places, 0).slice(0, guides - 1);
+    assert.deepEqual(new Set(front), new Set([0, ...round]), `${guides} guides: together at the front`);
+    const sorted = [...front].sort((a, b) => a - b);
+    assert.deepEqual(front, sorted, `${guides} guides: in the order of the tiles`);
+    const walk = order.slice(guides);
+    walk.slice(1).forEach((tile, k) => {
+      assert.ok(nearestTo(places, walk[k]).slice(0, 8).includes(tile), `${guides} guides: tile ${tile} is beside tile ${walk[k]}`);
+      assert.ok(apart(places[walk[k]], places[tile]) < 56, `${guides} guides: tile ${tile} is close to tile ${walk[k]}`);
+    });
+  }
+  // With the five guides so far: they are the facing tile and the four round it, all within a tile's reach of the
+  // front, and the forty to come run on within the six nearest tiles of one another.
+  const now = tileOrder(DEGREE_COURSES, COURSES.length);
+  if (COURSES.length === 5) {
+    assert.deepEqual(now.slice(0, 5), [0, 1, 2, 3, 5]);
+    now.slice(1, 5).forEach((tile) => assert.ok(apart(places[0], places[tile]) < 32, `tile ${tile}`));
+    const walk = now.slice(5);
+    assert.deepEqual(walk.slice(0, 11), [4, 12, 20, 28, 36, 44, 41, 33, 25, 17, 9], 'down one arm of the spiral and up the one beside it');
+    walk.slice(1).forEach((tile, k) => assert.ok(nearestTo(places, walk[k]).slice(0, 6).includes(tile), `tile ${tile} after tile ${walk[k]}`));
+  }
+  // Nothing to place, and a sphere of guides alone.
+  assert.deepEqual(tileOrder(0), []);
+  assert.deepEqual(tileOrder(1), [0]);
+  assert.deepEqual(tileOrder(5, 5), [0, 1, 2, 3, 4]);
+});
+
+test('the items: the first course at the front, each guide linked under the basePath, the courses to come in number order with no link', () => {
   const words = ['Wed Sep 16', '', 'Date pending', 'Week of Dec 7', 'No date'];
   const dates = COURSES.map((_, index) => words[index % words.length]);
   const images = Array.from({ length: DEGREE_COURSES }, (_, index) => `data:image/png;base64,card-${index + 1}`);
   const lead = COURSES.at(-1);
+  const order = tileOrder(DEGREE_COURSES, COURSES.length);
+  const front = order.slice(0, COURSES.length);
+  const rest = order.slice(COURSES.length);
   const { items, ids } = sphereItems({ courses: COURSES, dates, images, first: lead.id, basePath: '/tmu-course-guides/next', total: DEGREE_COURSES });
   assert.equal(items.length, DEGREE_COURSES);
   assert.equal(ids.length, DEGREE_COURSES);
+  assert.equal(new Set(ids).size, DEGREE_COURSES, 'one tile to a course: no card twice');
   assert.equal(ids[0], lead.id, 'the menu turns its first item to the front first');
   assert.deepEqual(
-    ids.slice(1, COURSES.length),
+    front.slice(1).map((tile) => ids[tile]),
     COURSE_IDS.filter((id) => id !== lead.id),
+    'the other guides in course order, on the tiles round it',
   );
-  ids.slice(0, COURSES.length).forEach((id, k) => {
-    const index = COURSE_IDS.indexOf(id);
+  front.forEach((tile) => {
+    const index = COURSE_IDS.indexOf(ids[tile]);
     const course = COURSES[index];
-    assert.deepEqual(items[k], {
+    assert.deepEqual(items[tile], {
       image: images[index],
       title: course.code,
       description: `${dueWords(dates[index])}${SEPARATOR}${course.name}`,
       link: `/tmu-course-guides/next${course.href}`,
     });
-    assert.match(items[k].link, /^\/tmu-course-guides\/next\/[a-z0-9]+\/$/);
+    assert.match(items[tile].link, /^\/tmu-course-guides\/next\/[a-z0-9]+\/$/);
   });
-  items.slice(COURSES.length).forEach((item, k) => {
+  rest.forEach((tile, k) => {
     const n = COURSES.length + 1 + k;
-    assert.equal(ids[COURSES.length + k], `course-${n}`);
-    assert.deepEqual(item, { image: images[n - 1], title: `Course ${n}`, description: TO_COME_LINE });
-    assert.equal('link' in item, false, 'no link, so the menu gives it no button');
+    assert.equal(ids[tile], `course-${n}`, 'the courses to come in number order along the tiles');
+    assert.deepEqual(items[tile], { image: images[n - 1], title: `Course ${n}`, description: TO_COME_LINE });
+    assert.equal('link' in items[tile], false, 'no link, so the menu gives it no button');
   });
-  // A course to come can go first too (the one facing when the sphere was given a new canvas); the rest keep order.
+  // A course to come can face the front too (the one facing when the sphere was given a new canvas): it changes
+  // places with the guide on the front tile, and every other card stays where it was.
+  const plainOrder = sphereItems({ courses: COURSES, images, total: DEGREE_COURSES });
   const kept = sphereItems({ courses: COURSES, images, first: 'course-14', total: DEGREE_COURSES });
+  const was = plainOrder.ids.indexOf('course-14');
+  assert.ok(was > 0);
   assert.equal(kept.ids[0], 'course-14');
   assert.equal(kept.items[0].title, 'Course 14');
   assert.equal(kept.items[0].image, images[13]);
-  assert.deepEqual(
-    kept.ids.slice(1),
-    [...COURSE_IDS, ...Array.from({ length: DEGREE_COURSES - COURSES.length }, (_, k) => `course-${COURSES.length + 1 + k}`)].filter((id) => id !== 'course-14'),
-  );
+  assert.equal(kept.ids[was], COURSES[0].id);
+  kept.ids.forEach((id, tile) => {
+    if (tile !== 0 && tile !== was) assert.equal(id, plainOrder.ids[tile]);
+  });
   // Without a basePath the links are the routes; no first course, or one that is not on the sphere, leaves the order.
   [null, 'nope', COURSES[0].id].forEach((first) => {
     const plain = sphereItems({ courses: COURSES, first });
@@ -476,9 +558,11 @@ test("the stage's source keeps the print, the order and the menu's props as desc
   const menu = stage.match(/<InfiniteMenu[^>]*\/>/)[0].replace(/\s+/g, ' ');
   assert.equal(
     menu,
-    '<InfiniteMenu key={attempt} items={sphere.items} count={sphere.items.length} tileSize={TILE_SIZE} grayscale={false} autoplay={0} backgroundColor={TOKENS.ink} theme="dark" intro={!still && attempt === 0} onActiveChange={onActiveChange} />',
+    '<InfiniteMenu key={attempt} items={sphere.items} count={sphere.items.length} tileSize={TILE_SIZE} zoom={ZOOM} pullBack={PULL_BACK} dim={DIM} grayscale={false} autoplay={0} backgroundColor={TOKENS.ink} theme="dark" intro={!still && attempt === 0} onActiveChange={onActiveChange} />',
   );
-  assert.match(stage, /^const TILE_SIZE = 0\.5;$/m);
+  // It rests far enough back, on tiles large enough, that the guides round the facing one are in view and can be
+  // tapped: the plain list is out of sight while the sphere is on the page.
+  assert.match(stage, /^const ZOOM = 0\.8;\nconst TILE_SIZE = 0\.75;\nconst PULL_BACK = 0\.5;\nconst DIM = 0\.3;$/m);
   assert.doesNotMatch(stage, /onItemClick|renderInfo/, 'only the guides have a button: the menu gives one to items with a link');
   // The typefaces are asked for as the stage mounts, and the page preloads their files.
   assert.match(stage, /useEffect\(\(\) => \{\s*if \(!present\) return undefined;[\s\S]*?loadSleeveFonts\(\)/);
@@ -539,10 +623,17 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
   assert.ok(styles.includes(room('vh')) && styles.includes(room('svh')));
   assert.match(
     styles,
-    /\.stage \{\s*--courses-title-line: 8\.04vw;[^}]*height: min\(78vh, 720px, var\(--courses-room\)\);\s*min-height: min\(460px, calc\(100vh - 96px\)\);\s*overflow: hidden;\s*border: 1px solid transparent;\s*border-radius: 22px;\s*background-color: var\(--black\);/,
+    /\.stage \{\s*--courses-room: [^;]+;\s*position: relative;\s*height: min\(78vh, 720px, var\(--courses-room\)\);\s*min-height: min\(460px, calc\(100vh - 96px\)\);\s*overflow: hidden;\s*border: 1px solid transparent;\s*border-radius: 22px;\s*background-color: var\(--black\);/,
   );
   assert.match(styles, /@supports \(height: 100svh\) \{\s*--courses-room: [^;]+;\s*height: min\(78svh, 720px, var\(--courses-room\)\);\s*min-height: min\(460px, calc\(100svh - 96px\)\);/);
-  assert.match(styles, /@include mobile \{\s*--courses-title-line: 12\.22vw;/);
+  // The title's line is the section's, for the stage's room and for the section's own height: with the list out of
+  // sight nothing follows the stage, so the section runs half a column gap past the fold and the page's closing
+  // statement (and the game it starts once it is on screen) begins below the screen.
+  assert.match(styles, /\.root \{\s*(?:\/\/[^\n]*\n\s*)*--courses-title-line: 8\.04vw;/);
+  assert.match(styles, /\.root \{[\s\S]*?@include mobile \{\s*--courses-title-line: 12\.22vw;\s*\}/);
+  const tall = (unit) => `min-height: calc(100${unit} - var(--navigation-extra-height, 0px) - 4.5 * var(--layout-columns-gap) - var(--courses-title-line));`;
+  assert.ok(styles.includes(tall('vh')) && styles.includes(`@supports (height: 100svh) {\n    ${tall('svh')}`));
+  assert.equal(styles.match(/--courses-title-line: /g).length, 2, 'set once, on the section, and once more for phones');
   // The title's line is the .h1's: 6.7vw at 120%, and 9.4vw at 130% on phones.
   assert.match(await read('../src/styles/fontStyle.scss'), /\.h1 \{\s*font-size: 6\.7vw;\s*line-height: 120%;\s*font-weight: 400;\s*@include mobile \{\s*font-size: 9\.4vw;\s*line-height: 130%;/);
   assert.match(await read('../src/pages/courses/courses.module.scss'), /padding-top: calc\(var\(--layout-columns-gap\) \* 4\);\s*padding-bottom: calc\(var\(--layout-columns-gap\) \* 1\);/);

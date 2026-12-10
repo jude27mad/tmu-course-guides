@@ -20,20 +20,25 @@ import useWebGL from '@src/hooks/useWebGL';
 // The Courses stage: React Bits' Infinite Menu, unchanged (components/courseSphere/InfiniteMenu.jsx), in a dark
 // rounded stage in either theme. Its sphere holds one card for every course of the degree (the menu is given as many
 // tiles as there are courses, so no card repeats): a course with a guide is its record sleeve (sleeves.mjs), printed
-// with its code, its name and its next deadline, and a course still to come is a numbered test pressing. The menu
-// lays its tiles out in a spiral from the one that faces the front first, so the guides sit together at the front and
-// the courses to come follow in number order (sphereItems.mjs). The menu shows the facing course's code and line
-// itself, and a guide's button (or Enter) opens it. Everything the site needs is done here, around the menu.
+// with its code, its name and its next deadline, and a course still to come is a numbered test pressing. The guides
+// sit together on the tiles at the front, all of them in view as the page opens, and the courses to come run on from
+// them in number order, each beside the one before it (sphereItems.mjs). The menu shows the facing course's code and
+// line itself, a tap on any card turns the sphere to it, and a guide's button (or Enter) opens it. Everything the
+// site needs is done here, around the menu.
 
 // How long the cards wait for their typefaces (asked for as the stage mounts, and preloaded by the page) before they
 // are printed in the stand-in face.
 const FONT_WAIT = 1200;
-// The menu's settings for a sphere of one tile to a course. With that few tiles the facing card's neighbours are
-// large, so the tiles are a little smaller than the menu's own (0.63) and the neighbours stay clear of the course's
-// code and line. The cards keep their colours all round the sphere, so a guide is told from a course to come at a
-// glance, and the sphere rests on the course it faces: left to turn by itself, it would walk off the guides and
-// through the courses to come.
-const TILE_SIZE = 0.5;
+// The menu's settings for a sphere of one tile to a course. It rests further back than the menu's own view (zoom
+// 1.65) so the facing guide's neighbours, the other guides, are in view around it and can be tapped, and its tiles
+// are larger than the menu's own (0.63) so they read at that distance without touching. The cards keep their colours
+// all round the sphere and are dimmed only a little, so a guide is told from a course to come at a glance. The sphere
+// draws back less than the menu's own while it is turned, so the numbers stay readable, and it rests on the course it
+// faces: left to turn by itself, it would walk off the guides and through the courses to come.
+const ZOOM = 0.8;
+const TILE_SIZE = 0.75;
+const PULL_BACK = 0.5;
+const DIM = 0.3;
 // Survives navigation away from Courses. Storage stays idle until WebGL is available.
 const courseImages = createSleeveCache();
 
@@ -173,6 +178,9 @@ function CourseSphere({ desk, onPresence }) {
                 items={sphere.items}
                 count={sphere.items.length}
                 tileSize={TILE_SIZE}
+                zoom={ZOOM}
+                pullBack={PULL_BACK}
+                dim={DIM}
                 grayscale={false}
                 autoplay={0}
                 backgroundColor={TOKENS.ink}

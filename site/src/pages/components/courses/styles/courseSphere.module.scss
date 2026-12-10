@@ -6,12 +6,25 @@
 // global and imported by _app). The stage sits on the paper.
 
 .root {
+  // The title's line above the stage: the .h1 scale, 6.7vw at 120% and 9.4vw at 130% on phones (styles/fontStyle.scss).
+  --courses-title-line: 8.04vw;
   position: relative;
   display: block;
   width: 100%;
+  // The stage stops a column gap above the fold (.stage), or sooner where its height is capped. Nothing else is
+  // under it now that the list is out of sight, so the section itself runs half a gap past the fold: the page's
+  // closing statement, and the game it starts when it comes on screen, begin below the screen and not in its last
+  // strip.
+  min-height: calc(100vh - var(--navigation-extra-height, 0px) - 4.5 * var(--layout-columns-gap) - var(--courses-title-line));
   padding-top: 0;
   padding-bottom: 0;
   background-color: var(--white);
+  @supports (height: 100svh) {
+    min-height: calc(100svh - var(--navigation-extra-height, 0px) - 4.5 * var(--layout-columns-gap) - var(--courses-title-line));
+  }
+  @include mobile {
+    --courses-title-line: 12.22vw;
+  }
 
   // The exported page has no sphere: its list of guides is the page. Where the script runs, the stage's room is
   // kept until it is known whether the sphere can be drawn.
@@ -28,11 +41,10 @@
 
 // The stage fills the room under the page's title and stops one column gap above the fold, so its foot and its
 // rounded corners show at rest. The title block above it is the header's extra height, five column gaps and the
-// title's line (courses.module.scss; the .h1 scale, 6.7vw at 120% and 9.4vw at 130% on phones, in
-// styles/fontStyle.scss). The stage is never taller than 720 px or 78% of the screen, nor shorter than 460 px, but
-// on a screen too short for that (a phone held sideways) it leaves 96 px of the page to touch and scroll by.
+// title's line (courses.module.scss; --courses-title-line, on the section). The stage is never taller than 720 px or
+// 78% of the screen, nor shorter than 460 px, but on a screen too short for that (a phone held sideways) it leaves
+// 96 px of the page to touch and scroll by.
 .stage {
-  --courses-title-line: 8.04vw;
   --courses-room: calc(100vh - var(--navigation-extra-height, 0px) - 6 * var(--layout-columns-gap) - var(--courses-title-line));
   position: relative;
   height: min(78vh, 720px, var(--courses-room));
@@ -48,7 +60,6 @@
     min-height: min(460px, calc(100svh - 96px));
   }
   @include mobile {
-    --courses-title-line: 12.22vw;
     border-radius: 16px;
   }
   // Dark mode: the stage is the page's ink, so it is edged, like every window.

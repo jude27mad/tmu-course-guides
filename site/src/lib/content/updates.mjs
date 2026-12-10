@@ -156,7 +156,7 @@ export const WEBSITE_UPDATES = [
   "id": "2026-12-10-courses-sphere-each-course-once",
   "date": "December 10, 2026",
   "title": "A tidier Courses page",
-  "text": "The Courses sphere now shows each course once. The five guides sit together at the front in their own colours, and the courses still to come follow in number order in grey. The sphere stays on the course you are looking at instead of turning by itself, and the list under it no longer repeats the same courses.",
+  "text": "The Courses sphere now shows each course once. The five guides sit together at the front in their own colours, all in view when the page opens, and you can tap any of them to bring it forward. The courses still to come follow in number order in grey. The sphere stays on the course you are looking at instead of turning by itself, and the list under it no longer repeats the same courses.",
   "items": []
  },
  {
