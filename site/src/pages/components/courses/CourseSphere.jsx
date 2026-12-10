@@ -1,7 +1,8 @@
 /* eslint-disable import/extensions */
 import { COURSES, DEGREE_COURSES } from '@src/lib';
 import { claimCanvasTouches, hushFluidOver, watchTurns } from '@src/components/courseSphere/sphereTouch.mjs';
-import { SLEEVE_FONT_FILES, degreeSleeves, loadSleeveFonts, sleeveImages } from '@src/components/courseSphere/sleeves.mjs';
+import { SLEEVE_FONT_FILES, degreeSleeves, loadSleeveFonts } from '@src/components/courseSphere/sleeves.mjs';
+import createSleeveCache from '@src/components/courseSphere/sleeveCache.mjs';
 import { needsPrint, nextDate, sphereItems } from '@src/pages/components/courses/sphereItems.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -25,6 +26,8 @@ import useWebGL from '@src/hooks/useWebGL';
 // How long the cards wait for their typefaces (asked for as the stage mounts, and preloaded by the page) before they
 // are printed in the stand-in face.
 const FONT_WAIT = 1200;
+// Survives navigation away from Courses. No storage access until the first print.
+const courseImages = createSleeveCache();
 
 function CourseSphere({ desk }) {
   const webgl = useWebGL();
@@ -76,7 +79,7 @@ function CourseSphere({ desk }) {
   useEffect(() => {
     if (!show || !ready || !printable || !needsPrint(print, { dates, faces, touched: turnedRef.current })) return undefined;
     let live = true;
-    sleeveImages(degreeSleeves(COURSES, dates.split('\n'), DEGREE_COURSES)).then(
+    courseImages(degreeSleeves(COURSES, dates.split('\n'), DEGREE_COURSES), faces).then(
       (images) => {
         if (live && needsPrint(print, { dates, faces, touched: turnedRef.current })) setPrint({ dates, faces, images });
       },

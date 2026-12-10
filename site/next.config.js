@@ -1,4 +1,18 @@
-/** @type {import('next').NextConfig} */
+const { createHash } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+// Keep saved sphere cards across unrelated releases. Changes to the drawing code,
+// inks or typefaces invalidate the artwork even when the printed text is unchanged.
+const artwork = createHash('sha256');
+[
+  'src/components/courseSphere/sleeves.mjs',
+  'src/lib/courseInks.mjs',
+  'src/styles/fonts.scss',
+  'public/fonts/Inter-Bold.woff2',
+  'public/fonts/InterDisplay-SemiBold.woff2',
+  'public/fonts/InterDisplay-ExtraBold.woff2',
+].forEach((file) => artwork.update(readFileSync(join(__dirname, file))));
 
 // Static export for GitHub Pages. The site is served from a sub-path of the
 // Pages project, so every route and asset URL carries a basePath. The published
@@ -9,6 +23,7 @@
 const rawBasePath = process.env.SITE_BASE_PATH ?? process.env.NEXT_PUBLIC_BASE_PATH ?? '/tmu-course-guides/next';
 const basePath = rawBasePath === '/' ? '' : rawBasePath.replace(/\/+$/, '');
 
+/** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'export',
   basePath,
@@ -19,6 +34,7 @@ const nextConfig = {
     // Read by src/utils/basePath.js for files in public/ (images, models,
     // HDRs, fonts referenced from JS) that Next does not prefix by itself.
     NEXT_PUBLIC_BASE_PATH: basePath,
+    NEXT_PUBLIC_SLEEVE_ART: artwork.digest('hex').slice(0, 16),
   },
   sassOptions: {
     // Lets SCSS reach files in public/ under the basePath: url('#{$base-path}/fonts/x.woff2').
