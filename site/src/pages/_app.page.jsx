@@ -5,7 +5,7 @@ import '@src/styles/global.css';
 // React Bits' Infinite Menu's stylesheet (the Courses sphere), global CSS, which the pages router takes only here.
 import '@src/components/courseSphere/InfiniteMenu.css';
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import dynamic from 'next/dynamic';
 import BadgeBoundary from '@src/components/courseBadge/BadgeBoundary';
@@ -58,6 +58,13 @@ if (typeof window !== 'undefined') {
 }
 
 const BadgeWorld = dynamic(() => import('@src/components/courseBadge/BadgeScene').then((module) => module.BadgeWorld), { ssr: false });
+
+// Mounting the dynamic component itself requests Rapier. Keep that download
+// off pages with no pass and off the Desk until its pass approaches the screen.
+function BadgeLayer({ registry }) {
+  const needed = useSyncExternalStore(registry.subscribe, () => registry.getState().entries.length > 0);
+  return needed ? <BadgeWorld registry={registry} /> : null;
+}
 
 // The 3D layer (three, R3F, drei, postprocessing) loads after the page is usable instead of in the first
 // bundle every route downloads and runs. Each canvas already mounts after hydration (WebGLGate), and what
@@ -324,7 +331,7 @@ function MyApp({ Component, pageProps, router }) {
               re-render (dpr, colour space) would hold every update of the page. */}
           <BadgeBoundary registry={badgeRegistry} route={badgeRoute}>
             <Suspense fallback={null}>
-              <BadgeWorld registry={badgeRegistry} />
+              <BadgeLayer registry={badgeRegistry} />
               <View.Port />
             </Suspense>
           </BadgeBoundary>

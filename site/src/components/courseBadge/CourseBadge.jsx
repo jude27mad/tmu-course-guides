@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import useMediaQuery from '@src/hooks/useMediaQuery';
 import useWebGL from '@src/hooks/useWebGL';
+import { nativeIOSScroll } from '@src/utils/scrollRoot';
 import { useBadgeRegistry } from './BadgeProvider';
 import StaticPass from './StaticPass';
 import { rimTexels } from './badgeRim.mjs';
@@ -15,10 +16,30 @@ import styles from './badge.module.scss';
 // a pale box popping in each window of a page that had just arrived.
 const DRAW_GRACE_MS = 2500;
 
-export default function CourseBadge({ instanceId, courseId, motionGroup, next, ready = true, className }) {
+export default function CourseBadge({ instanceId, courseId, motionGroup, next, ready = true, defer = false, className }) {
   const registry = useBadgeRegistry();
   const root = useRef();
   const course = getCourse(courseId);
+  // The Desk pass sits below the weekly agenda. Warm up its 3D scene
+  // shortly before it scrolls in, then keep the same rig on return visits.
+  // A course header registers immediately, as does a browser without IO.
+  const [near, setNear] = useState(!defer);
+  useEffect(() => {
+    if (near) return undefined;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNear(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
+      },
+      { root: nativeIOSScroll() ? null : root.current.closest('main'), rootMargin: '400px 0px' },
+    );
+    observer.observe(root.current);
+    return () => observer.disconnect();
+  }, [near]);
+
   // null during the server render and hydration: the card shows, as it must
   // without JavaScript. false (no WebGL, or the 3D layer failed): it shows at once.
   const webgl = useWebGL();
@@ -27,9 +48,10 @@ export default function CourseBadge({ instanceId, courseId, motionGroup, next, r
   const [waitedFor, setWaitedFor] = useState(null);
   const waiting = waitedFor !== courseId;
   useEffect(() => {
+    if (!near) return undefined;
     const timer = setTimeout(() => setWaitedFor(courseId), DRAW_GRACE_MS);
     return () => clearTimeout(timer);
-  }, [courseId]);
+  }, [courseId, near]);
   // The pass is printed as its course's record sleeve (badgeLook, from lib/courseInks.mjs). Dark mode prints a light
   // rim round the card and along the strap, about a screen pixel wide at the size this badge is shown, so its width in
   // texels follows the element's size (badgeRim.mjs).
@@ -61,13 +83,21 @@ export default function CourseBadge({ instanceId, courseId, motionGroup, next, r
   );
 
   useEffect(() => {
+    if (!near) return undefined;
     registry.register(instanceId, { element: root.current, motionGroup });
     return () => registry.unregister(instanceId);
-  }, [registry, instanceId, motionGroup]);
-
-  useEffect(() => registry.update(instanceId, { courseId, look }), [registry, instanceId, motionGroup, courseId, look]);
+  }, [registry, instanceId, motionGroup, near]);
 
   useEffect(() => {
+    if (near) registry.update(instanceId, { courseId, look });
+  }, [registry, instanceId, motionGroup, courseId, look, near]);
+
+  useEffect(() => {
+    if (!near) return undefined;
+    if (typeof IntersectionObserver === 'undefined') {
+      registry.update(instanceId, { visible: true, swing: true });
+      return undefined;
+    }
     let intersecting = false;
     let swing = false;
     const update = () => registry.update(instanceId, { visible: intersecting && !document.hidden, swing });
@@ -85,7 +115,7 @@ export default function CourseBadge({ instanceId, courseId, motionGroup, next, r
       observer.disconnect();
       document.removeEventListener('visibilitychange', update);
     };
-  }, [registry, instanceId, motionGroup]);
+  }, [registry, instanceId, motionGroup, near]);
 
   return (
     <div ref={root} className={clsx(styles.root, className)} data-course-badge={courseId} data-badge-instance={instanceId} data-badge-pending={webgl && waiting ? '' : undefined} aria-hidden="true">

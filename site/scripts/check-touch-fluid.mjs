@@ -275,11 +275,21 @@ async function assertDeskPalette(page) {
   return { ...shown, colours };
 }
 
-function assertFluidSwipe(trace) {
+function assertGesture(trace) {
   const moves = trace.after.events.filter(event => event.type === 'pointermove');
   assert.ok(moves.length >= 8, `too few movement samples: ${JSON.stringify(trace)}`);
   assert.equal(trace.after.events.some(event => event.type === 'pointercancel'), false, JSON.stringify(trace));
   assert.ok(trace.after.events.some(event => event.type === 'pointerup'), 'gesture did not finish normally');
+}
+
+function assertSphereSwipe(trace) {
+  assertGesture(trace);
+  assert.equal(trace.after.fluid, true, 'the hidden trail must stay mounted');
+  assert.equal(trace.after.splats.length, 0, 'sphere drags must not feed the invisible trail');
+}
+
+function assertFluidSwipe(trace) {
+  assertGesture(trace);
   assert.ok(trace.after.draws > trace.before.draws, 'fluid did not render during the swipe');
 }
 
@@ -492,8 +502,11 @@ try {
       await check(`${label}: fluid remains visible after idle and draws again on input`, async () => {
         const before = await snapshot(page);
         assert.equal(before.visibility, 'visible', JSON.stringify(before));
+        // On Courses the middle belongs to the sphere. Exercise the visible
+        // trail in the paper margin, then test the hidden trail separately.
+        const stage = route === 'courses/' ? await page.locator('[data-courses-window]').boundingBox() : null;
         for (let step = 0; step <= 6; step += 1) {
-          await page.mouse.move(120 + step * 25, 420 + step * 10);
+          await page.mouse.move(stage ? stage.x / 2 : 120 + step * 25, 420 + step * 10);
           await page.waitForTimeout(16);
         }
         await page.waitForTimeout(300);
@@ -532,13 +545,13 @@ try {
         });
       }
       if (route === 'courses/') {
-        await check('courses: a sideways stroke on the sphere turns it, keeps the fluid running but hidden over the stage, and leaves the page still', async () => {
+        await check('courses: a sideways stroke on the sphere turns it, adds no hidden fluid input, and leaves the page still', async () => {
           const trace = await sphereStroke(context, page, false);
           assert.equal(trace.held, 'true', `the sphere was not held by the stroke: ${JSON.stringify(trace.held)}`);
           assert.equal(trace.hushed, true, 'the pointer fluid showed over the stage during the stroke');
           assert.equal(trace.back, true, 'the pointer fluid stayed hidden after the stroke');
           assert.ok(trace.tops.every(top => Math.abs(top - trace.before.scrollTop) <= 1), `the stroke moved the page: ${trace.before.scrollTop} → ${trace.tops}`);
-          assertFluidSwipe(trace);
+          assertSphereSwipe(trace);
           await waitOnPage(page, () => document.querySelector('[data-courses-sphere] [data-moving]')?.dataset.moving === 'false');
           const after = await snapshot(page);
           assert.ok(Math.abs(after.scrollTop - trace.before.scrollTop) <= 1, `the page moved after the stroke: ${trace.before.scrollTop} → ${after.scrollTop}`);
@@ -546,13 +559,13 @@ try {
           assert.ok(new URL(page.url()).pathname.endsWith('/courses/'), `the stroke opened a guide: ${page.url()}`);
           return { ...trace, facingAfter: await facingCourse(page) };
         });
-        await check('courses: an upright stroke on the sphere turns it too, keeps the fluid running but hidden over the stage, and leaves the page still', async () => {
+        await check('courses: an upright stroke on the sphere turns it too, adds no hidden fluid input, and leaves the page still', async () => {
           // Every touch that starts on the sphere is its own (CourseSphere.jsx): the page scrolls from anywhere else.
           const trace = await sphereStroke(context, page, true);
           assert.equal(trace.held, 'true', `the sphere was not held by the stroke: ${JSON.stringify(trace.held)}`);
           assert.equal(trace.hushed, true, 'the pointer fluid showed over the stage during the stroke');
           assert.ok(trace.tops.every(top => Math.abs(top - trace.before.scrollTop) <= 1), `the stroke moved the page: ${trace.before.scrollTop} → ${trace.tops}`);
-          assertFluidSwipe(trace);
+          assertSphereSwipe(trace);
           await waitOnPage(page, () => document.querySelector('[data-courses-sphere] [data-moving]')?.dataset.moving === 'false');
           const after = await snapshot(page);
           assert.ok(Math.abs(after.scrollTop - trace.before.scrollTop) <= 1, `the page moved after the stroke: ${trace.before.scrollTop} → ${after.scrollTop}`);

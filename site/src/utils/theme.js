@@ -62,13 +62,15 @@ export function setBrowserSurfaces(topMode, bottomMode = topMode) {
   const bottomDark = bottomMode === 'dark';
   const top = topDark ? 'dark' : 'light';
   const bottom = bottomDark ? 'dark' : 'light';
-  const changed = root.dataset.browserSurface !== top || root.dataset.browserBottom !== bottom;
+  // This runs on scroll. Rewriting theme-color can make the browser repaint
+  // its bars even when both colours are unchanged.
+  if (root.dataset.browserSurface === top && root.dataset.browserBottom === bottom) return;
   root.dataset.browserSurface = top;
   root.dataset.browserBottom = bottom;
   root.style.setProperty('--safari-edge-top', topDark ? TOKENS.ink : DEFAULT_PALETTE.secondary);
   root.style.setProperty('--safari-edge-bottom', bottomDark ? TOKENS.ink : DEFAULT_PALETTE.secondary);
   themeMetas().forEach((meta) => meta.setAttribute('content', topDark ? TOKENS.ink : edgeFor(meta, DEFAULT_PALETTE.secondary)));
-  if (changed) refreshSafariEdges();
+  refreshSafariEdges();
 }
 
 // The device's scheme can change during a visit (at sunset, say). The styles follow at once and both theme-color

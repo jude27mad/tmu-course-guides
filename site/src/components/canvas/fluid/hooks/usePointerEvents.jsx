@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { Vector2 } from 'three';
 
-const usePointerEvents = (mainRef, size, force) => {
+const usePointerEvents = (mainRef, size, force, invalidate) => {
   const splatStack = useRef([]);
   const lastMouse = useRef(new Vector2());
   const hasMoved = useRef(false);
@@ -32,12 +32,16 @@ const usePointerEvents = (mainRef, size, force) => {
 
       lastMouse.current.set(clientX, clientY);
 
+      // The course sphere hides the trail. Track position across its stage
+      // so the first visible move is small, but don't wake the GPU there.
+      if (element.ownerDocument?.documentElement.hasAttribute('data-fluid-hush')) return;
       splatStack.current.push({
         mouseX: clientX / size.width,
         mouseY: 1.0 - clientY / size.height,
         velocityX: deltaX * force,
         velocityY: -deltaY * force,
       });
+      invalidate?.();
     };
 
     element.addEventListener('pointermove', handlePointerMove, { passive: true });
@@ -45,7 +49,7 @@ const usePointerEvents = (mainRef, size, force) => {
     return () => {
       element.removeEventListener('pointermove', handlePointerMove);
     };
-  }, [mainRef, size, force]);
+  }, [mainRef, size, force, invalidate]);
 
   return splatStack;
 };

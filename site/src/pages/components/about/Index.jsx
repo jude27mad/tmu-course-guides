@@ -194,7 +194,7 @@ function About({ desk, actions, embedded = false }) {
         {!empty &&
           (ready && course ? (
             <Link className={styles.imageContainer} href={`/${course.id}/`} scroll={false} aria-label={`Open ${course.code} course guide`} data-desk-course-link>
-              <CourseBadge instanceId="desk-next" courseId={course.id} next={next} />
+              <CourseBadge defer instanceId="desk-next" courseId={course.id} next={next} />
               <Arrow className={styles.cardArrow} />
             </Link>
           ) : (
