@@ -55,7 +55,7 @@ export const COURSE_INKS = Object.freeze({
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 /* How light an ink looks, as the department sleeve judges it (its sRGB values with Rec. 709 weights, unlinearised):
    above 0.5 it takes black type. */
-export const brightness = (hex) => {
+const brightness = (hex) => {
   const [r, g, b] = rgb(hex);
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 };

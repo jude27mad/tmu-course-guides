@@ -7,12 +7,12 @@ import { paintBandWeave } from './bandWeave.mjs';
 // WebGL surface's pixel ratio. Small windows have a 1x print; the large Desk pass has a 2x print.
 export const printScale = (height) => (height >= 450 ? 2 : 1);
 
-function drawDiagram(ctx, code, accent) {
+function drawDiagram(ctx, code, ink) {
   ctx.save();
   ctx.translate(DRAWING.x, DRAWING.y);
   ctx.scale(DRAWING.scale, DRAWING.scale);
-  ctx.fillStyle = accent;
-  ctx.strokeStyle = accent;
+  ctx.fillStyle = ink;
+  ctx.strokeStyle = ink;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   subjectArt(code).forEach((layer) => {
@@ -29,7 +29,8 @@ function drawDiagram(ctx, code, accent) {
 }
 
 export function drawCard(canvas, look) {
-  const { code, background, color, accent, rim, rimCard = 2 } = look;
+  // The drawing takes the look's art ink: its accent, unless that is too pale to see on the card (lib/palette.mjs).
+  const { code, background, color, accent, art = accent, rim, rimCard = 2 } = look;
   const ctx = canvas.getContext('2d');
   const w = CARD_WIDTH;
   const h = CARD_HEIGHT;
@@ -42,7 +43,7 @@ export function drawCard(canvas, look) {
   ctx.globalAlpha = 0.36;
   ctx.fillRect(FONT_MARGIN, 132, w - 2 * FONT_MARGIN, 2);
   ctx.globalAlpha = 1;
-  drawDiagram(ctx, code, accent);
+  drawDiagram(ctx, code, art);
   ctx.fillStyle = accent;
   ctx.fillRect(0, FOOTER_Y, w, h - FOOTER_Y);
   printLines(look).forEach((line) => {

@@ -91,13 +91,21 @@ export function contrast(a, b) {
 }
 
 /* The hanging pass (components/courseBadge). Its card is printed as its course's record sleeve: the sleeve's ground,
-   its type, and its second ink for the subject drawing and the footer band (courseInks.mjs). Its strap, the code
+   its type, and its second ink for the footer band and the subject drawing (courseInks.mjs). Its strap, the code
    woven into it and the metal clip are the same on every pass. The pass keeps its colours in either theme; dark mode
-   adds a light rim round the card and along the strap, so its silhouette shows on the ink.
-   Its type must read: the 18-27 px lines ("GUIDES", "COURSE PASS", the footer's label) at 4.5:1, the code, the name and
-   the footer's date at 3:1. Each takes the sleeve's own ink where it reads, else the first of the sleeve's other inks
-   that does, else black at full strength (or white, on a ground too dark for it). */
-export const PASS_CONTRAST = Object.freeze({ small: 4.5, large: 3 });
+   adds a light rim round the card (the 3D card and the HTML one) and along the strap, so its silhouette shows on the
+   ink.
+   Its type must read at the size it is shown: the card is from about 40 CSS px wide (a phone's guide header) to about
+   250 (the Desk's HTML card on a desktop). Only the code, 116 print units and bold, reaches WCAG's large size (34 to
+   57 px on the Desk on a desktop), so it takes 3:1. Every other line ("GUIDES", "COURSE PASS", the name, the footer's
+   label and date) is small text on screen, at most about 23 px and not bold, and takes 4.5:1. Each line takes the
+   sleeve's own ink where it reads, else the first of the sleeve's other inks that does, else black at full strength
+   (or white, on a ground too dark for it). In a guide's header the code is smaller (9 to 26 px), beside the page's own
+   code and heading; there MTH141's cream code (3.53:1 on vermilion) is kept as its sleeve prints it.
+   The drawing is not text: it takes the second ink where that stands off the ground at 3:1 (WCAG's non-text contrast),
+   else the sleeve's type, which its art prints too (PCS211's pale tint on mustard, 1.43:1, would all but vanish; its
+   sleeve's balls are black). */
+export const PASS_CONTRAST = Object.freeze({ small: 4.5, large: 3, art: 3 });
 export const PASS = Object.freeze({
   strap: TOKENS.raised,
   strapColor: TOKENS.onDark,
@@ -106,9 +114,9 @@ export const PASS = Object.freeze({
 export const PASS_RIM = TOKENS.mutedOnDark;
 const legible = (ground, target, inks) => inks.find((ink) => contrast(ink, ground) >= target) || (contrast(FULL_BLACK, ground) >= target ? FULL_BLACK : TOKENS.card);
 const looks = new Map();
-/* A course's pass, from its id or code: { background, color (the code, the name and the hairline), smallColor ("GUIDES"
-   and "COURSE PASS"), accent (the drawing and the footer band), onAccent (the footer's lines), strap, strapColor, clip }
-   and, with { dark: true }, rim. The same object for the same course and scheme. */
+/* A course's pass, from its id or code: { background, color (the code and the hairline), smallColor ("GUIDES",
+   "COURSE PASS" and the name), accent (the footer band), art (the drawing), onAccent (the footer's lines), strap,
+   strapColor, clip } and, with { dark: true }, rim. The same object for the same course and scheme. */
 export function badgeLook(course, { dark = false } = {}) {
   const key = `${String(course).toUpperCase()} ${dark ? 'dark' : 'light'}`;
   if (!looks.has(key)) {
@@ -119,6 +127,7 @@ export function badgeLook(course, { dark = false } = {}) {
       color,
       smallColor: legible(ground, PASS_CONTRAST.small, [color, BLACK, CREAM]),
       accent: second,
+      art: legible(ground, PASS_CONTRAST.art, [second, type, BLACK, CREAM]),
       onAccent: legible(second, PASS_CONTRAST.small, [type, ground, BLACK, CREAM]),
       ...PASS,
     };

@@ -19,17 +19,25 @@ export async function openDeskDetails(page) {
   if (await disclosure.count()) await disclosure.click();
 }
 
-// The ground a course's pass is printed on (its record sleeve's, lib/courseInks.mjs), as [r, g, b], for
-// measureDeskBadge: `page.evaluate(measureDeskBadge, { png: base64, ground: passGround(courseId) })`.
-export const passGround = (courseId) => rgbOf(badgeLook(courseId).background).split(', ').map(Number);
+// The grounds the guides' passes are printed on (their record sleeves', lib/courseInks.mjs), as [r, g, b] by course
+// id, with the course the badge should show, for measureDeskBadge:
+// `page.evaluate(measureDeskBadge, { png: base64, ...passGrounds(courseId) })`.
+export const passGrounds = (course) => ({
+  course,
+  grounds: Object.fromEntries([...new Set([...deskCourseIds, course])].map((id) => [id, rgbOf(badgeLook(id).background).split(', ').map(Number)])),
+});
 
 // Runs inside page.evaluate. The neutral page can fill a blank window with light pixels,
 // so look for both the course's own printed ground and the dark surround, away from the arrow.
 // The 3D card is lit, which scales its colour but keeps each channel's share of it: a pixel is
-// the ground if its shares match the ground's (within a quarter of how far the ground's own
+// a ground if its shares match that ground's (within a quarter of how far the ground's own
 // shares spread, so a near-neutral cream is still told from the neutral page) and it is no
-// darker than half the ground and no brighter than 1.4 times it.
-export async function measureDeskBadge({ png, ground }) {
+// darker than half the ground and no brighter than 1.4 times it. Every guide's ground is
+// counted, because one pass prints another's ground in places: the cream type of CEN100,
+// MTH141 and CHY102 is MTH140's ground, and MTH140's vermilion band is MTH141's. So the
+// badge is painted for `course` only if its ground outnumbers every other guide's at least
+// twice over (the right course's leads by five times or more; a wrong one's is a fifth or less).
+export async function measureDeskBadge({ png, course, grounds }) {
   const bytes = Uint8Array.from(atob(png), character => character.charCodeAt(0));
   const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
   const canvas = document.createElement('canvas');
@@ -39,19 +47,30 @@ export async function measureDeskBadge({ png, ground }) {
   context.drawImage(bitmap, 0, 0);
   bitmap.close();
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  const total = ground[0] + ground[1] + ground[2];
-  const shares = ground.map((value) => value / total);
-  const tolerance = Math.min(0.03, Math.max(0.006, (Math.max(...shares) - Math.min(...shares)) / 4));
+  const tests = Object.entries(grounds).map(([id, ground]) => {
+    const total = ground[0] + ground[1] + ground[2];
+    const shares = ground.map((value) => value / total);
+    return { id, total, shares, tolerance: Math.min(0.03, Math.max(0.006, (Math.max(...shares) - Math.min(...shares)) / 4)) };
+  });
+  const counts = Object.fromEntries(tests.map(({ id }) => [id, 0]));
   let ink = 0;
-  let stock = 0;
   for (let y = Math.ceil(canvas.height * 0.15); y < canvas.height * 0.82; y++) {
     for (let x = Math.ceil(canvas.width * 0.15); x < canvas.width * 0.85; x++) {
       const i = (y * canvas.width + x) * 4;
       const [red, green, blue] = [pixels[i], pixels[i + 1], pixels[i + 2]];
       if (Math.max(red, green, blue) < 100) ink++;
       const sum = red + green + blue;
-      if (sum >= total * 0.5 && sum <= total * 1.4 && [red, green, blue].every((value, c) => Math.abs(value / sum - shares[c]) <= tolerance)) stock++;
+      tests.forEach(({ id, total, shares, tolerance }) => {
+        if (sum >= total * 0.5 && sum <= total * 1.4 && [red, green, blue].every((value, c) => Math.abs(value / sum - shares[c]) <= tolerance)) counts[id] += 1;
+      });
     }
   }
-  return { ground, ink, stock, painted: ink > 100 && stock > 100 };
+  const stock = counts[course];
+  const rival = Math.max(
+    0,
+    ...Object.entries(counts)
+      .filter(([id]) => id !== course)
+      .map(([, count]) => count),
+  );
+  return { course, ink, stock, rival, counts, painted: ink > 100 && stock > 100 && stock >= 2 * rival };
 }

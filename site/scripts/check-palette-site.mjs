@@ -52,8 +52,8 @@ const OLD_RGB = OLD.map(rgbOf);
 // Each course's pass is printed as its record sleeve, in its own inks: the colours its card may use, by course id.
 const PASS_INKS = Object.fromEntries(
   COURSE_IDS.map((id) => {
-    const { background, color, smallColor, accent, onAccent } = badgeLook(id);
-    return [id, [...new Set([background, color, smallColor, accent, onAccent])].map(rgbOf)];
+    const { background, color, smallColor, accent, art, onAccent } = badgeLook(id);
+    return [id, [...new Set([background, color, smallColor, accent, art, onAccent])].map(rgbOf)];
   }),
 );
 

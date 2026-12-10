@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
-import { measureDeskBadge, openDeskDetails, passGround } from './desk-details.mjs';
+import { measureDeskBadge, openDeskDetails, passGrounds } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, webkit, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -889,8 +889,8 @@ try {
             });
             await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
             const png = await badge.screenshot({ path: path.join(report, `${label}-badge-delayed-observer.png`) });
-            const ground = passGround(await badge.getAttribute('data-course-badge'));
-            const colors = await page.evaluate(measureDeskBadge, { png: png.toString('base64'), ground });
+            const grounds = passGrounds(await badge.getAttribute('data-course-badge'));
+            const colors = await page.evaluate(measureDeskBadge, { png: png.toString('base64'), ...grounds });
             assert.ok(colors.painted, `the badge remains drawn while visibility is delayed: ${JSON.stringify(colors)}`);
             assert.equal(await page.evaluate(() => window.delayedBadgeEntry.body.card.current.isEnabled()), true, 'visibility does not disable the original simulation');
             assert.equal(await page.evaluate(() => window.delayedBadgeRegistry.getState().entries.find(item => item.id === window.delayedBadgeEntry.id).visible), false);

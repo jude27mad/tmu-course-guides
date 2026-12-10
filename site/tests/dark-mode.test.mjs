@@ -339,16 +339,16 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   assert.doesNotMatch(await read('../src/pages/course/components/workspace/workspace.module.scss'), /--dark-end-fade/);
 });
 
-test('the 3D badges carry a light rim in dark mode only', async () => {
-  // Every pass keeps its course's colours in either theme (course-inks.test.mjs checks they read); dark mode only adds
-  // the light rim, on every course colour.
+test('the badges carry a light rim in dark mode only', async () => {
+  // Every pass keeps its course's colours in either theme (course-inks.test.mjs checks they read at the size they are
+  // shown); dark mode only adds the light rim, on every course colour, to the 3D card and to the HTML card.
   assert.equal(PASS_RIM, TOKENS.mutedOnDark);
   for (const { code } of COURSES) {
     const light = badgeLook(code);
     assert.equal(light.rim, undefined, `${code}: no rim in light mode`);
     assert.deepEqual(badgeLook(code, { dark: true }), { ...light, rim: TOKENS.mutedOnDark }, `${code}: the rim in dark mode`);
-    assert.ok(contrast(light.smallColor, light.background) >= 4.5, `${code}: the small type reads against the card`);
-    assert.ok(contrast(light.color, light.background) >= 3, `${code}: the course code reads against the card`);
+    assert.ok(contrast(light.smallColor, light.background) >= 4.5, `${code}: the small type (header lines and name) reads against the card`);
+    assert.ok(contrast(light.color, light.background) >= 3, `${code}: the course code, large type on the Desk, reads against the card`);
     assert.ok(contrast(light.onAccent, light.accent) >= 4.5, `${code}: the next date reads against its footer band`);
   }
   const textures = await read('../src/components/courseBadge/badgeTextures.js');
@@ -359,7 +359,10 @@ test('the 3D badges carry a light rim in dark mode only', async () => {
   assert.match(badge, /if \(!dark \|\| !node \|\| typeof ResizeObserver === 'undefined'\) return undefined;/, 'light mode measures nothing');
   const scene = await read('../src/components/courseBadge/BadgeScene.jsx');
   // The card is printed again when any of its colours changes, the rim's included.
-  assert.match(scene, /look\.background, look\.color, look\.smallColor, look\.accent, look\.onAccent, look\.strap, look\.strapColor, look\.rim, look\.rimBand, invalidate\]/);
+  assert.match(scene, /look\.background, look\.color, look\.smallColor, look\.accent, look\.art, look\.onAccent, look\.strap, look\.strapColor, look\.rim, look\.rimBand, invalidate\]/);
+  // The HTML card (no WebGL, or before the 3D card draws) prints the same rim over its face.
+  const pass = await read('../src/components/courseBadge/StaticPass.jsx');
+  assert.match(pass, /\{rim && \([\s\S]*?<rect [^>]*stroke=\{rim\} strokeWidth=\{2 \* RIM_PX\} vectorEffect="non-scaling-stroke" opacity="0\.7" \/>/);
 });
 
 test('the badge rim is about one screen pixel at every size the badge is shown', async () => {

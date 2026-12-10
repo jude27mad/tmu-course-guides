@@ -10,6 +10,7 @@ import { BLACK, COURSE_INKS, COURSE_INK_COLOURS, CREAM, DEPARTMENT_INKS, FULL_BL
 import { PASS, PASS_CONTRAST, PASS_RIM, TOKENS, badgeLook, contrast } from '../src/lib/palette.mjs';
 import { departmentInks, paintSleeve } from '../src/components/courseSphere/sleeves.mjs';
 import { FOOTER_Y, printLines } from '../src/components/courseBadge/badgePrint.mjs';
+import { CARD_WIDTH, RIM_PX } from '../src/components/courseBadge/badgeRim.mjs';
 
 // Each guide's hanging pass is printed as its record sleeve on the Courses sphere: the same ground, the same type, and
 // the sleeve's second ink for the pass's drawing and footer band. Both read lib/courseInks.mjs.
@@ -19,19 +20,31 @@ const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 // The passes as printed, per course: where the sleeve's own ink does not read at a line's size, the first of its
 // other inks that does, else black at full strength.
 const PASSES = {
-  // Cream on blue; the footer band in the sun's tint, its lines in the bridge's black (cream on the tint is 1.9:1).
-  CEN100: { background: '#004C9B', color: '#F3EEDF', smallColor: '#F3EEDF', accent: '#8DB2DC', onAccent: '#161617' },
-  // Black on cream; the footer band in vermilion, its lines in full black (black 4.42:1 and cream 3.53:1 on vermilion).
-  MTH140: { background: '#F3EEDF', color: '#161617', smallColor: '#161617', accent: '#E0482A', onAccent: '#000000' },
-  // Cream code and name on vermilion (3.53:1, large type); "GUIDES" and "COURSE PASS" in full black; the footer band in
-  // the checkerboard's black, its lines cream.
-  MTH141: { background: '#E0482A', color: '#F3EEDF', smallColor: '#000000', accent: '#161617', onAccent: '#F3EEDF' },
-  // Cream on teal; the footer band in the d block's tint, its lines in the p block's black.
-  CHY102: { background: '#0D6E5F', color: '#F3EEDF', smallColor: '#F3EEDF', accent: '#86C2B5', onAccent: '#161617' },
-  // Black on mustard; the footer band in the throw's tint, its lines black.
-  PCS211: { background: '#EDAA1F', color: '#161617', smallColor: '#161617', accent: '#F7D58A', onAccent: '#161617' },
+  // Cream on blue; the drawing and the footer band in the sun's tint, the band's lines in the bridge's black (cream on
+  // the tint is 1.9:1).
+  CEN100: { background: '#004C9B', color: '#F3EEDF', smallColor: '#F3EEDF', accent: '#8DB2DC', art: '#8DB2DC', onAccent: '#161617' },
+  // Black on cream; the drawing and the footer band in vermilion, the band's lines in full black (black 4.42:1 and
+  // cream 3.53:1 on vermilion).
+  MTH140: { background: '#F3EEDF', color: '#161617', smallColor: '#161617', accent: '#E0482A', art: '#E0482A', onAccent: '#000000' },
+  // The cream code on vermilion (3.53:1, large type on the Desk); "GUIDES", "COURSE PASS" and the name, small type, in
+  // full black; the drawing and the footer band in the checkerboard's black, the band's lines cream.
+  MTH141: { background: '#E0482A', color: '#F3EEDF', smallColor: '#000000', accent: '#161617', art: '#161617', onAccent: '#F3EEDF' },
+  // Cream on teal; the drawing and the footer band in the d block's tint, the band's lines in the p block's black.
+  CHY102: { background: '#0D6E5F', color: '#F3EEDF', smallColor: '#F3EEDF', accent: '#86C2B5', art: '#86C2B5', onAccent: '#161617' },
+  // Black on mustard; the footer band in the throw's tint, its lines black; the drawing in the balls' black, as the
+  // tint on mustard (1.43:1) would all but vanish.
+  PCS211: { background: '#EDAA1F', color: '#161617', smallColor: '#161617', accent: '#F7D58A', art: '#161617', onAccent: '#161617' },
 };
-const faceOf = ({ background, color, smallColor, accent, onAccent }) => ({ background, color, smallColor, accent, onAccent });
+const faceOf = ({ background, color, smallColor, accent, art, onAccent }) => ({ background, color, smallColor, accent, art, onAccent });
+
+// How large a printed line is on screen. The pass is shown largest as the Desk's HTML card on a desktop (about 251 CSS
+// px wide: 85% of its 416 px window's height, at 512:720; the 3D card there is 150), and in a guide's header on a
+// desktop its 3D card is about 69 px wide (40 on a phone). WCAG's large text is 24 px, or 18.66 px at bold (700).
+const CARD_PX = { largest: 251, header: 69 };
+const isLarge = (line, cardPx) => {
+  const px = (line.size * cardPx) / CARD_WIDTH;
+  return px >= 24 || (line.weight >= 700 && px >= 18.66);
+};
 
 // A 2D context that writes down what is asked of it, as courses-page.test.mjs's does.
 function recorder() {
@@ -157,17 +170,43 @@ test("the pass's type reads in every course colour, in light mode and dark", () 
   for (const code of codes) {
     for (const dark of [false, true]) {
       const look = { ...badgeLook(code, { dark }), code, name: 'Introduction to Something Long', nextLabel: 'NEXT DEADLINE', nextValue: 'Wed Oct 21' };
-      for (const line of printLines(look)) {
+      const lines = printLines(look);
+      // Only the code is large text, and only where the pass is shown largest; every other line is small text at any
+      // size the pass is shown.
+      assert.deepEqual(
+        lines.filter((line) => isLarge(line, CARD_PX.largest)).map((line) => line.text),
+        [code],
+        `${code}: only the code is large type`,
+      );
+      for (const line of lines) {
         const behind = line.y > FOOTER_Y ? look.accent : look.background;
-        const target = line.size < 28 ? PASS_CONTRAST.small : PASS_CONTRAST.large;
+        const target = isLarge(line, CARD_PX.largest) ? PASS_CONTRAST.large : PASS_CONTRAST.small;
         const ratio = contrast(line.ink, behind);
         assert.ok(ratio >= target, `${code}${dark ? ' (dark)' : ''}: "${line.text}" ${ratio.toFixed(2)}:1 on ${behind}, needs ${target}:1`);
       }
+      // The drawing is not text, but it must show: 3:1 on the card (WCAG's non-text contrast).
+      assert.ok(contrast(look.art, look.background) >= PASS_CONTRAST.art, `${code}: the drawing shows on the card`);
       assert.equal(look.rim, dark ? PASS_RIM : undefined, `${code}: the light rim in dark mode only`);
     }
     assert.deepEqual(badgeLook(code, { dark: true }), { ...badgeLook(code), rim: TOKENS.mutedOnDark }, `${code}: dark mode keeps the card's colours`);
   }
-  assert.deepEqual(PASS_CONTRAST, { small: 4.5, large: 3 });
+  assert.deepEqual(PASS_CONTRAST, { small: 4.5, large: 3, art: 3 });
+  // In a guide's header the code is small text too (about 15 px on a desktop, 9 on a phone), beside the page's own code
+  // and heading. The one line there short of 4.5:1 is MTH141's cream code (3.53:1 on vermilion), kept as its sleeve
+  // prints it; a course that adds another must be looked at again.
+  const shortInHeader = COURSES.flatMap((course) => {
+    const look = lookFor(course);
+    return printLines(look)
+      .filter((line) => !isLarge(line, CARD_PX.header) && contrast(line.ink, line.y > FOOTER_Y ? look.accent : look.background) < PASS_CONTRAST.small)
+      .map((line) => `${course.code}: ${line.text} ${contrast(line.ink, look.background).toFixed(2)}:1`);
+  });
+  assert.deepEqual(shortInHeader, ['MTH141: MTH141 3.53:1']);
+  // The drawing departs from the sleeve's second ink only where that would not show, and then takes the sleeve's type.
+  assert.deepEqual(
+    COURSES.filter(({ code }) => badgeLook(code).art !== COURSE_INKS[code].second).map(({ code }) => [code, badgeLook(code).art]),
+    [['PCS211', COURSE_INKS.PCS211.type]],
+    'only the mustard pass draws in its type ink',
+  );
   // A pass departs from its sleeve's type only where that falls short, and then by as little as reads: full black.
   for (const { code } of COURSES) {
     const { ground, type } = COURSE_INKS[code];
@@ -222,7 +261,17 @@ test("the HTML pass (StaticPass) prints each course's colours", async () => {
       assert.equal(rects.find((rect) => rect.height === '2').fill, look.color, `${course.code}: the hairline`);
       const paths = [...svg.matchAll(/<path [^>]*>/g)].map(([tag]) => attributes(tag));
       assert.ok(paths.length > 3, `${course.code}: its drawing`);
-      paths.forEach((path) => assert.equal(path.fill === 'none' ? path.stroke : path.fill, look.accent, `${course.code}: the drawing is in the accent`));
+      paths.forEach((path) => assert.equal(path.fill === 'none' ? path.stroke : path.fill, look.art, `${course.code}: the drawing is in its art ink`));
+      // Dark mode's light rim, as on the 3D card: last, inside the card's own corners, about RIM_PX on screen.
+      const rim = rects.filter((rect) => rect.stroke);
+      assert.deepEqual(
+        rim,
+        dark
+          ? [{ width: '512', height: '720', rx: '25.6', ry: '25.92', fill: 'none', stroke: PASS_RIM, 'stroke-width': String(2 * RIM_PX), 'vector-effect': 'non-scaling-stroke', opacity: '0.7' }]
+          : [],
+        `${course.code}: the rim in dark mode only`,
+      );
+      if (dark) assert.match(svg, /<rect [^>]*stroke="#A1A1AA"[^>]*><\/rect><\/svg>$/, `${course.code}: the rim is printed over everything`);
       const texts = Object.fromEntries([...svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)].map(([, tag, text]) => [text, attributes(tag).fill]));
       assert.deepEqual(
         texts,
@@ -230,7 +279,7 @@ test("the HTML pass (StaticPass) prints each course's colours", async () => {
           GUIDES: look.smallColor,
           'COURSE PASS': look.smallColor,
           [course.code]: look.color,
-          [course.name]: look.color,
+          [course.name]: look.smallColor,
           'NEXT DEADLINE': look.onAccent,
           'Wed Oct 21': look.onAccent,
         },
@@ -260,13 +309,13 @@ test("the 3D pass's card face is printed in its course's colours, with the rim i
         const footer = marks.findIndex((mark) => mark.kind === 'fillRect' && mark.rect[1] === FOOTER_Y);
         assert.equal(marks[footer].colour, look.accent, `${course.code}: the footer band`);
         const drawing = marks.slice(2, footer);
-        assert.ok(drawing.length > 3 && drawing.every((mark) => mark.colour === look.accent), `${course.code}: the drawing is in the accent`);
+        assert.ok(drawing.length > 3 && drawing.every((mark) => mark.colour === look.art), `${course.code}: the drawing is in its art ink`);
         const texts = Object.fromEntries(marks.filter((mark) => mark.kind === 'fillText').map((mark) => [mark.text, mark.colour]));
         assert.deepEqual(texts, {
           GUIDES: look.smallColor,
           'COURSE PASS': look.smallColor,
           [course.code]: look.color,
-          [course.name]: look.color,
+          [course.name]: look.smallColor,
           'NEXT DEADLINE': look.onAccent,
           'Wed Oct 21': look.onAccent,
         });

@@ -204,7 +204,7 @@ function useBadgeTextures(look, element) {
       made?.card.dispose();
       made?.band.dispose();
     };
-  }, [element, look.code, look.background, look.color, look.smallColor, look.accent, look.onAccent, look.strap, look.strapColor, look.rim, look.rimBand, invalidate]);
+  }, [element, look.code, look.background, look.color, look.smallColor, look.accent, look.art, look.onAccent, look.strap, look.strapColor, look.rim, look.rimBand, invalidate]);
 
   // the next date changes on the card face without a new texture
   useEffect(() => {
