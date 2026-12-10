@@ -13,6 +13,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
+import { openFolds } from './folds.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -259,6 +260,7 @@ async function fieldKeys(route) {
   const { context, page, errors } = await open();
   try {
     await ready(page, route);
+    await openFolds(page);
     const seen = [];
     for (const selector of ['main textarea', 'main input[type="date"]']) {
       const field = page.locator(selector).first();

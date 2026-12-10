@@ -1,3 +1,4 @@
+@use '@src/styles/typography' as type;
 @import '@src/styles/functions';
 
 .root {
@@ -121,7 +122,9 @@
   padding-top: calc(var(--layout-columns-gap) * 0.25);
 }
 
-.groupHeading {
+// A checklist group's heading, inside a fold: the body's size, heavier (a course page sets its other h3s as titles).
+.group > .groupHeading {
+  @include type.role(body);
   font-weight: 600;
 }
 
@@ -256,4 +259,42 @@
 
 .reviewCount {
   padding-bottom: var(--layout-columns-gap);
+}
+
+// A folded part of a piece of work (ItemCards.jsx): a 48px row naming what is inside, with its count on the right.
+.fold {
+  border-bottom: 1px solid var(--border);
+  max-width: 68ch;
+}
+// (Two classes and the element, to stand over the workspace's own `details > summary` rule, which lists.)
+.fold > summary.foldTitle {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+  &::-webkit-details-marker {
+    display: none;
+  }
+  // Closed shows a plus, open a minus.
+  &::before {
+    content: '+';
+    font-weight: 400;
+  }
+}
+.fold[open] > summary.foldTitle::before {
+  content: '\2212';
+}
+.foldCount {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.foldBody {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--layout-columns-gap) * 0.75);
+  padding: 4px 0 20px;
 }

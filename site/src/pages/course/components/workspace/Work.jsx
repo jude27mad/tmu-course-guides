@@ -5,27 +5,12 @@ import { useCourse } from '@src/pages/course/hooks/useCourseState';
 import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
 import useStill from '@src/hooks/useStill';
 import useSelectionMotion from './useSelectionMotion';
-import { isSitting } from './sittings';
+// eslint-disable-next-line import/extensions
+import { UPCOMING, earlierCount, resultKey, sectionsFor, shortTime } from './workList.mjs';
 import styles from './workspace.module.scss';
 
-// Upcoming work first, so the list opens on what is due next; past-due records
-// not yet marked done follow, then everything already marked.
-const groups = [
-  ['thisWeek', 'This week'],
-  ['nextWeek', 'Next week'],
-  ['later', 'Later & undated'],
-  ['pastDue', 'Past due · not marked done'],
-  ['done', 'Marked done by you'],
-];
 // "2026-11-01" -> "Nov 1" for a personal target date (a calendar date, so no time zone shift).
 const targetLabel = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const matches = (filter, key) => filter === 'all' || (filter === 'done' ? key === 'done' : key !== 'done');
-const resultKey = (assignments, filter) =>
-  groups
-    .filter(([key]) => matches(filter, key))
-    .flatMap(([key]) => assignments?.[key].map((entry) => entry.id) || [])
-    .join(',');
-
 export default function Work({ assignments, filter, navigate }) {
   const { courseId, info, progress } = useCourse();
   const still = useStill();
@@ -46,7 +31,7 @@ export default function Work({ assignments, filter, navigate }) {
       results.removeAttribute('aria-busy');
       gsap.set(results, { clearProps: 'opacity,willChange' });
     };
-    // Identical sets (Open/All before any completion) stay readable. The moving
+    // Identical sets (Upcoming/All before anything has passed) stay readable. The moving
     // selection and live summary still acknowledge the change immediately.
     if (visibleFilter === filter) {
       results.inert = false;
@@ -79,17 +64,21 @@ export default function Work({ assignments, filter, navigate }) {
   const content = info.items || info.assessments;
   const count = assignments?.entries.length || content.length;
   const done = assignments?.done.length || 0;
-  let summary = `${count - done} open ${count - done === 1 ? 'assignment' : 'assignments'}`;
-  if (filter === 'all') summary = `All ${count} assignments · ${done} marked done`;
-  if (filter === 'done') summary = `${done} ${done === 1 ? 'assignment' : 'assignments'} marked done`;
+  const upcoming = assignments ? UPCOMING.reduce((sum, key) => sum + assignments[key].length, 0) : count;
+  let summary = `${upcoming} upcoming`;
+  if (filter === 'all') summary = `All ${count} · ${done} marked done`;
+  if (filter === 'done') summary = `${done} marked done`;
+  const sections = sectionsFor(assignments, visibleFilter);
+  const shown = sections.reduce((sum, [, rows]) => sum + rows.length, 0);
+  const earlier = earlierCount(assignments);
   return (
     <>
       <div className={styles.viewHeading}>
         <h2>Work</h2>
-        <div ref={filtersRef} className={styles.workFilters} role="group" aria-label="Filter assignments" data-work-filters>
+        <div ref={filtersRef} className={styles.workFilters} role="group" aria-label="Filter work" data-work-filters>
           <span ref={selectionRef} className={styles.selection} data-filter-selection aria-hidden="true" />
           {[
-            ['open', 'Open', count - done],
+            ['open', 'Upcoming', upcoming],
             ['all', 'All', count],
             ['done', 'Done', done],
           ].map(([value, label, number]) => (
@@ -108,68 +97,65 @@ export default function Work({ assignments, filter, navigate }) {
           ))}
         </div>
       </div>
-      <p className={styles.workSummary} data-work-summary role="status" aria-live="polite" aria-atomic="true">
+      <p className="sr-only" data-work-summary role="status" aria-live="polite" aria-atomic="true">
         {summary}
       </p>
       <div ref={resultsRef} id="work-results" className={styles.workResults} data-work-results>
         {!assignments ? (
           <p role="status">Loading your work…</p>
         ) : (
-          groups
-            .filter(([key]) => matches(visibleFilter, key))
-            .map(([key, heading]) => {
-              const rows = assignments[key];
-              if (!rows.length) return null;
-              return (
-                <div key={key} className={styles.workGroup}>
+          sections.map(([heading, rows]) => {
+            if (!rows.length) return null;
+            return (
+              <div key={heading || visibleFilter} className={heading ? styles.workGroup : undefined}>
+                {heading ? (
                   <h3 className={styles.groupTitle}>
                     {heading} <span>{rows.length}</span>
                   </h3>
-                  <ul className={styles.workList}>
-                    {rows.map((entry) => {
-                      const item = content.find((candidate) => candidate.id === entry.id);
-                      const { lead } = entry;
-                      // A passed quiz, midterm or presentation took place; "Open" would read as still to come.
-                      let status = key === 'pastDue' && isSitting(courseId, entry.lead) ? 'Took place' : 'Open';
-                      if (entry.recorded) status = `${entry.recorded}/${entry.records.length} recorded`;
-                      // An earlier part passed unmarked while the row leads with the next one.
-                      if (entry.missed && key !== 'pastDue') status = entry.recorded ? `${status} · ${entry.missed} past due` : `${entry.missed} ${entry.missed === 1 ? 'part' : 'parts'} past due`;
-                      if (entry.done) status = 'Marked done';
-                      const ticks = progress.tickCount(courseId, entry.id);
-                      const target = !entry.done && progress.ready ? progress.getTarget(courseId, entry.id) : '';
-                      return (
-                        <li key={entry.id}>
-                          <Link id={`open-${entry.anchor}`} href={`/${courseId}/#${entry.anchor}`} scroll={false} className={styles.workRow} data-assignment-link>
-                            <span className={styles.rowMain}>
-                              <span className={styles.rowTitle}>{entry.title}</span>
-                              <span className={styles.meta}>{[item.who, item.weightLabel, target && `My target: ${targetLabel(target)}`].filter(Boolean).join(' · ')}</span>
-                            </span>
-                            <span className={styles.rowDate}>
-                              {lead?.dateLabel || 'Date pending'}
-                              <span className={styles.meta}>{lead?.timeLabel || lead?.cta || 'Check D2L'}</span>
-                            </span>
-                            <span className={styles.rowStatus}>
-                              {status}
-                              <span className={styles.meta}>{ticks.total ? `${ticks.checked}/${ticks.total} prepared` : 'View requirements'}</span>
-                            </span>
-                            <span className={styles.rowArrow} aria-hidden="true">
-                              ↗
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              );
-            })
+                ) : null}
+                <ul className={styles.workList}>
+                  {rows.map(({ entry, lead }) => {
+                    const item = content.find((candidate) => candidate.id === entry.id);
+                    // Only what the student has recorded: "Done", or "1/2 recorded" for work in parts.
+                    let status = '';
+                    if (entry.done) status = 'Done';
+                    else if (entry.recorded) status = `${entry.recorded}/${entry.records.length} recorded`;
+                    const target = !entry.done && progress.ready ? progress.getTarget(courseId, entry.id) : '';
+                    const time = shortTime(lead);
+                    return (
+                      <li key={entry.id}>
+                        <Link id={`open-${entry.anchor}`} href={`/${courseId}/#${entry.anchor}`} scroll={false} className={styles.workRow} data-assignment-link>
+                          <span className={styles.rowMain}>
+                            <span className={styles.rowTitle}>{entry.title}</span>
+                            <span className={styles.meta}>{[item.weightLabel, item.who, status, target && `My target: ${targetLabel(target)}`].filter(Boolean).join(' · ')}</span>
+                          </span>
+                          <span className={styles.rowDate}>
+                            {lead?.dateLabel || 'Date pending'}
+                            {time ? <span className={styles.meta}>{time}</span> : null}
+                          </span>
+                          <span className={styles.rowArrow} aria-hidden="true">
+                            ›
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })
         )}
-        {assignments && (visibleFilter === 'done' ? !done : visibleFilter === 'open' && done === count) ? (
+        {assignments && visibleFilter === 'open' && earlier && shown ? (
+          <button type="button" className={styles.earlier} onClick={() => navigate('work/all')} data-work-earlier>
+            Earlier work ({earlier}) <span aria-hidden="true">→</span>
+          </button>
+        ) : null}
+        {assignments && visibleFilter !== 'all' && !shown ? (
           <div className={styles.workEmpty} data-work-empty>
-            <h3>{visibleFilter === 'done' ? 'No assignments marked done yet' : 'All assignments are marked done'}</h3>
-            <p>{visibleFilter === 'done' ? 'Open an assignment and mark its submission records done.' : 'You can still review your requirements, notes and records.'}</p>
+            <h3>{visibleFilter === 'done' ? 'Nothing marked done yet' : 'Nothing coming up'}</h3>
+            <p>{visibleFilter === 'done' ? 'Open a piece of work and mark it done to keep your own record here.' : 'Everything in this course has passed or is marked done.'}</p>
             <button type="button" onClick={() => navigate(visibleFilter === 'done' ? 'work' : 'work/all')}>
-              {visibleFilter === 'done' ? 'View open work' : 'View all work'} <span aria-hidden="true">→</span>
+              {visibleFilter === 'done' ? 'View upcoming work' : 'View all work'} <span aria-hidden="true">→</span>
             </button>
           </div>
         ) : null}

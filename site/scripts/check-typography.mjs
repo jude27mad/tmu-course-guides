@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
+import { openFolds } from './folds.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -28,7 +29,8 @@ async function ready(page, route) {
     return getComputedStyle(main).pointerEvents === 'auto' && !main.classList.contains('lenis-stopped');
   });
   if (route) await page.locator('nav[data-selection-ready="true"]').waitFor();
-  if (route.includes('#assignment')) await page.locator('[data-assignment-detail]').waitFor();
+  // A piece of work opens on its facts; its reading copy is in folds, measured open.
+  if (route.includes('#assignment')) await openFolds(page);
   await page.evaluate(() => document.fonts.ready);
   // Course input becomes ready before the shell's entrance has finished.
   // Capture settled type, including the header, in the slower WebKit runner.
@@ -75,7 +77,7 @@ try {
                     // Context labels and date metadata have their own smaller roles.
                     // The 16px floor belongs to the assignment's reading body.
                     body: [...document.querySelectorAll('[data-assignment-detail] [class*="workspace_detailBody"] p')].filter((e) => e.getBoundingClientRect().height).map(read),
-                    emphasis: [...document.querySelectorAll('[data-assignment-detail] [class*="workspace_detailBody"] h5')].filter((e) => e.getBoundingClientRect().height).map((e) => ({ text: e.textContent.trim(), weight: Number(getComputedStyle(e).fontWeight) })),
+                    emphasis: [...document.querySelectorAll('[data-assignment-detail] [class*="workspace_detailBody"] h3')].filter((e) => e.getBoundingClientRect().height).map((e) => ({ text: e.textContent.trim(), weight: Number(getComputedStyle(e).fontWeight) })),
                   };
                 });
                 assert.equal(metrics.overflow, false, 'no horizontal page overflow');

@@ -194,11 +194,15 @@ try {
     await page.goto(`${url}cen100/#assignment-m2`);
     await ready(page);
     await page.locator('[data-assignment-detail]').waitFor();
+    // The notes and the checklist are folded until opened.
+    await page.locator('[data-fold="notes"] > summary').tap();
     await page.locator('textarea').fill('Keep this note.');
+    await page.locator('[data-fold="checklist"] > summary').tap();
     const tick = page.locator('[data-assignment-detail] input[type=checkbox]').first();
     await tick.check({ force: true });
-    const record = page.locator('[data-assignment-detail] fieldset input[type=checkbox]').first();
-    await record.check({ force: true });
+    const record = page.locator('[data-assignment-detail] [data-mark-row]').first();
+    await record.tap();
+    await page.locator('[data-assignment-detail] [data-mark-row][aria-pressed="true"]').first().waitFor();
     const saved = await page.evaluate(() => localStorage.getItem('cen100-personal-plan-v1'));
     await page.getByRole('button', { name: /Guide tools/ }).tap();
     const clear = page.getByRole('button', { name: 'Clear my ticks', exact: true });

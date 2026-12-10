@@ -1,32 +1,22 @@
 @use '@src/styles/typography' as type;
 @import '@src/styles/functions';
 
-// The Courses page's list of guides (CourseList.jsx): solid paper, one card to a course.
+// The Courses page's list of guides (CourseList.jsx), straight under the title: one short card to a course, with its
+// code, its name and its next deadline. Five across where there is room; on a phone, one row each.
 .root {
   position: relative;
   display: block;
   width: 100%;
-  padding-top: calc(var(--layout-columns-gap) * 3);
-  padding-bottom: calc(var(--layout-columns-gap) * 4);
+  padding-top: 0;
+  padding-bottom: calc(var(--layout-columns-gap) * 1.5);
   color: var(--text);
   background-color: var(--white);
 }
 
-.heading {
-  @include type.role(context);
-  margin: 0 0 1rem;
-  text-transform: uppercase;
-  // On the bare page the muted grey is for large text only (tests/palette.test.mjs); in dark mode it passes.
-  color: var(--text);
-  @media screen and (prefers-color-scheme: dark) {
-    color: var(--muted);
-  }
-}
-
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  gap: clamp(0.75rem, 1.2vw, 1.25rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  gap: clamp(0.5rem, 1vw, 1rem);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -37,12 +27,17 @@
 }
 
 .link {
-  display: flex;
+  display: grid;
   flex: 1 1 auto;
-  flex-direction: column;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'code arrow'
+    'name name'
+    'kicker kicker';
+  align-content: start;
+  gap: 0.25rem 0.75rem;
   min-width: 0;
-  min-height: 12.5rem;
-  padding: 1rem 1.125rem 1.125rem;
+  padding: 0.875rem 1rem 1rem;
   border-radius: 0.875rem;
   color: var(--text);
   text-decoration: none;
@@ -62,37 +57,47 @@
     outline: 2px solid var(--focus);
     outline-offset: 3px;
   }
-}
-.kicker {
-  @include type.role(meta);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+  // A phone: the code on the left, the name and the deadline beside it, 64px at least to tap.
+  @include mobile {
+    grid-template-columns: 5.75rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      'code name arrow'
+      'code kicker arrow';
+    align-content: center;
+    align-items: center;
+    min-height: 4rem;
+    padding: 0.625rem 1rem;
+  }
 }
 .code {
-  margin-top: auto;
-  padding-top: 1.5rem;
+  grid-area: code;
   font-family: var(--font-display), system-ui, sans-serif;
-  font-size: 2.5rem;
+  font-size: 1.5rem;
   font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.05em;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  @include mobile {
+    font-size: 1.25rem;
+  }
 }
 .name {
   @include type.role(label);
-  margin-top: 0.375rem;
-}
-.summary {
-  @include type.role(meta);
-  margin-top: 0.375rem;
-  color: var(--muted);
-}
-
-.toCome {
-  @include type.role(meta);
-  margin: 1.25rem 0 0;
-  // On the bare page the muted grey is for large text only (tests/palette.test.mjs); in dark mode it passes.
-  color: var(--text);
-  @media screen and (prefers-color-scheme: dark) {
-    color: var(--muted);
+  grid-area: name;
+  @include mobile {
+    align-self: end;
   }
+}
+.kicker {
+  @include type.role(meta);
+  grid-area: kicker;
+  font-variant-numeric: tabular-nums;
+  @include mobile {
+    align-self: start;
+  }
+}
+.arrow {
+  grid-area: arrow;
+  font-size: 1.375rem;
+  line-height: 1;
+  opacity: 0.6;
 }

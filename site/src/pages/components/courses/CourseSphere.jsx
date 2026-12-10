@@ -1,9 +1,10 @@
 /* eslint-disable import/extensions */
-import { COURSES, DEGREE_COURSES } from '@src/lib';
+import { COURSES, DEGREE_COURSES, deadlines } from '@src/lib';
 import { claimCanvasTouches, hushFluidOver, watchTurns } from '@src/components/courseSphere/sphereTouch.mjs';
 import { SLEEVE_FONT_FILES, degreeSleeves, loadSleeveFonts } from '@src/components/courseSphere/sleeves.mjs';
 import createSleeveCache from '@src/components/courseSphere/sleeveCache.mjs';
 import { needsPrint, nextDate, sphereItems } from '@src/pages/components/courses/sphereItems.mjs';
+import { nextFor } from '@src/pages/components/courses/kicker.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Head from 'next/head';
@@ -79,7 +80,7 @@ function CourseSphere({ desk }) {
   // back to its first item, so a print is made again only when needed (needsPrint): for a new deadline date, or for
   // typefaces that arrived late, unless the visitor has already turned the sphere. A print takes a moment, so that is
   // asked again once its pictures are ready: a visitor who turned the sphere meanwhile keeps it where they turned it.
-  const dates = COURSES.map((course) => nextDate(entryFor(desk, course.id)?.next)).join('\n');
+  const dates = COURSES.map((course) => nextDate(ready ? nextFor(entryFor(desk, course.id), () => deadlines(course.id, { now: desk.now })) : null)).join('\n');
   const printable = faces || waited;
   useEffect(() => {
     if (!show || !ready || !printable || !needsPrint(print, { dates, faces, touched: turnedRef.current })) return undefined;

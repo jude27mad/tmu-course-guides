@@ -1,18 +1,21 @@
 import { AssessmentBody, CenBody, TopicBody } from '@src/pages/course/components/cards/ItemCards';
 import { useState } from 'react';
 import { useCourse } from '@src/pages/course/hooks/useCourseState';
-import { isSitting, passedWord } from './sittings';
+// eslint-disable-next-line import/extensions
+import { itemFacts, whenLine } from './facts.mjs';
 import styles from './workspace.module.scss';
 
+// One piece of work. The page opens on its answers (when, how much it is worth, where it goes, what it covers);
+// the checklists, rules, notes and sources are folded underneath for whoever wants them.
 export default function AssignmentDetail({ item, kind, assignments, back, returnView }) {
   const { info, courseId, progress } = useCourse();
-  // Records can also be marked beside their dates; the completion boxes further down stay in step.
   const [recorded, setRecorded] = useState({ id: null, text: '' });
   const record = (row) => {
     const result = progress.setDone(courseId, row.id, !row.done);
     setRecorded({ id: item.id, text: result.message || '' });
   };
   const entry = assignments?.entries.find((row) => row.id === item.id);
+  const rows = entry?.rows || [];
   const returnLabel = {
     work: 'Work',
     schedule: 'Schedule',
@@ -20,69 +23,75 @@ export default function AssignmentDetail({ item, kind, assignments, back, return
     grades: 'Grades',
     info: 'Course info',
   }[returnView];
+  // A tentative date's caution, or unconfirmed coverage's, matters until the date has passed.
+  const ahead = !!entry && !entry.done && entry.group !== 'pastDue';
+  const dateNote = kind === 'assessment' && item.dateNote && ahead ? item.dateNote : '';
   return (
     <article id={`course-view-${item.anchor}`} className={styles.detail} tabIndex={-1} data-assignment-detail>
       <button type="button" onClick={back} className={styles.back}>
         ← Back to {returnLabel}
       </button>
       <div className={styles.detailHeading}>
-        <p className={styles.eyebrow}>{kind === 'topic' ? 'Study' : [item.who, item.weightLabel].filter(Boolean).join(' · ')}</p>
+        {kind === 'topic' ? <p className={styles.eyebrow}>Study</p> : null}
         <h2>{item.name || item.title}</h2>
         {kind === 'topic' ? <p>{item.sub}</p> : null}
-        {entry?.group === 'pastDue' ? <p className={styles.status}>{passedWord(courseId, entry.lead)} · not marked done</p> : null}
-        {entry?.missed && entry.group !== 'pastDue' && !entry.done ? (
-          <p className={styles.status}>
-            {entry.missed} earlier {entry.missed === 1 ? 'part' : 'parts'} past due · not marked done
-          </p>
-        ) : null}
-        {entry?.done ? <p className={styles.status}>Marked done by you</p> : null}
+        {kind === 'cen' && item.preview ? <p>{item.preview}</p> : null}
+        {entry?.done ? <p className={styles.status}>Done</p> : null}
       </div>
       {kind !== 'topic' ? (
-        <div className={styles.dates}>
-          <h3>Dates & submissions</h3>
-          {entry?.rows.length ? (
-            <ul>
-              {entry.rows.map((row) => (
-                <li key={row.id}>
-                  <strong>{row.title}</strong>
-                  <span>{[row.dateLabel || 'Date pending', row.timeLabel].filter(Boolean).join(' · ')}</span>
-                  {row.label && !(row.overdue && isSitting(courseId, row)) ? <span>{row.label}</span> : null}
-                  {row.target?.note ? <span>{row.target.note}</span> : null}
-                  {row.cta ? <span>{row.cta}</span> : null}
-                  {row.markable ? (
-                    <span className={styles.meta}>{row.done ? 'Marked done by you' : [row.overdue && passedWord(courseId, row), 'not marked done'].filter(Boolean).join(' · ')}</span>
-                  ) : null}
-                  {row.markable ? (
-                    <button
-                      type="button"
-                      className={styles.markRow}
-                      disabled={!progress.ready}
-                      onClick={() => record(row)}
-                      aria-label={`${row.done ? 'Mark not done' : 'Mark done'}: ${row.title}`}
-                      data-mark-row={row.id}
-                    >
-                      {row.done ? 'Mark not done' : 'Mark done'}
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>{item.timing || 'Date pending · check D2L'}</p>
-          )}
-          <p className={styles.meta} role="status">
-            {recorded.id === item.id ? recorded.text : ''}
-          </p>
-        </div>
+        <dl className={styles.facts} data-item-facts>
+          <div>
+            <dt>When</dt>
+            <dd>
+              {rows.length ? (
+                <ul className={styles.whenList}>
+                  {rows.map((row) => (
+                    <li key={row.id}>
+                      <span>
+                        {rows.length > 1 ? <strong>{row.title}</strong> : null}
+                        <span>{whenLine(row, item.dateNote)}</span>
+                      </span>
+                      {row.markable ? (
+                        <button
+                          type="button"
+                          className={styles.markRow}
+                          disabled={!progress.ready}
+                          onClick={() => record(row)}
+                          aria-pressed={!!row.done}
+                          aria-label={`Mark done: ${row.title}`}
+                          data-mark-row={row.id}
+                        >
+                          {row.done ? '✓ Done' : 'Mark done'}
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                item.timing || 'Date pending · check D2L'
+              )}
+              {dateNote ? <p className={styles.meta}>{dateNote}</p> : null}
+            </dd>
+          </div>
+          {itemFacts(item, kind).map((fact) => (
+            <div key={`${fact.label}${fact.value}`}>
+              <dt>{fact.label}</dt>
+              <dd>
+                {fact.value}
+                {fact.note && ahead ? <p className={styles.meta}>{fact.note}</p> : null}
+              </dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
+      <p className={`${styles.meta} ${styles.recordNote}`} role="status">
+        {recorded.id === item.id ? recorded.text : ''}
+      </p>
       <div className={styles.detailBody} key={`${courseId}-${item.id}`}>
         {kind === 'cen' ? <CenBody item={item} /> : null}
         {kind === 'assessment' ? <AssessmentBody item={item} /> : null}
         {kind === 'topic' ? <TopicBody item={item} review={info.review} /> : null}
       </div>
-      <button type="button" onClick={back} className={styles.back}>
-        ← Back to {returnLabel}
-      </button>
     </article>
   );
 }

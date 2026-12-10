@@ -29,6 +29,12 @@ function timeLeft(next, now) {
   return null;
 }
 
+// "due 11:59 PM Toronto time" -> "11:59 PM": the strip names the time, the work's own page the zone.
+const clockOnly = (label) =>
+  String(label || '')
+    .replace(/^(due|by) /, '')
+    .replace(/ Toronto( time)?$/, '');
+
 export default function CourseWorkspace() {
   const { courseId, course, info, live, group, setGroup, progress } = useCourse();
   const navigation = useCourseNavigation(courseId, info);
@@ -44,10 +50,10 @@ export default function CourseWorkspace() {
   // has no date in the course data), not "No upcoming deadlines".
   const next = live?.next || live?.items.find((item) => item.kind === 'final' && item.precision === 'pending' && !item.done) || null;
   const left = timeLeft(next, live?.now);
-  const completed = live?.progress?.completed || 0;
-  const total = live?.progress?.total || 0;
   // This term week ("Week 8 · Oct 26–Nov 1"), after mount only; nothing outside the term.
   const week = live ? currentTermWeek(live.now) : null;
+  // The strip's one line of facts: what it is worth and when ("35% of course · Fri Dec 11 · 9:00 AM").
+  const nextFacts = next ? [next.weightLabel, next.dateLabel || 'Date pending', next.precision === 'exact' ? clockOnly(next.timeLabel) : ''].filter(Boolean).join(' · ') : '';
   return (
     <div className={styles.root}>
       <div className={styles.courseHeader}>
@@ -62,7 +68,6 @@ export default function CourseWorkspace() {
             ) : null}
           </p>
           <h1>{course.name}</h1>
-          <p className={styles.headerNote}>Your course, at a glance.</p>
         </div>
         <div className={styles.artwork}>
           <CourseBadge instanceId={`header-${courseId}`} courseId={courseId} next={next} ready={!!live} />
@@ -77,6 +82,36 @@ export default function CourseWorkspace() {
             </p>,
             document.body,
           )}
+        {navigation.item ? null : (
+          <div className={styles.summary}>
+            {next ? (
+              <Link id="course-next-link" className={styles.next} href={`/${courseId}/#${next.anchor}`} scroll={false}>
+                <span className={styles.nextHeading}>
+                  <span className={styles.eyebrow}>Next</span>
+                  {left ? (
+                    <span className={styles.timeLeft} data-status={left.status || undefined} data-course-time-left>
+                      {left.label}
+                    </span>
+                  ) : null}
+                </span>
+                <strong>{next.title}</strong>
+                <span className={styles.nextFacts}>{nextFacts}</span>
+              </Link>
+            ) : (
+              <p className={styles.next}>{live ? 'Nothing coming up' : 'Loading…'}</p>
+            )}
+          </div>
+        )}
+        <div id="course-content" className={styles.content} tabIndex={-1}>
+          {navigation.item ? <AssignmentDetail item={navigation.item} kind={navigation.kind} assignments={assignments} back={navigation.back} returnView={navigation.returnView} /> : null}
+          {!navigation.item && navigation.view === 'work' ? <Work assignments={assignments} filter={navigation.filter} navigate={navigation.navigate} /> : null}
+          {!navigation.item && navigation.view === 'schedule' ? <Schedule navigate={navigation.navigate} state={schedule} setState={setSchedule} /> : null}
+          {!navigation.item && navigation.view === 'study' ? <Study /> : null}
+          {!navigation.item && navigation.view === 'grades' ? <Grades /> : null}
+          <div className={navigation.item || navigation.view !== 'info' ? styles.infoInactive : undefined}>
+            <CourseInformation panel={navigation.panel} back={navigation.back} returnView={navigation.returnView} />
+          </div>
+        </div>
         <div className={styles.utilities}>
           {courseId === 'cen100' ? (
             <div className={styles.sectionControls}>
@@ -98,44 +133,8 @@ export default function CourseWorkspace() {
               D2L ↗
             </a>
             <button type="button" className={styles.toolsButton} data-glass="light" onClick={() => openGuideTools()} aria-haspopup="dialog" aria-controls="guide-tools">
-              Guide tools ↗
+              Guide tools
             </button>
-          </div>
-        </div>
-        <div className={styles.summary}>
-          <div className={styles.next}>
-            <span className={styles.nextHeading}>
-              <span className={styles.eyebrow}>Next deadline</span>
-              {next && left ? (
-                <span className={styles.timeLeft} data-status={left.status || undefined} data-course-time-left>
-                  {left.label}
-                </span>
-              ) : null}
-            </span>
-            {next ? (
-              <Link id="course-next-link" href={`/${courseId}/#${next.anchor}`} scroll={false}>
-                <strong>{next.title} ↗</strong>
-                <span>{[next.dateLabel, next.timeLabel || next.cta].filter(Boolean).join(' · ')}</span>
-              </Link>
-            ) : (
-              <span>{live ? 'No upcoming deadlines' : 'Loading deadlines…'}</span>
-            )}
-          </div>
-          <div className={styles.progress}>
-            <span>
-              {completed}/{total || '—'} records done
-            </span>
-            <progress value={completed} max={total || 1} aria-label="Submission records marked done" />
-          </div>
-        </div>
-        <div id="course-content" className={styles.content} tabIndex={-1}>
-          {navigation.item ? <AssignmentDetail item={navigation.item} kind={navigation.kind} assignments={assignments} back={navigation.back} returnView={navigation.returnView} /> : null}
-          {!navigation.item && navigation.view === 'work' ? <Work assignments={assignments} filter={navigation.filter} navigate={navigation.navigate} /> : null}
-          {!navigation.item && navigation.view === 'schedule' ? <Schedule navigate={navigation.navigate} state={schedule} setState={setSchedule} /> : null}
-          {!navigation.item && navigation.view === 'study' ? <Study /> : null}
-          {!navigation.item && navigation.view === 'grades' ? <Grades /> : null}
-          <div className={navigation.item || navigation.view !== 'info' ? styles.infoInactive : undefined}>
-            <CourseInformation panel={navigation.panel} back={navigation.back} returnView={navigation.returnView} />
           </div>
         </div>
         <GuideTools />

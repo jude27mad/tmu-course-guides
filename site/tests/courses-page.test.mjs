@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { COURSES, COURSE_IDS, DEGREE_COURSES } from '../src/lib/courses.mjs';
-import { deskSnapshot } from '../src/lib/deadlines.mjs';
+import { deadlines, deskSnapshot } from '../src/lib/deadlines.mjs';
 import {
   SLEEVE_FONTS,
   SLEEVE_FONT_FILES,
@@ -20,8 +20,9 @@ import {
 import { FLUID_HUSH, claimCanvasTouches, claimSphereTouch, hushFluidOver, isSphereTouch, watchTurns } from '../src/components/courseSphere/sphereTouch.mjs';
 import { RETRY_MS, watchSphereContext } from '../src/components/courseSphere/sphereContext.mjs';
 import { SEPARATOR, TO_COME_LINE, dueWords, guideLine, needsPrint, nextDate, sphereItems } from '../src/pages/components/courses/sphereItems.mjs';
-import { NO_DEADLINES, kickerFor } from '../src/pages/components/courses/kicker.mjs';
+import { NO_DEADLINES, kickerFor, nextFor } from '../src/pages/components/courses/kicker.mjs';
 import { createTouchScrollFilter } from '../src/utils/touch-scroll.mjs';
+import { memoryStorage } from './helpers.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
@@ -54,6 +55,24 @@ test("a course's line in the list is its term until the saved state is read, the
   assert.equal(kickerFor(course, { next: { title: 'Final exam', when: 'Date pending' } }, true), 'Next: Final exam, Date pending');
   assert.equal(kickerFor(course, { next: null }, true), NO_DEADLINES);
   assert.equal(kickerFor(course, undefined, true), NO_DEADLINES);
+});
+
+test("a course's next deadline is the Desk's, then the final exam whose date is still pending", () => {
+  const desk = { title: 'Quiz 3', dateLabel: 'Mon Dec 7' };
+  const final = { kind: 'final', precision: 'pending', title: 'Final exam', when: 'Date pending', done: false };
+  const others = [{ kind: 'quiz', precision: 'pending', done: false }, { kind: 'final', precision: 'exact', done: false }];
+  assert.equal(nextFor({ next: desk }, () => assert.fail('the deadlines are not read when the Desk has one')), desk);
+  assert.equal(nextFor({ next: null }, [...others, final]), final);
+  assert.equal(nextFor(undefined, () => [...others, final]), final);
+  assert.equal(nextFor({ next: null }, [...others, { ...final, done: true }]), null, 'a final marked done is not next');
+  assert.equal(nextFor({ next: null }, undefined), null);
+  assert.equal(kickerFor({ term: 'Fall 2026' }, { next: nextFor({ next: null }, [final]) }, true), 'Next: Final exam, Date pending');
+  // Every course's own deadlines: with nothing dated left, the final exam is still what comes next.
+  for (const id of COURSE_IDS) {
+    const items = deadlines(id, { now: Date.parse('2026-12-10T15:00:00Z'), storage: memoryStorage() });
+    const next = nextFor({ next: null }, items);
+    if (items.some((item) => item.kind === 'final' && item.precision === 'pending')) assert.equal(next.kind, 'final', id);
+  }
 });
 
 // ---------- the component, unchanged ----------
@@ -455,7 +474,8 @@ test('the cards are printed again only for a new date, or for late typefaces whi
 test("the stage's source keeps the print, the order and the menu's props as described", async () => {
   const stage = await read('../src/pages/components/courses/CourseSphere.jsx');
   // The dates are one string, so a new Desk object with the same dates is no change (needsPrint, tested above).
-  assert.match(stage, /const dates = COURSES\.map\(\(course\) => nextDate\(entryFor\(desk, course\.id\)\?\.next\)\)\.join\('\\n'\);/);
+  // The same next deadline as the list above it: the Desk's, or the final exam whose date is still pending.
+  assert.match(stage, /const dates = COURSES\.map\(\(course\) => nextDate\(ready \? nextFor\(entryFor\(desk, course\.id\), \(\) => deadlines\(course\.id, \{ now: desk\.now \}\)\) : null\)\)\.join\('\\n'\);/);
   // The cards are printed in one effect, and only when needsPrint says so; the order is not part of the print.
   assert.match(stage, /if \(!show \|\| !ready \|\| !printable \|\| !needsPrint\(print, \{ dates, faces, touched: turnedRef\.current \}\)\) return undefined;/);
   // Asked again when the pictures are ready: a turn made while they were printed keeps the sphere where it is.
@@ -488,14 +508,16 @@ test("the stage's source keeps the print, the order and the menu's props as desc
   assert.match(stage, /\{show && !mounted && <p className=\{styles\.wait\}>Loading the courses…<\/p>\}/);
 });
 
-test('the Courses page is its title, the sphere and the plain list of guides', async () => {
+test('the Courses page is its title, the plain list of guides and the sphere', async () => {
   const page = await read('../src/pages/courses/index.page.jsx');
   assert.match(page, /title: 'Courses \| TMU Course Guides',/);
-  assert.match(page, /<h1 className=\{clsx\(styles\.title, 'h1'\)\}>All Courses<\/h1>\s*<\/section>\s*<CourseSphere desk=\{desk\} \/>\s*<CourseList desk=\{desk\} \/>/);
+  assert.match(page, /<h1 className=\{clsx\(styles\.title, 'h1'\)\}>All Courses<\/h1>\s*<\/section>\s*<CourseList desk=\{desk\} \/>\s*<CourseSphere desk=\{desk\} \/>/);
 
   const list = await read('../src/pages/components/courses/CourseList.jsx');
   assert.match(list, /\{COURSES\.map\(\(course\) => \(\s*<li key=\{course\.id\}[^>]*>\s*<Link className=\{styles\.link\} href=\{course\.href\} scroll=\{false\} aria-label=\{course\.ariaLabel\}>/);
-  assert.match(list, /const toCome = DEGREE_COURSES - COURSES\.length;/);
+  // A card is the course's code, its name, its next deadline and an arrow; the guide count is the stage's to say.
+  assert.match(list, /<span className=\{styles\.code\}>\{course\.code\}<\/span>\s*<span className=\{styles\.name\}>\{course\.name\}<\/span>\s*<span className=\{styles\.kicker\}>/);
+  assert.doesNotMatch(list, /course\.summary|DEGREE_COURSES|more to come/);
   assert.doesNotMatch(list, /useWebGL|CourseBadge|<canvas/, 'the list needs no 3D');
 });
 
