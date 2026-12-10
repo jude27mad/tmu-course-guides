@@ -8,7 +8,7 @@ import TextLoop from '@src/components/deskSheet/TextLoop';
 import styles from '@src/pages/components/home/styles/home.module.scss';
 import useMediaQuery from '@src/hooks/useMediaQuery';
 // eslint-disable-next-line import/extensions
-import { DARK, DARK_QUERY, TOKENS } from '@src/lib/palette.mjs';
+import { DARK, DARK_QUERY, TOKENS, badgeLook } from '@src/lib/palette.mjs';
 import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
 import { useRouter } from 'next/router';
 import useStill from '@src/hooks/useStill';
@@ -129,6 +129,7 @@ function dueLine(item, now) {
 // under it (beside it on a wide screen that is not taller than it is wide). The heading is real text; React Bits' Tech Text draws over it, word for
 // word, so a letter can be outlined, measured and moved. A ribbon of the course names (React Bits' Text Loop)
 // joins the heading to the deck (React Bits' Card Swap), whose front card is the course with the next deadline.
+// Each card is printed in its course's inks, as its record sleeve on the Courses sphere and its pass are.
 // Without the script (and in the exported page) the heading, the dealt cards and the lede are all there.
 function Home({ desk }) {
   const router = useRouter();
@@ -165,7 +166,7 @@ function Home({ desk }) {
     }
     const lead = next ? list.findIndex((entry) => entry.course.id === next.courseId) : -1;
     const ordered = lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
-    return ordered.map((entry, index) => ({ ...entry, lead: lead >= 0 && index === 0 }));
+    return ordered;
   }, [ready, desk?.courses, desk?.now]);
 
   const allDrawn = drawn >= WORDS.length;
@@ -292,10 +293,13 @@ function Home({ desk }) {
           label="Your five courses"
           onOpen={onOpen}
         >
-          {cards.map(({ course, next, lead, pending }, index) => {
+          {cards.map(({ course, next, pending }, index) => {
             const due = pending ? { when: '', what: '' } : dueLine(next, desk.now);
+            // The course's inks, as its pass prints them: its sleeve's ground, the code in the sleeve's type, and
+            // the small lines in the first of its inks that reads at their size (badgeLook in lib/palette.mjs).
+            const look = badgeLook(course.code);
             return (
-              <Card key={course.id} customClass={lead ? `${styles.card} ${styles.lead}` : styles.card}>
+              <Card key={course.id} customClass={styles.card} data-course-ink={course.id} style={{ '--swap-tile': look.background, '--swap-ink': look.color, '--card-small': look.smallColor }}>
                 <Link
                   className={styles.cardLink}
                   href={`/${course.id}/`}

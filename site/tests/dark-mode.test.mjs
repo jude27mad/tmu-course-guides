@@ -249,7 +249,8 @@ test('the dark-only tokens are used in dark mode only, so light mode draws exact
     }
   }
   assert.deepEqual(outside, []);
-  // Every window, card and pill that dark mode edges.
+  // Every window, card and pill that dark mode edges. The Desk's course cards are edged by Card Swap's own styles;
+  // they keep their courses' inks in either theme, so the home styles have no dark-only colour of their own.
   for (const file of [
     'styles/glass.scss',
     'components/deskSheet/cardSwap.module.scss',
@@ -259,7 +260,6 @@ test('the dark-only tokens are used in dark mode only, so light mode draws exact
     'components/dom/styles/navigationFeedback.module.scss',
     'components/courseBadge/badge.module.scss',
     'pages/components/about/styles/about.module.scss',
-    'pages/components/home/styles/home.module.scss',
     'pages/components/courses/styles/courseList.module.scss',
     'pages/components/courses/styles/courseSphere.module.scss',
     'pages/course/components/tools/styles/guideTools.module.scss',
@@ -313,15 +313,17 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   assert.match(background, /uFloor: \{ value: ARTWORK_FLOOR\.light \}/);
   assert.match(background, /uniforms\.uFloor\.value = prefersDark\(\) \? ARTWORK_FLOOR\.dark : ARTWORK_FLOOR\.light;/);
   assert.match(background, /\}, \[dark, uniforms, invalidate\]\);/);
-  // The Desk's first screen is solid paper (no window): its deck's cards are the ink with a strong hairline, the
-  // card of the course due next is TMU Blue itself, and the heading's measuring marks take the scheme's accent.
+  // The Desk's first screen is solid paper (no window): its deck's cards keep their courses' inks in either theme,
+  // each with a strong hairline in dark mode, and the heading's measuring marks take the scheme's accent.
   const deck = await read('../src/components/deskSheet/cardSwap.module.scss');
   assert.match(deck, /--swap-tile: var\(--card\);/);
   assert.match(deck, /@media screen and \(prefers-color-scheme: dark\) \{\s*\.root \{\s*--swap-tile-edge: var\(--borderStrong\);\s*--swap-tile-highlight: transparent;\s*--swap-shadow: none;/);
   const homeStyles = await read('../src/pages/components/home/styles/home.module.scss');
   assert.match(homeStyles, /\.root \{[^}]*background-color: var\(--white\);/);
-  assert.match(homeStyles, /@media screen and \(prefers-color-scheme: dark\) \{\s*\.card\.lead \{\s*background: var\(--accentFill\);\s*color: var\(--onAccentFill\);/);
+  assert.doesNotMatch(homeStyles, /\.lead\b/);
   const home = await read('../src/pages/components/home/Index.jsx');
+  assert.match(home, /const look = badgeLook\(course\.code\);/);
+  assert.match(home, /style=\{\{ '--swap-tile': look\.background, '--swap-ink': look\.color, '--card-small': look\.smallColor \}\}/);
   assert.match(home, /const accent = dark \? DARK\.accent : TOKENS\.accent;/);
   assert.match(home, /ribbonColor=\{TOKENS\.accent\}\s*color=\{TOKENS\.onAccent\}/);
   // Courses: the sphere's stage is the ink in either theme, edged in dark mode like every window; no pass hangs in it.

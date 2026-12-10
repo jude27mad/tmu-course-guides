@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { DARK, TOKENS, rgbOf } from '../src/lib/palette.mjs';
+import { DARK, TOKENS, badgeLook, rgbOf } from '../src/lib/palette.mjs';
 import { servePages } from './pages-server.mjs';
 import { openDeskDetails } from './desk-details.mjs';
 
@@ -269,10 +269,9 @@ async function main() {
           assert.deepEqual(selected, { tab: rgb(DARK.accent), slider: [rgb(DARK.accentTint), rgb(DARK.accent)], filter: [rgb(DARK.accentTint), rgb(DARK.accent)] }, 'the selected states');
         }
         if (name === 'desk') {
-          // The Desk's first screen is a sheet of the ink that covers the moving artwork. The deck's cards are the
-          // ink too, each shaped by a strong hairline and no shadow; the card of the course with the next deadline
-          // is the one filled shape, in TMU Blue itself with a white label. The heading's drawing is in the text
-          // colour, over the page's own words.
+          // The Desk's first screen is a sheet of the ink that covers the moving artwork. The deck's cards keep
+          // their courses' inks, as the passes do, each shaped by a strong hairline and no shadow. The heading's
+          // drawing is in the text colour, over the page's own words.
           const desk = await page.evaluate(() => {
             const sheet = document.querySelector('[data-desk-sheet]');
             const slots = Array.from(document.querySelectorAll('[data-desk-deck] [data-swap-index]'));
@@ -285,8 +284,7 @@ async function main() {
             return {
               sheet: sheet && getComputedStyle(sheet).backgroundColor,
               cards: slots.length,
-              lead: slots.filter((slot) => slot.querySelector('[class*="lead"]')).map(card),
-              rest: Array.from(new Set(slots.filter((slot) => !slot.querySelector('[class*="lead"]')).map(card))),
+              faces: slots.map((slot) => [slot.firstElementChild.dataset.courseInk, card(slot)]),
               drawn: title?.hasAttribute('data-drawn'),
               words: title && getComputedStyle(title.querySelector('[data-word]')).color,
               drawing: Array.from(document.querySelectorAll('[data-desk-drawing] canvas')).map((canvas) => getComputedStyle(canvas.parentElement).color),
@@ -295,11 +293,11 @@ async function main() {
           const hairline = `${rgb(DARK.borderStrong)} 0px 0px 0px 1px inset`;
           assert.equal(desk.sheet, rgb(DARK.page), 'the Desk sheet is the ink');
           assert.equal(desk.cards, 5, 'the deck holds the five course cards');
-          assert.equal(desk.lead.length, 1, 'one card is the course with the next deadline');
-          assert.ok(desk.lead[0].startsWith(`${rgb(DARK.accentFill)} | ${rgb(DARK.onAccentFill)} | ${hairline}`), `the blue card: ${desk.lead[0]}`);
-          assert.equal(desk.rest.length, 1, `the other cards are alike: ${desk.rest.join(' / ')}`);
-          assert.ok(desk.rest[0].startsWith(`${rgb(DARK.page)} | ${rgb(DARK.text)} | ${hairline}`), `an ink card with a strong hairline: ${desk.rest[0]}`);
-          assert.ok(desk.lead[0].endsWith('| none') && desk.rest[0].endsWith('| none'), `no card casts a shadow: ${desk.lead[0]} / ${desk.rest[0]}`);
+          for (const [course, face] of desk.faces) {
+            const look = badgeLook(course);
+            assert.ok(face.startsWith(`${rgb(look.background)} | ${rgb(look.color)} | ${hairline}`), `${course}: its card in its own inks, with a strong hairline: ${face}`);
+            assert.ok(face.endsWith('| none'), `${course}: its card casts no shadow: ${face}`);
+          }
           assert.equal(desk.drawn, true, 'the drawing has taken over from the page\'s own heading');
           assert.equal(desk.words, 'rgba(0, 0, 0, 0)', 'the words under the drawing are unseen');
           assert.deepEqual(desk.drawing, [rgb(DARK.text), rgb(DARK.text), rgb(DARK.text)], 'the drawing is in the text colour');
@@ -427,20 +425,22 @@ async function main() {
     await page.waitForTimeout(500);
     const printed = await page.evaluate(() => {
       const sheet = document.querySelector('[data-desk-sheet]');
-      const face = sheet.querySelector('[data-desk-deck] [data-swap-index]:not(:has([class*="lead"]))').firstElementChild;
+      const face = sheet.querySelector('[data-desk-deck] [data-swap-index]').firstElementChild;
       return {
         white: getComputedStyle(document.documentElement).getPropertyValue('--white').trim().toLowerCase(),
         sheet: getComputedStyle(sheet).backgroundColor,
         words: getComputedStyle(sheet.querySelector('h1 [data-word]')).color,
         drawing: getComputedStyle(sheet.querySelector('[data-desk-drawing]')).display,
         ribbon: getComputedStyle(sheet.querySelector('[data-desk-ribbon]')).display,
-        card: getComputedStyle(face).backgroundColor,
+        card: [face.dataset.courseInk, getComputedStyle(face).backgroundColor],
       };
     });
-    // Printed, the page's own heading is back in the light ink, without the drawing or the moving ribbon over it.
+    // Printed, the page's own heading is back in the light ink, without the drawing or the moving ribbon over it; a
+    // course card keeps its course's ground, as on screen.
+    const course = printed.card[0];
     assert.deepEqual(
       printed,
-      { white: TOKENS.page.toLowerCase(), sheet: rgb(TOKENS.page), words: rgb(TOKENS.text), drawing: 'none', ribbon: 'none', card: rgb(TOKENS.card) },
+      { white: TOKENS.page.toLowerCase(), sheet: rgb(TOKENS.page), words: rgb(TOKENS.text), drawing: 'none', ribbon: 'none', card: [course, course && rgb(badgeLook(course).background)] },
       'the Desk prints as in light mode',
     );
     await page.emulateMedia({ media: 'screen' });

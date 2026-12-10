@@ -6,8 +6,9 @@
 //      the report, not failed.
 //   2. In Chromium as a 390 px phone: the Courses page's five guide cards are identical, the pills, round button and
 //      countdown follow the palette, the MENU pill leaves with the header, the accent stays on
-//      small elements, and no page shows an old colour, a yellow or a second accent. A course's pass is the one
-//      exception: its HTML card prints its own course's inks (badgeLook, lib/courseInks.mjs) and no other course's.
+//      small elements, and no page shows an old colour, a yellow or a second accent. A course's pass and its card in
+//      the Desk's deck are the exceptions: each prints its own course's inks (badgeLook, lib/courseInks.mjs) and no
+//      other course's.
 //   3. Screenshots of the Desk (badges, course cards), the course list and the five course pages; 01–12 are named as
 //      the before set in docs/qa/neutral-palette/before/ (13 and 14, the CHY102 and PCS211 pages, have no before shot).
 // Usage: PLAYWRIGHT_PATH=/path/to/node_modules/playwright QA_REPORT_DIR=<dir> node scripts/check-palette-site.mjs <folder>
@@ -287,15 +288,18 @@ async function checkBrowser(site) {
               const [r, g, b, a = 1] = match[1].split(/[\s,/]+/).filter(Boolean).map(Number);
               if (a === 0) continue;
               const key = `${r}, ${g}, ${b}`;
-              // A pass's HTML card prints its own course's inks, and only its own course's.
+              // A pass's HTML card prints its own course's inks, and only its own course's; so does a course's card
+              // in the Desk's deck.
               const pass = el.closest('[data-course-badge] [data-badge-fallback] svg') && el.closest('[data-course-badge]').dataset.courseBadge;
               if (pass && (property === 'fill' || property === 'stroke') && passInks[pass]?.includes(key)) continue;
+              const card = el.closest('[data-desk-deck] [data-course-ink]')?.dataset.courseInk;
+              if (card && ['color', 'background-color'].includes(property) && passInks[card]?.includes(key)) continue;
               const { h, s, l } = hsl(r, g, b);
               if (old.includes(key)) found.push(`${describe(el)} ${property}: old colour rgb(${key})`);
               else if (s > 0.25 && l > 0.08 && l < 0.97 && !saturated.includes(key)) found.push(`${describe(el)} ${property}: rgb(${key}) is not a palette colour${h >= 40 && h <= 100 ? ' (yellow)' : ''}`);
             }
           }
-          if (style.backgroundColor === accent && el.offsetWidth * el.offsetHeight > 60000) found.push(`${describe(el)}: the accent on a ${el.offsetWidth}×${el.offsetHeight} surface`);
+          if (style.backgroundColor === accent && el.offsetWidth * el.offsetHeight > 60000 && !el.matches('[data-desk-deck] [data-course-ink]')) found.push(`${describe(el)}: the accent on a ${el.offsetWidth}×${el.offsetHeight} surface`);
         }
         return Array.from(new Set(found));
       },
