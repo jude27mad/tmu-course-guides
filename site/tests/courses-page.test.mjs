@@ -638,6 +638,26 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
   assert.match(await read('../src/styles/fontStyle.scss'), /\.h1 \{\s*font-size: 6\.7vw;\s*line-height: 120%;\s*font-weight: 400;\s*@include mobile \{\s*font-size: 9\.4vw;\s*line-height: 130%;/);
   assert.match(await read('../src/pages/courses/courses.module.scss'), /padding-top: calc\(var\(--layout-columns-gap\) \* 4\);\s*padding-bottom: calc\(var\(--layout-columns-gap\) \* 1\);/);
   assert.match(styles, /\.sphere \{\s*position: absolute;\s*inset: 0;/);
+  // On a wide stage the facing course's button is under its line, beside the card it opens: at the stage's foot,
+  // where the menu puts it, a neighbouring guide's card is in view now that the sphere rests further back.
+  assert.match(
+    styles,
+    /:global\(\.infinite-menu__info\[data-layout='side'\]\) \{\s*display: grid;\s*grid-template-rows: 1fr auto 1fr;\s*justify-items: start;\s*padding-left: calc\(50% \+ var\(--infinite-menu-tile, 160px\) \+ 28px\);/,
+  );
+  assert.match(styles, /:global\(\.infinite-menu__description\) \{\s*position: static;\s*grid-row: 2;\s*max-width: min\(22ch, calc\(100% - 20px\)\);\s*transform: none;\s*\}/);
+  assert.match(styles, /:global\(\.infinite-menu__action\) \{\s*position: static;\s*grid-row: 3;\s*align-self: start;\s*margin-top: 14px;\s*transform: none;\s*\}/);
+  assert.match(styles, /:global\(\.infinite-menu__action:hover\) \{\s*transform: scale\(1\.06\);/);
+  assert.match(styles, /&\[data-moving='true'\] :global\(\.infinite-menu__description\) \{\s*transform: translateX\(-16px\);/);
+  assert.match(styles, /&\[data-moving='true'\] :global\(\.infinite-menu__action\) \{\s*transform: translateY\(16px\) scale\(0\.6\);/);
+  // Those are the menu's own places and moves, less the centring its absolute placement needed.
+  const menuStyles = await read('../src/components/courseSphere/InfiniteMenu.css');
+  assert.match(
+    menuStyles,
+    /\.infinite-menu__description \{\s*position: absolute;\s*top: 50%;\s*left: calc\(50% \+ var\(--infinite-menu-tile, 160px\) \+ 28px\);\s*max-width: min\(22ch, calc\(50% - var\(--infinite-menu-tile, 160px\) - 48px\)\);/,
+  );
+  assert.match(menuStyles, /\.infinite-menu__info\[data-moving='true'\] \.infinite-menu__description \{\s*opacity: 0;\s*transform: translate\(-16px, -50%\);/);
+  assert.match(menuStyles, /\.infinite-menu__info\[data-moving='true'\] \.infinite-menu__action \{\s*opacity: 0;\s*pointer-events: none;\s*transform: translate\(-50%, 16px\) scale\(0\.6\);/);
+  assert.match(await read('../src/components/courseSphere/InfiniteMenu.jsx'), /const mode = state\.width \/ 2 - radius < 120 \? 'stacked' : 'side';/);
   // Safari 15 has no container queries: the menu's three type sizes, measured on the stage's width instead.
   assert.match(
     styles,

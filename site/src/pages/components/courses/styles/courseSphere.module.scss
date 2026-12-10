@@ -74,6 +74,40 @@
   inset: 0;
   border-radius: inherit;
 
+  // On a wide stage the menu puts the facing course's button at the stage's foot, under the card. Resting this far
+  // back another guide is there, and the button would sit on a course it does not open. There it goes under the
+  // course's line instead, beside the card it opens: the line keeps its place level with the card's middle (the
+  // middle row), and the button hangs a little below it. A narrow stage's corner button is as the menu has it.
+  :global(.infinite-menu__info[data-layout='side']) {
+    display: grid;
+    grid-template-rows: 1fr auto 1fr;
+    justify-items: start;
+    padding-left: calc(50% + var(--infinite-menu-tile, 160px) + 28px);
+
+    :global(.infinite-menu__description) {
+      position: static;
+      grid-row: 2;
+      max-width: min(22ch, calc(100% - 20px));
+      transform: none;
+    }
+    :global(.infinite-menu__action) {
+      position: static;
+      grid-row: 3;
+      align-self: start;
+      margin-top: 14px;
+      transform: none;
+    }
+    :global(.infinite-menu__action:hover) {
+      transform: scale(1.06);
+    }
+    &[data-moving='true'] :global(.infinite-menu__description) {
+      transform: translateX(-16px);
+    }
+    &[data-moving='true'] :global(.infinite-menu__action) {
+      transform: translateY(16px) scale(0.6);
+    }
+  }
+
   // Safari 15 has no container queries, so it drops the menu's three type sizes, which are measured in cqw (the
   // menu's width), and its title and line would fall back to the body's size. There they are the same sizes measured
   // on the stage's width, which is the layout's width (--layout-width), as the menu fills the stage.
