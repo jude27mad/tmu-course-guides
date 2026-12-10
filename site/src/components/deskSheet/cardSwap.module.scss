@@ -59,9 +59,13 @@
   transform: translate3d(calc(var(--swap-i, 0) * var(--swap-dx)), calc(var(--swap-i, 0) * -1 * var(--swap-dy)), calc(var(--swap-i, 0) * -1 * var(--swap-dz))) skewY(var(--swap-skew));
 }
 
+/* The site's: the ring crosses the card dealt behind, which may be any colour, so it stands on a band of the page. */
 .root:focus-visible .slot[data-front] {
   outline: 2px solid var(--swap-ink);
   outline-offset: 3px;
+  box-shadow:
+    0 0 0 7px var(--white),
+    var(--swap-shadow);
 }
 
 .shade {
@@ -104,5 +108,8 @@
     --swap-tile-edge: var(--borderStrong);
     --swap-tile-highlight: transparent;
     --swap-shadow: none;
+  }
+  .root:focus-visible .slot[data-front] {
+    box-shadow: 0 0 0 7px var(--white);
   }
 }

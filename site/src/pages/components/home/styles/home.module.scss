@@ -122,9 +122,17 @@
 }
 
 // A course card. Its size is the deck's (Index.jsx's STACK, or STACK_LARGE where the deck says so); the type is
-// set for that size.
+// set for that size. It is printed in its course's inks, in either theme, as its pass is: Index.jsx sets the ground
+// (--swap-tile), the code's ink (--swap-ink) and the small lines' ink (--card-small) from badgeLook.
 .card {
   font-family: var(--font-primary), system-ui, sans-serif;
+  // Card Swap's top highlight is its white tile's own white: on a course's ground it would be a white line.
+  --swap-tile-highlight: transparent;
+  // Dark mode: the pass's light rim, so a blue or teal card's shape shows on the ink as its pass's does (Card
+  // Swap's own strong hairline is dark grey, a frame inside the cream and mustard cards and unseen on the others).
+  @media screen and (prefers-color-scheme: dark) {
+    --swap-tile-edge: rgba(var(--card-rim), 0.7);
+  }
 }
 .cardLink {
   position: absolute;
@@ -157,7 +165,7 @@
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
-  color: var(--muted);
+  color: var(--card-small, var(--muted));
   font-variant-numeric: tabular-nums;
 }
 .cardCode {
@@ -169,23 +177,13 @@
 }
 .cardFoot {
   font-size: 0.875rem;
-  color: inherit;
 }
 .cardName {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .cardItem {
-  color: var(--accent);
-}
-// The course with the next deadline: TMU Blue, with white type.
-.card.lead {
-  background: var(--accent);
-  color: var(--onAccent);
-  .cardRow,
-  .cardItem {
-    color: inherit;
-  }
+  font-weight: 600;
 }
 
 .introduction {
@@ -224,14 +222,6 @@
 @media (min-width: 520px) {
   :global(html.js) .deck:not([data-ready]) {
     visibility: hidden;
-  }
-}
-
-// Dark mode: the blue card keeps TMU Blue itself (the accent there is its lighter hue, for type on the ink).
-@media screen and (prefers-color-scheme: dark) {
-  .card.lead {
-    background: var(--accentFill);
-    color: var(--onAccentFill);
   }
 }
 

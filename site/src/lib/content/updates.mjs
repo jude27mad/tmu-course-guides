@@ -153,6 +153,20 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-10-desk-heading-stays-put",
+  "date": "December 10, 2026",
+  "title": "The Desk's heading stays put",
+  "text": "Opening the menu on the Desk no longer makes the large TMU Course Companion heading jump up and then drop back when the menu closes.",
+  "items": []
+ },
+ {
+  "id": "2026-12-10-desk-cards-in-course-colours",
+  "date": "December 10, 2026",
+  "title": "Desk cards in their course's colours",
+  "text": "The five course cards on the Desk are now printed in each course's colours, as its record sleeve and its pass are: CEN100 blue, MTH140 cream, MTH141 orange, CHY102 teal and PCS211 mustard. The front card is no longer blue for whichever course is due next; it is still the course with the next deadline.",
+  "items": []
+ },
+ {
   "id": "2026-12-10-passes-in-sleeve-colours",
   "date": "December 10, 2026",
   "title": "Passes in their course's colours",

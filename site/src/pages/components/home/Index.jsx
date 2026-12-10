@@ -8,7 +8,7 @@ import TextLoop from '@src/components/deskSheet/TextLoop';
 import styles from '@src/pages/components/home/styles/home.module.scss';
 import useMediaQuery from '@src/hooks/useMediaQuery';
 // eslint-disable-next-line import/extensions
-import { DARK, DARK_QUERY, TOKENS } from '@src/lib/palette.mjs';
+import { DARK, DARK_QUERY, PASS_RIM, TOKENS, badgeLook, rgbOf } from '@src/lib/palette.mjs';
 import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
 import { useRouter } from 'next/router';
 import useStill from '@src/hooks/useStill';
@@ -73,9 +73,33 @@ const wavePath = (textLength, height) => {
   return d;
 };
 
+// How much an element is drawn scaled by its own and its ancestors' transforms. The page is scaled down behind the
+// open menu or a panel (the iPhone and iPad shell), and a box read then is scaled with it.
+const drawnScale = (element) => {
+  let x = 1;
+  let y = 1;
+  for (let node = element; node instanceof Element; node = node.parentElement) {
+    const { transform, scale } = getComputedStyle(node);
+    if (transform && transform !== 'none' && typeof DOMMatrixReadOnly !== 'undefined') {
+      const matrix = new DOMMatrixReadOnly(transform);
+      x *= Math.hypot(matrix.a, matrix.b) || 1;
+      y *= Math.hypot(matrix.c, matrix.d) || 1;
+    }
+    // The `scale` property, where a browser has it: one number, or one for each axis.
+    const [scaleX, scaleY = scaleX] = scale && scale !== 'none' ? scale.split(' ').map(parseFloat) : [];
+    if (scaleX > 0 && scaleY > 0) {
+      x *= scaleX;
+      y *= scaleY;
+    }
+  }
+  return { x, y };
+};
+const hundredth = (value) => Math.round(value * 100) / 100;
+
 // Where the page's own heading words sit inside the hero (and how wide the ribbon's text runs at 100px), so the
 // drawing lands exactly on the words and the ribbon's path is cut to its text; and the room the deck has. Null
-// until measured on the device.
+// until measured on the device. The places are in the hero's own layout pixels, whatever scale the page is drawn at
+// when they are read: measured behind the open menu, the drawing otherwise moved up off its words until it closed.
 function useSheet(rootRef, titleRef, roomRef) {
   const [sheet, setSheet] = useState(null);
   useIsomorphicLayoutEffect(() => {
@@ -87,15 +111,20 @@ function useSheet(rootRef, titleRef, roomRef) {
     const measure = () => {
       if (!alive) return;
       const frame = root.getBoundingClientRect();
+      const scale = drawnScale(root);
       const words = Array.from(title.querySelectorAll('[data-word]')).map((element) => {
         const box = element.getBoundingClientRect();
         const mark = element.querySelector('[data-baseline]').getBoundingClientRect();
-        return { x: box.left - frame.left, baseline: mark.top - frame.top, size: parseFloat(getComputedStyle(element).fontSize) };
+        return {
+          x: hundredth((box.left - frame.left) / scale.x),
+          baseline: hundredth((mark.top - frame.top) / scale.y),
+          size: parseFloat(getComputedStyle(element).fontSize),
+        };
       });
       const probe = document.createElement('canvas').getContext('2d');
       if (probe) probe.font = RIBBON_FONT;
       const next = {
-        width: frame.width,
+        width: hundredth(frame.width / scale.x),
         words,
         tape: probe ? Math.round(probe.measureText(RIBBON_UNIT).width) : 0,
         room: { width: Math.round(room.clientWidth), height: Math.round(room.clientHeight) },
@@ -129,6 +158,7 @@ function dueLine(item, now) {
 // under it (beside it on a wide screen that is not taller than it is wide). The heading is real text; React Bits' Tech Text draws over it, word for
 // word, so a letter can be outlined, measured and moved. A ribbon of the course names (React Bits' Text Loop)
 // joins the heading to the deck (React Bits' Card Swap), whose front card is the course with the next deadline.
+// Each card is printed in its course's inks, as its record sleeve on the Courses sphere and its pass are.
 // Without the script (and in the exported page) the heading, the dealt cards and the lede are all there.
 function Home({ desk }) {
   const router = useRouter();
@@ -165,7 +195,7 @@ function Home({ desk }) {
     }
     const lead = next ? list.findIndex((entry) => entry.course.id === next.courseId) : -1;
     const ordered = lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
-    return ordered.map((entry, index) => ({ ...entry, lead: lead >= 0 && index === 0 }));
+    return ordered;
   }, [ready, desk?.courses, desk?.now]);
 
   const allDrawn = drawn >= WORDS.length;
@@ -284,6 +314,7 @@ function Home({ desk }) {
           verticalDistance={stack.verticalDistance}
           depth={stack.depth}
           skewAmount={5}
+          dim={0.12}
           visibleCards={5}
           delay={5200}
           cardRadius={large ? 18 : 14}
@@ -292,10 +323,19 @@ function Home({ desk }) {
           label="Your five courses"
           onOpen={onOpen}
         >
-          {cards.map(({ course, next, lead, pending }, index) => {
+          {cards.map(({ course, next, pending }, index) => {
             const due = pending ? { when: '', what: '' } : dueLine(next, desk.now);
+            // The course's inks, as its pass prints them: its sleeve's ground, the code in the sleeve's type, and
+            // the small lines in the first of its inks that reads at their size (badgeLook in lib/palette.mjs). The
+            // rim is the pass's too, for dark mode (the stylesheet draws it there).
+            const look = badgeLook(course.code);
             return (
-              <Card key={course.id} customClass={lead ? `${styles.card} ${styles.lead}` : styles.card}>
+              <Card
+                key={course.id}
+                customClass={styles.card}
+                data-course-ink={course.id}
+                style={{ '--swap-tile': look.background, '--swap-ink': look.color, '--card-small': look.smallColor, '--card-rim': rgbOf(PASS_RIM) }}
+              >
                 <Link
                   className={styles.cardLink}
                   href={`/${course.id}/`}
