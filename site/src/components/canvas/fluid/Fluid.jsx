@@ -102,6 +102,7 @@ function Fluid({ mainRef, fluidColor }) {
       colorRef.current.set(velocityX, velocityY, burst ? SPLAT_DYE : SPLAT_DYE * share);
 
       setShaderMaterial('splat');
+      setUniforms('splat', 'uRecordBurst', !!splat.recordBurst);
       setUniforms('splat', 'uTarget', FBOs.velocity.read.texture);
       setUniforms('splat', 'uPointer', pointerRef.current);
       setUniforms('splat', 'uColor', colorRef.current);

@@ -37,7 +37,7 @@ function Index({ active, eventSource }) {
     dispatch('slice');
     const newBest = gameRecords.saveBest(streakScore.current);
     if (streakScore.current === 1) {
-      window.dispatchEvent(new CustomEvent(GAME_CELEBRATION_EVENT, { detail: { discovery: gameRecords.claimCelebration() } }));
+      window.dispatchEvent(new CustomEvent(GAME_CELEBRATION_EVENT, { detail: { discovery: gameRecords.claimCelebration(), newBest } }));
     }
     if (newBest && !recordCelebrated.current) {
       recordCelebrated.current = true;

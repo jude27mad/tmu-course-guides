@@ -110,6 +110,7 @@ const useMaterials = () => {
 
     const splat = new ShaderMaterial({
       uniforms: {
+        uRecordBurst: { value: false },
         uTarget: {
           value: new Texture(),
         },

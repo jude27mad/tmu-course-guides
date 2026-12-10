@@ -123,19 +123,27 @@ test('pressure decay and zero-iteration frames retain the explicit initializatio
   }
 });
 
-test('a new best feeds only the two record bursts to the fluid loop', () => {
+test('a record drives the whole velocity and dye fields once without changing ordinary splats', () => {
   const h = mount();
   const target = new EventTarget();
   const cleanup = listenForGameCelebration(target, h.splatStack, { width: 400, height: 800 });
   try {
+    // The stack drains in reverse order. A normal pointer queued first
+    // should still use the ordinary brush immediately after the burst.
+    h.splatStack.current.push({ mouseX: 0.2, mouseY: 0.4, velocityX: 3, velocityY: -2 });
     target.dispatchEvent(new Event(GAME_RECORD_EVENT));
-    h.frame();
+    h.frame(1 / 120);
     assert.ok(h.wakes.count > 0);
-    const draws = h.draws.filter(draw => draw.material === 'splat');
-    assert.equal(draws.length, 4, 'one velocity and one density pass per burst');
-    for (const { uniforms } of draws) {
-      assert.ok([...uniforms.uPointer, ...uniforms.uColor, uniforms.uRadius].every(Number.isFinite));
-    }
+    const draws = stepUniforms(h, 'splat');
+    assert.deepEqual(draws.map(u => u.uRecordBurst), [false, false, false, false, true, true, false, false]);
+    const [velocity, dye] = draws.slice(4, 6);
+    assert.notEqual(velocity.uTarget, dye.uTarget);
+    assert.deepEqual(velocity.uPointer, [0.5, 0.5]);
+    assert.deepEqual(velocity.uColor, [52, 78, 10], 'outward motion, spin and full dye even at 120 Hz');
+    assert.deepEqual(dye.uColor, velocity.uColor);
+    assert.deepEqual(draws.at(-1).uColor, [3, -2, 5]);
+    h.frame();
+    assert.equal(stepUniforms(h, 'splat').length, 0, 'subsequent frames use normal fluid motion');
   } finally { cleanup(); h.dispose(); }
 });
 
