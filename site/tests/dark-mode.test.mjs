@@ -314,7 +314,7 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   assert.match(background, /uniforms\.uFloor\.value = prefersDark\(\) \? ARTWORK_FLOOR\.dark : ARTWORK_FLOOR\.light;/);
   assert.match(background, /\}, \[dark, uniforms, invalidate\]\);/);
   // The Desk's first screen is solid paper (no window): its deck's cards keep their courses' inks in either theme,
-  // each with a strong hairline in dark mode, and the heading's measuring marks take the scheme's accent.
+  // each with the pass's light rim in dark mode, and the heading's measuring marks take the scheme's accent.
   const deck = await read('../src/components/deskSheet/cardSwap.module.scss');
   assert.match(deck, /--swap-tile: var\(--card\);/);
   assert.match(deck, /@media screen and \(prefers-color-scheme: dark\) \{\s*\.root \{\s*--swap-tile-edge: var\(--borderStrong\);\s*--swap-tile-highlight: transparent;\s*--swap-shadow: none;/);
@@ -323,7 +323,8 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   assert.doesNotMatch(homeStyles, /\.lead\b/);
   const home = await read('../src/pages/components/home/Index.jsx');
   assert.match(home, /const look = badgeLook\(course\.code\);/);
-  assert.match(home, /style=\{\{ '--swap-tile': look\.background, '--swap-ink': look\.color, '--card-small': look\.smallColor \}\}/);
+  assert.match(home, /'--swap-tile': look\.background, '--swap-ink': look\.color, '--card-small': look\.smallColor, '--card-rim': rgbOf\(PASS_RIM\)/);
+  assert.match(homeStyles, /\.card \{[^}]*--swap-tile-highlight: transparent;[^}]*@media screen and \(prefers-color-scheme: dark\) \{\s*--swap-tile-edge: rgba\(var\(--card-rim\), 0\.7\);/);
   assert.match(home, /const accent = dark \? DARK\.accent : TOKENS\.accent;/);
   assert.match(home, /ribbonColor=\{TOKENS\.accent\}\s*color=\{TOKENS\.onAccent\}/);
   // Courses: the sphere's stage is the ink in either theme, edged in dark mode like every window; no pass hangs in it.

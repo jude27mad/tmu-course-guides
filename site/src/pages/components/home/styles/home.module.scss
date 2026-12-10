@@ -126,6 +126,13 @@
 // (--swap-tile), the code's ink (--swap-ink) and the small lines' ink (--card-small) from badgeLook.
 .card {
   font-family: var(--font-primary), system-ui, sans-serif;
+  // Card Swap's top highlight is its white tile's own white: on a course's ground it would be a white line.
+  --swap-tile-highlight: transparent;
+  // Dark mode: the pass's light rim, so a blue or teal card's shape shows on the ink as its pass's does (Card
+  // Swap's own strong hairline is dark grey, a frame inside the cream and mustard cards and unseen on the others).
+  @media screen and (prefers-color-scheme: dark) {
+    --swap-tile-edge: rgba(var(--card-rim), 0.7);
+  }
 }
 .cardLink {
   position: absolute;

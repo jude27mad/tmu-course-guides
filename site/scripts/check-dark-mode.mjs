@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { DARK, TOKENS, badgeLook, rgbOf } from '../src/lib/palette.mjs';
+import { DARK, PASS_RIM, TOKENS, badgeLook, rgbOf } from '../src/lib/palette.mjs';
 import { servePages } from './pages-server.mjs';
 import { openDeskDetails } from './desk-details.mjs';
 
@@ -273,7 +273,7 @@ async function main() {
         }
         if (name === 'desk') {
           // The Desk's first screen is a sheet of the ink that covers the moving artwork. The deck's cards keep
-          // their courses' inks, as the passes do, each shaped by a strong hairline and no shadow. The heading's
+          // their courses' inks, as the passes do, each shaped by the pass's light rim and no shadow. The heading's
           // drawing is in the text colour, over the page's own words.
           const desk = await page.evaluate(() => {
             const sheet = document.querySelector('[data-desk-sheet]');
@@ -293,12 +293,12 @@ async function main() {
               drawing: Array.from(document.querySelectorAll('[data-desk-drawing] canvas')).map((canvas) => getComputedStyle(canvas.parentElement).color),
             };
           });
-          const hairline = `${rgb(DARK.borderStrong)} 0px 0px 0px 1px inset`;
+          const hairline = `rgba(${rgbOf(PASS_RIM)}, 0.7) 0px 0px 0px 1px inset`;
           assert.equal(desk.sheet, rgb(DARK.page), 'the Desk sheet is the ink');
           assert.equal(desk.cards, 5, 'the deck holds the five course cards');
           for (const [course, face] of desk.faces) {
             const look = badgeLook(course);
-            assert.ok(face.startsWith(`${rgb(look.background)} | ${rgb(look.color)} | ${hairline}`), `${course}: its card in its own inks, with a strong hairline: ${face}`);
+            assert.ok(face.startsWith(`${rgb(look.background)} | ${rgb(look.color)} | ${hairline}`), `${course}: its card in its own inks, with the pass's rim: ${face}`);
             assert.ok(face.endsWith('| none'), `${course}: its card casts no shadow: ${face}`);
           }
           assert.equal(desk.drawn, true, 'the drawing has taken over from the page\'s own heading');
@@ -542,7 +542,7 @@ async function main() {
     });
     assert.equal(desk.sheet, rgb(DARK.page), 'the Desk sheet is the ink');
     assert.equal(desk.cards, 5, 'the deck holds the five course cards');
-    assert.ok(desk.rims.length === 1 && desk.rims[0].startsWith(`${rgb(DARK.borderStrong)} 0px 0px 0px 1px inset`), `each card has its strong hairline: ${desk.rims.join(' / ')}`);
+    assert.ok(desk.rims.length === 1 && desk.rims[0].startsWith(`rgba(${rgbOf(PASS_RIM)}, 0.7) 0px 0px 0px 1px inset`), `each card has the pass's rim: ${desk.rims.join(' / ')}`);
     assert.equal(desk.drawn, true, 'the heading is drawn');
     await page.screenshot({ path: join(reports, 'desktop-desk-no-webgl.png') });
     assert.deepEqual(plainErrors, [], 'no page errors');

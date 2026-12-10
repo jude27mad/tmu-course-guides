@@ -337,6 +337,8 @@ async function checkMobileMenu(page, name) {
         menu: { left: menu.left, top: menu.top, width: menu.width, height: menu.height },
         viewport: { width: innerWidth, height: innerHeight },
         opacity: Number(getComputedStyle(panel).opacity), scrollY, scrollTop: main.scrollTop,
+        // Where the Desk's heading is drawn over its own words: each word's line, in the sheet's layout pixels.
+        drawing: Array.from(document.querySelectorAll('[data-desk-drawing] > div')).map((line) => `${line.style.top} ${line.style.height}`),
       });
       window.menuFrame = requestAnimationFrame(sample);
     };
@@ -445,6 +447,12 @@ async function checkMobileMenu(page, name) {
   const stray = frames.filter((frame) => frame.page.width > before.page.width + 2 || frame.page.left > before.page.left + 2);
   assert.deepEqual(stray.slice(0, 4), [], 'the shrinking page never grows or moves right');
   assert.ok(frames.every((frame) => frame.scrollY === before.scrollY && frame.scrollTop === before.scrollTop), 'the phone menu preserves the page scroll throughout both open/close cycles');
+  // The shell scales the page behind the menu and edges it, which resizes the Desk's sheet, so its heading is
+  // measured again while scaled. The drawing must stay on its words: it once moved up off them (about 19 px on an
+  // iPhone) until the menu had closed.
+  const drawn = frames.filter((frame) => frame.drawing.length);
+  const lifted = drawn.filter((frame) => frame.drawing.join() !== drawn[0].drawing.join());
+  assert.deepEqual(lifted.slice(0, 2).map((frame) => `${frame.phase}: ${frame.drawing.join(', ')}`), [], `the Desk's drawn heading stays on its words while the menu opens and closes (at rest: ${drawn[0]?.drawing.join(', ')})`);
   const visible = frames.filter((frame) => frame.opacity > 0);
   assert.ok(visible.length, 'sample the phone menu while visible');
   const uncovered = visible.filter(({ menu, viewport }) => Math.abs(menu.left) >= 2 || Math.abs(menu.top) >= 2 ||

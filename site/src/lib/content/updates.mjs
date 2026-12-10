@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-10-desk-heading-stays-put",
+  "date": "December 10, 2026",
+  "title": "The Desk's heading stays put",
+  "text": "Opening the menu on the Desk no longer makes the large TMU Course Companion heading jump up and then drop back when the menu closes.",
+  "items": []
+ },
+ {
   "id": "2026-12-10-desk-cards-in-course-colours",
   "date": "December 10, 2026",
   "title": "Desk cards in their course's colours",
