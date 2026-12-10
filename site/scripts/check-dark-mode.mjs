@@ -167,6 +167,9 @@ function lightBlocks() {
     if (!bg || bg.a < 0.5 || style.visibility !== 'visible' || Number(style.opacity) < 0.2) continue;
     // React Bits' Infinite Menu (the Courses sphere) is kept as published: its round button is its theme's light.
     if (el.closest('.infinite-menu__action')) continue;
+    // A course card in the Desk's deck is printed in its course's inks in either theme, as its pass is (MTH140's
+    // cream, PCS211's mustard). The Desk's own check compares each card with its course's inks, colour for colour.
+    if (el.matches('[data-desk-deck] [data-course-ink]')) continue;
     const box = el.getBoundingClientRect();
     if (box.width * box.height < 1600 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) continue;
     if ((bg.r + bg.g + bg.b) / 3 > 128) found.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${style.backgroundColor}`);
