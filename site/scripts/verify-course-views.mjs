@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
 import { createProgress, deadlines, deskAgenda, deskSnapshot, nextDeadline } from '../src/lib/index.js';
 import { memoryStorage } from '../tests/helpers.mjs';
-import { measureDeskBadge, openDeskDetails } from './desk-details.mjs';
+import { measureDeskBadge, openDeskDetails, passGrounds } from './desk-details.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -198,7 +198,9 @@ try {
           // frames. Require actual printed badge pixels before capturing it.
           await desk.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           const png = await badge.screenshot({ path: path.join(report, `${name}-badge.png`) });
-          colors = await desk.evaluate(measureDeskBadge, png.toString('base64'));
+          // The pass is printed on its course's own ground (its record sleeve's), not another guide's.
+          const grounds = passGrounds(await badge.getAttribute('data-course-badge'));
+          colors = await desk.evaluate(measureDeskBadge, { png: png.toString('base64'), ...grounds });
           if (colors.painted) break;
           await desk.waitForTimeout(150);
         }
@@ -208,7 +210,7 @@ try {
           const entry = fiber?.memoizedProps.value.getState().entries.find(entry => entry.id === 'desk-next');
           return { visible: entry?.visible, position: entry?.body.card.current?.translation(), rendered: element.dataset.badgeRendered };
         });
-        assert.ok(colors.painted, `the badge shows its printed stock and dark surround: ${JSON.stringify({ colors, pose })}`);
+        assert.ok(colors.painted, `the badge shows its course's printed ground and dark surround: ${JSON.stringify({ colors, pose })}`);
         await desk.screenshot({ path: path.join(report, `${name}.png`) });
       };
 

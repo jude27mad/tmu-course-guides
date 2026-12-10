@@ -52,12 +52,17 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  // Motion off ends every transition in 0.01ms (global.scss), which still starts one for the material on a control
+  // whose transition-property is the initial `all`, as the course-views nav's is: Chromium then keeps its glass for
+  // about three frames. With no transitions the control is solid in the frame motion goes off.
   :global(html[data-motion='off']) & {
     @include solid;
+    transition-property: none;
   }
   @media (prefers-reduced-motion: reduce) {
     :global(html:not([data-motion='on'])) & {
       @include solid;
+      transition-property: none;
     }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

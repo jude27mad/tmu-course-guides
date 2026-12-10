@@ -20,7 +20,7 @@ export {
   setGroup,
   getProfile,
 } from './courses.mjs';
-export { TOKENS, STATUS, BADGE, BADGE_DARK, countdownStatus, rgbOf } from './palette.mjs';
+export { TOKENS, STATUS, badgeLook, countdownStatus, rgbOf } from './palette.mjs';
 export { deadlines, deadlineItem, buckets, nextDeadline, countdown, weeklyChecklist, assessments, deskSnapshot, deskAgenda, groupDeskWeek, workList } from './deadlines.mjs';
 export { assignmentList, calendarEvents } from './assignments.mjs';
 export { currentTermWeek, TERM_WEEKS } from './weeks.mjs';

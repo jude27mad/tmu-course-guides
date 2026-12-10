@@ -1,5 +1,5 @@
 /* eslint-disable import/extensions */
-import { BADGE, BADGE_DARK, getCourse } from '@src/lib';
+import { badgeLook, getCourse } from '@src/lib';
 import { DARK_QUERY } from '@src/lib/palette.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
@@ -30,8 +30,9 @@ export default function CourseBadge({ instanceId, courseId, motionGroup, next, r
     const timer = setTimeout(() => setWaitedFor(courseId), DRAW_GRACE_MS);
     return () => clearTimeout(timer);
   }, [courseId]);
-  // Dark mode prints a light rim round the card and along the strap (BADGE_DARK), about a screen pixel wide at the
-  // size this badge is shown, so its width in texels follows the element's size (badgeRim.mjs).
+  // The pass is printed as its course's record sleeve (badgeLook, from lib/courseInks.mjs). Dark mode prints a light
+  // rim round the card and along the strap, about a screen pixel wide at the size this badge is shown, so its width in
+  // texels follows the element's size (badgeRim.mjs).
   const dark = useMediaQuery(DARK_QUERY);
   const [rimCard, setRimCard] = useState();
   const [rimBand, setRimBand] = useState();
@@ -50,7 +51,7 @@ export default function CourseBadge({ instanceId, courseId, motionGroup, next, r
   }, [dark]);
   const look = useMemo(
     () => ({
-      ...(dark ? { ...BADGE_DARK, rimCard, rimBand } : BADGE),
+      ...(dark ? { ...badgeLook(course.code, { dark }), rimCard, rimBand } : badgeLook(course.code)),
       code: course.code,
       name: course.name,
       nextLabel: ready && (next?.dateLabel || next?.when) ? 'NEXT DEADLINE' : 'COURSE GUIDE',

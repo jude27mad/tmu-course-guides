@@ -70,7 +70,7 @@ After building, run `PLAYWRIGHT_PATH=/path/to/playwright node scripts/verify-cou
 
 - The site follows `prefers-color-scheme`; there is no toggle. `styles/colors.scss` redefines the page's tokens in `@media screen and (prefers-color-scheme: dark)` from its `$dark` map, which mirrors `DARK` in `src/lib/palette.mjs` (`tests/dark-mode.test.mjs` keeps them equal and checks AA contrast for every dark pair). Printing uses the light palette. The badges read the same screen-only query (`DARK_QUERY`) and repaint on their next frame.
 - Dark mode has one black, the ink (`#18181B`): `--white`, `--card`, `--fillColor` and `--pageUnderGrain` are all the ink, as `--black` and `--menuColor` already are, and so are theme-color and the colour Safari paints past the page's ends. Never draw a second dark surface; separate things with hairlines: `--border` (dividers, cards) and three that only dark mode defines, `--borderStrong` (pills, the tab bar, glass controls), `--windowEdge` (the edge of a window onto the artwork, and of the shrunk page) and `--fieldEdge` (text fields, the calendar's controls). Use those three, and `--accentFill` and `--onAccentFill`, only inside `@media screen and (prefers-color-scheme: dark)`, so light mode stays exactly as it is (the dark-mode test checks this).
-- The windows are holes in the ink: the badge windows and the footer show the background artwork, as they do in light mode (the Courses sphere's stage is the ink in both, edged with `--windowEdge` in dark mode); its darkest output the shader clamps to the ink in dark mode (`uFloor`, from `ARTWORK_FLOOR`). Text over the artwork (Menu, Search, the footer) must read over its brightest band (`ARTWORK_GLOW`): `--text`, or `--mutedOnDark` (`#B4B4BB`) for secondary text; `--muted` is for the still ink. The Desk's first screen is a sheet of the ink that covers the artwork; its deck's cards are the ink with a `--borderStrong` hairline and no shadow (`components/deskSheet/cardSwap.module.scss`), and the card of the course with the next deadline is the one filled shape (`--accentFill`). The 3D badges print a light rim (`BADGE_DARK`), sized to about one screen pixel from the size of the badge's element (`courseBadge/badgeRim.mjs`).
+- The windows are holes in the ink: the badge windows and the footer show the background artwork, as they do in light mode (the Courses sphere's stage is the ink in both, edged with `--windowEdge` in dark mode); its darkest output the shader clamps to the ink in dark mode (`uFloor`, from `ARTWORK_FLOOR`). Text over the artwork (Menu, Search, the footer) must read over its brightest band (`ARTWORK_GLOW`): `--text`, or `--mutedOnDark` (`#B4B4BB`) for secondary text; `--muted` is for the still ink. The Desk's first screen is a sheet of the ink that covers the artwork; its deck's cards are the ink with a `--borderStrong` hairline and no shadow (`components/deskSheet/cardSwap.module.scss`), and the card of the course with the next deadline is the one filled shape (`--accentFill`). Every pass, whatever its course's ground, prints a light rim (`PASS_RIM`, added by `badgeLook(courseId, { dark: true })`): the 3D card's is sized to about one screen pixel from the size of the badge's element (`courseBadge/badgeRim.mjs`), and the HTML card (`StaticPass.jsx`) strokes the same width with a non-scaling stroke.
 - Selection is TMU Blue: `--accentTint` fill, `--accent` outline and type. The primary action is the one filled shape, `--accentFill` with `--onAccentFill`. The one exception is the Courses sphere's round button, which React Bits' Infinite Menu draws white on its dark stage as it is published (the menu is kept unchanged); `scripts/check-dark-mode.mjs` skips `.infinite-menu__action` in its light-block check for that reason, and nothing else may. Glass controls (`styles/glass.scss`) are the ink with `--borderStrong`, with no sheen or blur. A hovered row underlines its title, since its fill is the page.
 - `--black` is the dark panels' ink in both schemes, so never use it for text: text on the page or a card is `--text`, and text on a dark panel is `--panelText`.
 - Colours set from scripts follow the stylesheet: the default palette is not written inline (`utils/theme.js` `applyPalette`), theme-color has one meta per scheme and `setBrowserSurfaces` keeps both current, the shrunk page's edge is `pageEdgeColor()`, the shrunk page stays opaque on wide screens in dark mode (`panelShell.js`), and Schedule-X's event colours are palette variables. A change of scheme rebuilds the Menu/Search shell; `watchColorScheme()` (mounted in `_app`) asks Safari to sample its bars again.
@@ -111,6 +111,25 @@ The hanging passes use React Bits' portrait Lanyard card and metal fittings,
 with a subject illustration printed for each course. The Desk shows the pass
 for the next deadline, and each course header has its own pass. `/courses/`
 hangs none.
+
+Each pass is printed in the inks of its course's record sleeve on the Courses
+sphere, so the two read as one object: the sleeve's ground, its type colour for
+the code and name, and its second ink for the subject diagram and the deadline
+band (CEN100 blue, MTH140 cream with an orange band, MTH141 orange with a black
+band, CHY102 teal, PCS211 mustard). The inks live in one module,
+`src/lib/courseInks.mjs`, which `courseSphere/sleeves.mjs` paints its boards
+from and `badgeLook(courseId, { dark })` in `src/lib/palette.mjs` builds the
+pass from; a guide added later takes its department's sleeve inks in both. Each
+printed line takes the first of the sleeve's inks that reads on its surface at
+the size the card is shown (about 40 to 250 CSS px wide): 3:1 for the code,
+the one line that is large text (on the Desk), and 4.5:1 for "GUIDES",
+"COURSE PASS", the name and the deadline band, so MTH141's header lines and
+name are pure black on its orange, and the band text is black where the
+sleeve's cream would not read. MTH141's cream code (3.53:1) is kept as its
+sleeve prints it, though it is small type in the guide's header. The diagram
+takes the second ink where it stands off the ground at 3:1, else the sleeve's
+type ink (PCS211's is black, as its pale mustard would vanish on mustard). The
+strap, its woven code and the clip are the same on every pass.
 
 `src/components/courseBadge/` owns the shared registry, course artwork and
 lanyards. `BadgeWorld` is mounted once beside `View.Port` in the existing shared

@@ -1,7 +1,7 @@
-/* The sizes of the badge's printed faces, and the width of the light rim dark mode paints into them (BADGE_DARK in
-   lib/palette.mjs). The rim should read as a soft hairline, about one screen pixel, however large the badge is shown,
-   so its width in texels follows the size of the badge's element. Plain numbers, without three.js, so CourseBadge
-   can work it out before the 3D layer loads. */
+/* The sizes of the badge's printed faces, and the width of the light rim dark mode paints into them (PASS_RIM, which
+   badgeLook in lib/palette.mjs adds in dark mode). The rim should read as a soft hairline, about one screen pixel,
+   however large the badge is shown, so its width in texels follows the size of the badge's element. Plain numbers,
+   without three.js, so CourseBadge can work it out before the 3D layer loads. */
 export const CARD_WIDTH = 512;
 export const CARD_HEIGHT = 720; // 1.6 x 2.25, the card's own proportions
 export const BAND_WIDTH = 1024;
@@ -14,7 +14,7 @@ const VIEW_HEIGHT = 2 * 10 * Math.tan((25 / 2) * (Math.PI / 180));
 export const CARD_SHARE = 1.6 / VIEW_HEIGHT;
 export const STRAP_SHARE = 1 / 20;
 
-const RIM_PX = 1.25; // the rim's width on screen, in CSS pixels
+export const RIM_PX = 1.25; // the rim's width on screen, in CSS pixels (StaticPass draws its rim at this width too)
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 /* The rim's width in texels on the card and on the strap, for a badge element `width` x `height` CSS pixels. */

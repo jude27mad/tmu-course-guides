@@ -6,7 +6,8 @@
 //      the report, not failed.
 //   2. In Chromium as a 390 px phone: the Courses page's five guide cards are identical, the pills, round button and
 //      countdown follow the palette, the MENU pill leaves with the header, the accent stays on
-//      small elements, and no page shows an old colour, a yellow or a second accent.
+//      small elements, and no page shows an old colour, a yellow or a second accent. A course's pass is the one
+//      exception: its HTML card prints its own course's inks (badgeLook, lib/courseInks.mjs) and no other course's.
 //   3. Screenshots of the Desk (badges, course cards), the course list and the five course pages; 01–12 are named as
 //      the before set in docs/qa/neutral-palette/before/ (13 and 14, the CHY102 and PCS211 pages, have no before shot).
 // Usage: PLAYWRIGHT_PATH=/path/to/node_modules/playwright QA_REPORT_DIR=<dir> node scripts/check-palette-site.mjs <folder>
@@ -15,7 +16,8 @@ import assert from 'node:assert/strict';
 import { appendFile, mkdir, readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join, relative } from 'node:path';
-import { STATUS, TOKENS, rgbOf } from '../src/lib/palette.mjs';
+import { STATUS, TOKENS, badgeLook, rgbOf } from '../src/lib/palette.mjs';
+import { COURSE_IDS } from '../src/lib/courses.mjs';
 import { servePages } from './pages-server.mjs';
 import { openDeskDetails } from './desk-details.mjs';
 
@@ -47,6 +49,13 @@ const ACCENT_TINT = rgb(TOKENS.accentTint);
 // Saturated colours the palette allows: the accent, its tint and the countdown status colours.
 const SATURATED = [TOKENS.accent, TOKENS.accentTint, TOKENS.soon, TOKENS.urgent, TOKENS.done].map(rgbOf);
 const OLD_RGB = OLD.map(rgbOf);
+// Each course's pass is printed as its record sleeve, in its own inks: the colours its card may use, by course id.
+const PASS_INKS = Object.fromEntries(
+  COURSE_IDS.map((id) => {
+    const { background, color, smallColor, accent, art, onAccent } = badgeLook(id);
+    return [id, [...new Set([background, color, smallColor, accent, art, onAccent])].map(rgbOf)];
+  }),
+);
 
 const reports = process.env.QA_REPORT_DIR || '/tmp/palette-qa';
 const failures = [];
@@ -245,7 +254,7 @@ async function checkBrowser(site) {
   // colours, and the accent never on a large surface.
   const sweep = async (label) => {
     const problems = await page.evaluate(
-      ({ old, saturated, accent, badgeStock }) => {
+      ({ old, saturated, accent, passInks }) => {
         const found = [];
         const hsl = (r, g, b) => {
           const [R, G, B] = [r / 255, g / 255, b / 255];
@@ -278,8 +287,9 @@ async function checkBrowser(site) {
               const [r, g, b, a = 1] = match[1].split(/[\s,/]+/).filter(Boolean).map(Number);
               if (a === 0) continue;
               const key = `${r}, ${g}, ${b}`;
-              // Only the physical pass's stock may use its warm paper colour.
-              if (property === 'fill' && key === badgeStock && el.matches('[data-badge-fallback] > svg > rect:first-child')) continue;
+              // A pass's HTML card prints its own course's inks, and only its own course's.
+              const pass = el.closest('[data-course-badge] [data-badge-fallback] svg') && el.closest('[data-course-badge]').dataset.courseBadge;
+              if (pass && (property === 'fill' || property === 'stroke') && passInks[pass]?.includes(key)) continue;
               const { h, s, l } = hsl(r, g, b);
               if (old.includes(key)) found.push(`${describe(el)} ${property}: old colour rgb(${key})`);
               else if (s > 0.25 && l > 0.08 && l < 0.97 && !saturated.includes(key)) found.push(`${describe(el)} ${property}: rgb(${key}) is not a palette colour${h >= 40 && h <= 100 ? ' (yellow)' : ''}`);
@@ -289,7 +299,7 @@ async function checkBrowser(site) {
         }
         return Array.from(new Set(found));
       },
-      { old: OLD_RGB, saturated: SATURATED, accent: ACCENT, badgeStock: rgbOf(TOKENS.badgeStock) },
+      { old: OLD_RGB, saturated: SATURATED, accent: ACCENT, passInks: PASS_INKS },
     );
     assert.deepEqual(problems.slice(0, 30), [], `${label}: colours outside the palette`);
   };
