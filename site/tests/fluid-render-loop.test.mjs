@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
+import { GAME_RECORD_EVENT, listenForGameCelebration } from '../src/components/canvas/fluid/gameCelebration.mjs';
 import { decayFor, frameShare } from '../src/utils/frameStep.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -70,13 +71,11 @@ function mount() {
     component + '\n  return { meshRef, postRef };\n}\nreturn Fluid({ mainRef: {} });')(...Object.values(componentScope));
   refs.meshRef.current = {};
   const shown = [];
-  const records = [];
   refs.postRef.current = {
     updateUniform: (name, value) => { if (name === 'tFluid') shown.push(value); },
-    showRecord: size => records.push(size),
   };
   return {
-    FBOs, splatStack, draws, shown, wakes, records,
+    FBOs, splatStack, draws, shown, wakes,
     frame(delta = 1 / 60) { draws.length = 0; frame({}, delta); },
     dispose() {
       targets.forEach(target => target.dispose());
@@ -85,17 +84,20 @@ function mount() {
   };
 }
 
-test('a new-best message wakes the existing fluid loop without feeding invalid values into its simulation', () => {
+test('a new best feeds only the two record bursts to the fluid loop', () => {
   const h = mount();
+  const target = new EventTarget();
+  const cleanup = listenForGameCelebration(target, h.splatStack, { width: 400, height: 800 });
   try {
-    h.splatStack.current.push({ record: true });
+    target.dispatchEvent(new Event(GAME_RECORD_EVENT));
     h.frame();
-    assert.deepEqual(h.records, [{ width: 400, height: 800 }]);
     assert.ok(h.wakes.count > 0);
-    assert.equal(h.draws.filter(draw => draw.material === 'splat').length, 0);
-    h.frame();
-    assert.equal(h.records.length, 1);
-  } finally { h.dispose(); }
+    const draws = h.draws.filter(draw => draw.material === 'splat');
+    assert.equal(draws.length, 4, 'one velocity and one density pass per burst');
+    for (const { uniforms } of draws) {
+      assert.ok([...uniforms.uPointer, ...uniforms.uColor, uniforms.uRadius].every(Number.isFinite));
+    }
+  } finally { cleanup(); h.dispose(); }
 });
 
 for (const splatCount of [0, 1, 2]) {

@@ -31,7 +31,6 @@ export function listenForGameCelebration(target, splatStack, size) {
     splatStack.current.push(
       { mouseX: 0.35, mouseY: 0.8, velocityX: -65, velocityY: 12, radiusScale: 12, burst: true },
       { mouseX: 0.65, mouseY: 0.8, velocityX: 65, velocityY: 12, radiusScale: 12, burst: true },
-      { record: true },
     );
   };
   target.addEventListener(GAME_CELEBRATION_EVENT, celebrate);

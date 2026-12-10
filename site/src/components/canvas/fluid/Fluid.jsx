@@ -102,23 +102,19 @@ function Fluid({ mainRef, fluidColor }) {
 
     while (splatStack.current.length > 0) {
       const splat = splatStack.current.pop();
-      if (splat.record) {
-        postRef.current.showRecord(size);
-      } else {
-        const { mouseX, mouseY, velocityX, velocityY, radiusScale = 1, burst = false } = splat;
+      const { mouseX, mouseY, velocityX, velocityY, radiusScale = 1, burst = false } = splat;
 
-        pointerRef.current.set(mouseX, mouseY);
-        colorRef.current.set(velocityX, velocityY, burst ? SPLAT_DYE : SPLAT_DYE * share);
+      pointerRef.current.set(mouseX, mouseY);
+      colorRef.current.set(velocityX, velocityY, burst ? SPLAT_DYE : SPLAT_DYE * share);
 
-        setShaderMaterial('splat');
-        setUniforms('splat', 'uTarget', FBOs.velocity.read.texture);
-        setUniforms('splat', 'uPointer', pointerRef.current);
-        setUniforms('splat', 'uColor', colorRef.current);
-        setUniforms('splat', 'uRadius', (radius * radiusScale) / 100.0);
-        setRenderTarget('velocity');
-        setUniforms('splat', 'uTarget', FBOs.density.read.texture);
-        setRenderTarget('density');
-      }
+      setShaderMaterial('splat');
+      setUniforms('splat', 'uTarget', FBOs.velocity.read.texture);
+      setUniforms('splat', 'uPointer', pointerRef.current);
+      setUniforms('splat', 'uColor', colorRef.current);
+      setUniforms('splat', 'uRadius', (radius * radiusScale) / 100.0);
+      setRenderTarget('velocity');
+      setUniforms('splat', 'uTarget', FBOs.density.read.texture);
+      setRenderTarget('density');
     }
 
     // Preserve the original shaderUpdates snapshot across the vorticity swap.

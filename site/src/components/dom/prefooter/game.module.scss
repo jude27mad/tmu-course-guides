@@ -36,3 +36,28 @@
   margin-top: 0.2rem;
   font-size: 0.875rem;
 }
+
+// Above the discs, under the fluid's difference blend. Keep the title
+// centred on the two record splashes and clear of the edges in landscape.
+.record {
+  position: absolute;
+  pointer-events: none;
+  top: 20%;
+  left: 50%;
+  width: min(100%, 680px, 76svh);
+  height: auto;
+  fill: var(--text);
+  stroke: var(--card);
+  stroke-width: 52;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+  opacity: 0;
+  animation: recordRise 2.4s ease-out;
+}
+
+@keyframes recordRise {
+  0% { transform: translate(-50%, -24%); opacity: 0; }
+  10% { transform: translate(-50%, -55%); opacity: 1; }
+  18%, 62% { transform: translate(-50%, -50%); opacity: 1; }
+  100% { transform: translate(-50%, -75%); opacity: 0; }
+}
