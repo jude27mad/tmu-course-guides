@@ -257,6 +257,10 @@ const startRouteFrames = (page) => page.evaluate(() => {
       // The page as a card behind a panel, clipped to one screen (iPhone and iPad).
       shrunk: 'pageShrunk' in document.documentElement.dataset, clipped: getComputedStyle(main).clipPath.startsWith('inset('),
       loader: getComputedStyle(document.querySelector('#loader')).display,
+      // The paper fade's own opacity animations on main and the paper, by length (ms). Layout
+      // makes them before the next frame and keeps them until the page has arrived.
+      fades: document.getAnimations().filter((animation) => ['main', 'routePaper'].includes(animation.effect?.target?.id) &&
+        animation.effect.getKeyframes().some((keyframe) => 'opacity' in keyframe)).map((animation) => animation.effect.getTiming().duration),
     });
     window.routeFrame = requestAnimationFrame(sample);
   };
@@ -576,7 +580,18 @@ try {
           if (reducedMotion === 'reduce') {
             assert.deepEqual(fading.slice(0, 4), [], `${label}: with reduced motion the page changes without a fade`);
             assert.ok(frames.every((frame) => !frame.paper), `${label}: with reduced motion the paper never shows`);
-          } else assert.ok(fading.length, `${label}: the page change fades`);
+            assert.ok(frames.every((frame) => !frame.fades.length), `${label}: with reduced motion no fade animation runs`);
+          } else if (!fading.length) {
+            // The fades last 180 ms (out) and 340 ms (in), and each starts a frame or two after
+            // it is made. A busy runner can draw no frame inside either (CI's WebKit frames here
+            // ran 450-570 ms). Only a runner that skipped that long in one frame during the change
+            // may miss them; the fade's own animations then show that it ran. An instant swap has none.
+            const gap = Math.max(0, ...frames.slice(1).map((frame, i) =>
+              frame.fades.length || frames[i].fades.length ? frame.time - frames[i].time : 0));
+            const animated = frames.some((frame) => frame.fades.some((duration) => duration >= 100));
+            assert.ok(animated && gap > 150, `${label}: the page change fades (longest frame during it ${Math.round(gap)} ms, fade animations ${animated ? 'ran' : 'none'})`);
+            console.log(`NOTE ${label}: no intermediate opacity sampled; the runner skipped ${Math.round(gap)} ms in one frame, and the fade's animations ran`);
+          }
           assert.equal(await page.evaluate(() => window.routeDocument), true, `${label}: client-side navigation`);
           routes.push({ label, frames: frames.length, worstExposure: Math.max(...frames.map((frame) => frame.exposure)) });
         };
