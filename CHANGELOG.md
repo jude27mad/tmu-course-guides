@@ -2,6 +2,10 @@
 
 Latest first. Students see course changes under **Course updates** in each guide's Guide tools, and website changes on the **Website updates** page. Older entries record the behaviour at the time; later releases supersede them.
 
+## Unreleased — Glass controls turn solid at once
+
+- **Motion off is solid from its first frame.** Motion off ends every transition in 0.01ms, which still started one for the material of a glass control whose transition-property is the initial `all`, as the course-views nav's is, so Chromium kept its glass for about three frames after reduced motion or Pause motion. `styles/glass.scss` now gives glass controls no transitions while motion is off, so they are solid in the frame it goes off. This was the race behind an intermittent "reduced motion and Pause motion use solid controls immediately" failure in `check-glass-controls.mjs` (with 6x CPU throttling, the nav read as glass in that frame in 10 of 10 tries before, and in none after).
+
 ## Unreleased — Passes in their sleeves' colours
 
 - **Each pass is printed like its sleeve.** The hanging pass on a guide's header and on the Desk was the same cream card for every course. It is now printed in the inks of that course's record sleeve on the Courses sphere: the sleeve's ground, its type colour for the code and the name, and its second ink for the subject diagram and the deadline band. CEN100 is blue with cream type and a light blue band, MTH140 cream with black type and an orange band, MTH141 orange with a cream code and a black band, CHY102 teal with cream type and a light teal band, and PCS211 mustard with black type, a black diagram and a pale mustard band. A guide added later takes its department's sleeve inks on both.
