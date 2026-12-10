@@ -41,7 +41,7 @@ function Fluid({ mainRef, fluidColor }) {
   const postRef = useRef(null);
   const FBOs = useFBOs();
   const materials = useMaterials();
-  const splatStack = usePointerEvents(mainRef, size, force);
+  const splatStack = usePointerEvents(mainRef, size, force, invalidate);
 
   const pointerRef = useRef(new Vector2());
   const colorRef = useRef(new Vector3());
@@ -50,17 +50,14 @@ function Fluid({ mainRef, fluidColor }) {
   useEffect(() => listenForGameCelebration(window, splatStack, size), [splatStack, size]);
 
   useEffect(() => {
-    const element = mainRef.current;
     const wake = () => invalidate();
-    element?.addEventListener('pointermove', wake, { passive: true });
     window.addEventListener(GAME_CELEBRATION_EVENT, wake);
     window.addEventListener(GAME_RECORD_EVENT, wake);
     return () => {
-      element?.removeEventListener('pointermove', wake);
       window.removeEventListener(GAME_CELEBRATION_EVENT, wake);
       window.removeEventListener(GAME_RECORD_EVENT, wake);
     };
-  }, [mainRef, invalidate]);
+  }, [invalidate]);
 
   const setShaderMaterial = useCallback(
     (name) => {

@@ -40,8 +40,7 @@ export function watchTurns(node, turned) {
 // The site's pointer fluid (_app's #fluidCanvas) paints a trail wherever a pointer moves, and over the dark stage it
 // shows as a bright smear across the cards. While a pointer is over `node` (the stage), html carries
 // data-fluid-hush and the fluid is hidden (styles/global.scss); it comes back a moment after the pointer leaves,
-// once the trail it left over the stage has faded. The fluid itself is unchanged and keeps running. Returns the
-// function that stops hiding it.
+// once any existing trail has faded. New moves there do not wake the fluid. Returns the cleanup function.
 export const FLUID_HUSH = 'data-fluid-hush';
 export function hushFluidOver(node, root) {
   const hush = () => root.setAttribute(FLUID_HUSH, '');

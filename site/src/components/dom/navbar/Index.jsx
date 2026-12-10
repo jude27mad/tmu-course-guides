@@ -140,7 +140,8 @@ function Navbar() {
       // border and transform move the footer, so it is kept from before the tap
       // until the page is restored.
       const root = document.documentElement;
-      if (!('pageShrunk' in root.dataset)) root.dataset.footerBottom = darkFooter ? 'dark' : 'light';
+      const footerBottom = darkFooter ? 'dark' : 'light';
+      if (!('pageShrunk' in root.dataset) && root.dataset.footerBottom !== footerBottom) root.dataset.footerBottom = footerBottom;
     };
     // Pages that end in the dark footer continue it below their end; course
     // pages end light. The top of every page is light, but a dark panel can

@@ -24,13 +24,13 @@
 .root {
   display: flex;
   align-items: center;
-  height: 100svh;
+  height: var(--app-viewport-height);
   width: 100vw;
 }
 .layout {
   background-color: transparent;
   opacity: 1;
-  height: 100svh;
+  height: var(--app-viewport-height);
 
   display: flex;
   flex-direction: column;
@@ -48,8 +48,10 @@
     // Original Giats viewport and scroll ownership. Native panning must not
     // take a gesture away from Lenis and the fluid's pointermove listener.
     overflow: hidden;
-    max-height: 100svh;
-    height: 100svh !important;
+    // Use the same viewport as the loader and artwork. With the browser
+    // bars retracted 100svh can be shorter, exposing the ink underneath.
+    max-height: var(--app-viewport-height);
+    height: var(--app-viewport-height) !important;
     width: 100%;
     outline: none;
 
@@ -178,6 +180,12 @@
       top: calc(-1 * var(--edge-bleed-top));
       height: calc(var(--app-viewport-height) + var(--edge-bleed-top) + var(--edge-bleed-bottom)) !important;
     }
+  }
+  // Safari can clip a fixed loader at its toolbar. Keep the existing
+  // document-sized paper underneath until the first page is visible.
+  // No-JS and startup-failure fallbacks must still show the actual page.
+  &:global(.js) :global(#loader[aria-hidden='false']) ~ .layout .routePaper {
+    display: block;
   }
   // The artwork reaches under Safari's bars (--edge-bleed-* in global.scss), and
   // the paper caps that cover that reach belong to `main`, which fades during a

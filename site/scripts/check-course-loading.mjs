@@ -33,15 +33,16 @@ try {
         ['desktop', { viewport: { width: 1440, height: 900 } }],
       ];
       for (const [device, options] of cases) {
-        for (const course of ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211']) {
-          const label = `${engine}-${device}-${course}`;
+        for (const route of ['', 'cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/']) {
+          const label = `${engine}-${device}-${route.slice(0, -1) || 'desk'}`;
           const context = await browser.newContext({ reducedMotion: 'no-preference', colorScheme: 'light', ...options });
           const page = await context.newPage();
           const errors = [];
           page.on('pageerror', error => errors.push(error.message));
           // Slow CPU work in Chromium makes brief startup states observable.
           // WebKit checks the same geometry without Chromium-only emulation.
-          if (engine === 'chromium') await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+          const cdp = engine === 'chromium' ? await context.newCDPSession(page) : null;
+          if (cdp) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
           await page.addInitScript(() => {
             window.loadingFrames = [];
             const sample = () => {
@@ -54,9 +55,11 @@ try {
                 window.loadingFrames.push({
                   time: performance.now(), width: innerWidth, height: innerHeight,
                   documentWidth: document.documentElement.scrollWidth,
-                  left: rect.left, right: rect.right, mainOpacity: Number(getComputedStyle(main).opacity),
+                  left: rect.left, right: rect.right, bottom: rect.bottom, mainOpacity: Number(getComputedStyle(main).opacity),
                   loader: style.display !== 'none' && style.visibility !== 'hidden' ? Number(style.opacity) : 0,
                   loaderBottom: cover.bottom,
+                  documentMode: document.documentElement.dataset.scrollMode === 'document',
+                  backingBottom: document.querySelector('#routePaper')?.getBoundingClientRect().bottom ?? 0,
                   stopped: !!document.querySelector('.lenis-stopped'),
                 });
               }
@@ -65,7 +68,13 @@ try {
             sample();
           });
           try {
-            await page.goto(`${base}${course}/`, { waitUntil: 'domcontentloaded' });
+            await page.goto(base + route, { waitUntil: 'commit' });
+            // Chromium resets this override on navigation. Reproduce a collapsed
+            // toolbar while the Desk opens, with 100svh shorter than 100dvh.
+            if (cdp && device === 'android' && !route) {
+              await cdp.send('Emulation.setSmallViewportHeightDifferenceOverride', { difference: 80 });
+            }
+            await page.waitForLoadState('domcontentloaded');
             await page.waitForFunction(() => {
               const main = document.querySelector('main');
               const loader = document.querySelector('#loader');
@@ -86,7 +95,10 @@ try {
                 assert.ok(frame.documentWidth <= options.viewport.width + 1, `sideways document overflow: ${JSON.stringify(frame)}`);
                 assert.ok(Math.abs(frame.left) <= 1 && Math.abs(frame.right - options.viewport.width) <= 1, `page left its full-width position: ${JSON.stringify(frame)}`);
                 // At least one complete paper layer always covers the scene.
-                assert.ok(frame.mainOpacity >= 0.99 || (frame.loader >= 0.99 && frame.loaderBottom >= frame.height - 1), `dark scene exposed during entry: ${JSON.stringify(frame)}`);
+                if (frame.documentMode && frame.mainOpacity < 0.99) {
+                  assert.ok(frame.backingBottom >= frame.height - 1, `missing document backing under Safari's loader: ${JSON.stringify(frame)}`);
+                }
+                assert.ok((frame.mainOpacity >= 0.99 && frame.bottom >= frame.height - 1) || (frame.loader >= 0.99 && frame.loaderBottom >= frame.height - 1), `dark scene exposed during entry: ${JSON.stringify(frame)}`);
               }
             }
             assert.deepEqual(errors, []);

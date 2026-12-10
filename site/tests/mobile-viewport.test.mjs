@@ -9,11 +9,15 @@ test('Safari document background uses the Desk paper instead of exposed black', 
   assert.ok(css.includes('min-height: var(--app-viewport-height)'));
 });
 
-test('the restored contained shell uses the stable small viewport', () => {
+test('the visible shell and loader fill the same dynamic viewport as the artwork', () => {
   const app = file('../src/pages/app.module.scss');
   const loader = file('../src/components/dom/styles/loader.module.scss');
-  assert.ok(app.includes('max-height: 100svh'));
-  assert.ok(app.includes('height: 100svh !important'));
-  assert.ok(app.includes('height: 100svh'));
+  for (const selector of ['.root', '.layout', '.main', '.background']) {
+    const start = app.indexOf(selector + ' {');
+    const block = app.slice(start, app.indexOf('}', start));
+    assert.match(block, /\sheight: var\(--app-viewport-height\)/, selector);
+    assert.doesNotMatch(block, /(?:max-)?height: 100svh/, selector);
+  }
+  assert.match(app, /max-height: var\(--app-viewport-height\);/);
   assert.ok(loader.includes('height: var(--app-viewport-height)'));
 });

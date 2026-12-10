@@ -49,3 +49,20 @@ test('unmount detaches the pointer input', () => {
   h.emit('pointermove', { pointerType: 'mouse', clientX: 140, clientY: 240 });
   assert.deepEqual(h.take(), []);
 });
+
+test('the hidden trail tracks the pointer over the sphere without starting GPU work', () => {
+  let hidden = true;
+  let wakes = 0;
+  const root = { hasAttribute: name => hidden && name === 'data-fluid-hush' };
+  const trail = mount({ root, invalidate: () => { wakes += 1; } });
+  try {
+    trail.emit('pointermove', { clientX: 10, clientY: 50 });
+    trail.emit('pointermove', { clientX: 200, clientY: 210 });
+    assert.deepEqual(trail.take(), []);
+    assert.equal(wakes, 0);
+    hidden = false;
+    trail.emit('pointermove', { clientX: 202, clientY: 211 });
+    assert.deepEqual(trail.take(), [{ mouseX: 202 / 400, mouseY: 1 - 211 / 800, velocityX: 4, velocityY: -2 }]);
+    assert.equal(wakes, 1);
+  } finally { trail.cleanup(); }
+});

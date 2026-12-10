@@ -317,7 +317,8 @@ test('the footer\'s colour before the tap is kept while the page is shrunk', () 
   // The shell's border and transform move the footer; the navbar must not re-read it then.
   const navbar = read('../src/components/dom/navbar/Index.jsx');
   const update = navbar.slice(navbar.indexOf('const update = () => {'), navbar.indexOf('const edges = () => {'));
-  assert.match(update, /if \(!\('pageShrunk' in root\.dataset\)\) root\.dataset\.footerBottom = darkFooter \? 'dark' : 'light';/);
+  assert.match(update, /const footerBottom = darkFooter \? 'dark' : 'light';/);
+  assert.match(update, /if \(!\('pageShrunk' in root\.dataset\) && root\.dataset\.footerBottom !== footerBottom\) root\.dataset\.footerBottom = footerBottom;/);
   // Not tied to the open panels, unlike data-browser-bottom.
   assert.doesNotMatch(update.slice(update.indexOf('root.dataset.footerBottom')), /overlay/);
 });
