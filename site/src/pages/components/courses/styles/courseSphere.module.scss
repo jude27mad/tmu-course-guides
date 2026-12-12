@@ -6,12 +6,24 @@
 // global and imported by _app). The stage sits on the paper.
 
 .root {
+  // The title's line above the stage: the .h1 scale, 6.7vw at 120% and 9.4vw at 130% on phones (styles/fontStyle.scss).
+  --courses-title-line: 8.04vw;
   position: relative;
   display: block;
   width: 100%;
+  // The stage stops a column gap above the fold (.stage), or sooner on a very tall screen. Nothing else is under it
+  // now that the list is out of sight, so the section itself runs half a gap past the fold: the page's closing
+  // statement, and the game it starts when it comes on screen, begin below the screen and not in its last strip.
+  min-height: calc(100vh - var(--navigation-extra-height, 0px) - 4.5 * var(--layout-columns-gap) - var(--courses-title-line));
   padding-top: 0;
   padding-bottom: 0;
   background-color: var(--white);
+  @supports (height: 100svh) {
+    min-height: calc(100svh - var(--navigation-extra-height, 0px) - 4.5 * var(--layout-columns-gap) - var(--courses-title-line));
+  }
+  @include mobile {
+    --courses-title-line: 12.22vw;
+  }
 
   // The exported page has no sphere: its list of guides is the page. Where the script runs, the stage's room is
   // kept until it is known whether the sphere can be drawn.
@@ -28,14 +40,14 @@
 
 // The stage fills the room under the page's title and stops one column gap above the fold, so its foot and its
 // rounded corners show at rest. The title block above it is the header's extra height, five column gaps and the
-// title's line (courses.module.scss; the .h1 scale, 6.7vw at 120% and 9.4vw at 130% on phones, in
-// styles/fontStyle.scss). The stage is never taller than 720 px or 78% of the screen, nor shorter than 460 px, but
-// on a screen too short for that (a phone held sideways) it leaves 96 px of the page to touch and scroll by.
+// title's line (courses.module.scss; --courses-title-line, on the section). The stage is never taller than 78% of
+// the screen, nor shorter than 460 px, but on a screen too short for that (a phone held sideways) it leaves 96 px of
+// the page to touch and scroll by. It has no fixed greatest height: nothing is under it, so on a tall screen a
+// shorter stage would leave bare paper down to the fold.
 .stage {
-  --courses-title-line: 8.04vw;
   --courses-room: calc(100vh - var(--navigation-extra-height, 0px) - 6 * var(--layout-columns-gap) - var(--courses-title-line));
   position: relative;
-  height: min(78vh, 720px, var(--courses-room));
+  height: min(78vh, var(--courses-room));
   min-height: min(460px, calc(100vh - 96px));
   overflow: hidden;
   border: 1px solid transparent;
@@ -44,11 +56,10 @@
   color: var(--onDark);
   @supports (height: 100svh) {
     --courses-room: calc(100svh - var(--navigation-extra-height, 0px) - 6 * var(--layout-columns-gap) - var(--courses-title-line));
-    height: min(78svh, 720px, var(--courses-room));
+    height: min(78svh, var(--courses-room));
     min-height: min(460px, calc(100svh - 96px));
   }
   @include mobile {
-    --courses-title-line: 12.22vw;
     border-radius: 16px;
   }
   // Dark mode: the stage is the page's ink, so it is edged, like every window.
@@ -62,6 +73,61 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
+
+  // On a wide stage the menu sets the facing course's code to the left of its card, its line to the right, and its
+  // button at the stage's foot. Resting this far back the facing card is ringed by other cards whichever way the
+  // sphere is turned, so all three would lie on courses they do not belong to, and the button would take those
+  // cards' taps. There they go where the menu has them on a narrow stage: the code and the line in the stage's lower
+  // left corner and the button in its lower right. On a wide stage those corners are clear of the sphere. On a
+  // square one a card can reach them, so the code and the line stand on the stage's own ink, feathered at its edge
+  // (unseen where the stage is bare), as the count does on its pill; the line is muted by its colour there, not by
+  // the menu's opacity, which would let the card under it show through. The sizes are the narrow stage's, measured
+  // on the stage's width (--layout-width), so Safari 15 has them too.
+  :global(.infinite-menu__info[data-layout='side']) {
+    :global(.infinite-menu__title),
+    :global(.infinite-menu__description) {
+      top: auto;
+      right: auto;
+      left: 20px;
+      border-radius: 4px;
+      background-color: var(--black);
+      box-shadow: 0 0 14px 12px var(--black);
+      text-align: left;
+      transform: none;
+    }
+    :global(.infinite-menu__title) {
+      bottom: 52px;
+      max-width: calc(100% - 108px);
+      font-size: clamp(1.3rem, calc(var(--layout-width) * 0.06), 1.8rem);
+    }
+    :global(.infinite-menu__description) {
+      bottom: 22px;
+      max-width: min(36ch, calc(100% - 108px));
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      color: var(--mutedOnDark);
+    }
+    &:not([data-moving='true']) :global(.infinite-menu__description) {
+      opacity: 1;
+    }
+    :global(.infinite-menu__action) {
+      right: 20px;
+      bottom: 22px;
+      left: auto;
+      transform: none;
+    }
+    :global(.infinite-menu__action:hover) {
+      transform: scale(1.06);
+    }
+    &[data-moving='true'] :global(.infinite-menu__title),
+    &[data-moving='true'] :global(.infinite-menu__description) {
+      transform: translateY(12px);
+    }
+    &[data-moving='true'] :global(.infinite-menu__action) {
+      transform: translateY(12px) scale(0.6);
+    }
+  }
 
   // Safari 15 has no container queries, so it drops the menu's three type sizes, which are measured in cqw (the
   // menu's width), and its title and line would fall back to the body's size. There they are the same sizes measured

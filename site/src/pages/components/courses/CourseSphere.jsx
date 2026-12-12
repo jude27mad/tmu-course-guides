@@ -12,24 +12,38 @@ import { TOKENS } from '@src/lib/palette.mjs';
 import clsx from 'clsx';
 import { watchSphereContext } from '@src/components/courseSphere/sphereContext.mjs';
 import { entryFor } from '@src/pages/components/useDesk';
+import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
 import styles from '@src/pages/components/courses/styles/courseSphere.module.scss';
 import { useRouter } from 'next/router';
 import useStill from '@src/hooks/useStill';
 import useWebGL from '@src/hooks/useWebGL';
 
 // The Courses stage: React Bits' Infinite Menu, unchanged (components/courseSphere/InfiniteMenu.jsx), in a dark
-// rounded stage in either theme. Its sphere holds a card for every course of the degree, each course several times
-// over: a course with a guide is its record sleeve (sleeves.mjs), printed with its code, its name and its next
-// deadline, and a course still to come is a numbered test pressing. The menu shows the facing course's code and line
-// itself, and a guide's button (or Enter) opens it. Everything the site needs is done here, around the menu.
+// rounded stage in either theme. Its sphere holds one card for every course of the degree (the menu is given as many
+// tiles as there are courses, so no card repeats): a course with a guide is its record sleeve (sleeves.mjs), printed
+// with its code, its name and its next deadline, and a course still to come is a numbered test pressing. The guides
+// sit together on the tiles at the front, round the one that faces as the page opens, and the courses to come run on
+// from them in number order, each beside the one before it (sphereItems.mjs). The menu shows the facing course's
+// code and line itself, a tap on any card turns the sphere to it, and a guide's button (or Enter) opens it.
+// Everything the site needs is done here, around the menu.
 
 // How long the cards wait for their typefaces (asked for as the stage mounts, and preloaded by the page) before they
 // are printed in the stand-in face.
 const FONT_WAIT = 1200;
+// The menu's settings for a sphere of one tile to a course. It rests further back than the menu's own view (zoom
+// 1.65) so the facing guide's neighbours, the other guides, are in view around it and can be tapped, and its tiles
+// are larger than the menu's own (0.63) so they read at that distance without touching. The cards keep their colours
+// all round the sphere and are dimmed only a little, so a guide is told from a course to come at a glance. The sphere
+// draws back less than the menu's own while it is turned, so the numbers stay readable, and it rests on the course it
+// faces: left to turn by itself, it would walk off the guides and through the courses to come.
+const ZOOM = 0.8;
+const TILE_SIZE = 0.75;
+const PULL_BACK = 0.5;
+const DIM = 0.3;
 // Survives navigation away from Courses. Storage stays idle until WebGL is available.
 const courseImages = createSleeveCache();
 
-function CourseSphere({ desk }) {
+function CourseSphere({ desk, onPresence }) {
   const webgl = useWebGL();
   const still = useStill();
   const { basePath } = useRouter();
@@ -52,6 +66,12 @@ function CourseSphere({ desk }) {
   const present = webgl !== false && !gone;
   const show = webgl === true && !gone;
   const ready = Boolean(desk?.ready);
+
+  // The page shows its list of guides only where the sphere is not on it. Said before the page is painted, so a
+  // page without the sphere is never painted without its list either.
+  useIsomorphicLayoutEffect(() => {
+    onPresence?.(present);
+  }, [present, onPresence]);
 
   // Read saved pictures in parallel with the typefaces and the Desk.
   useEffect(() => {
@@ -98,9 +118,14 @@ function CourseSphere({ desk }) {
   }, [show, ready, printable, print, dates, faces]);
 
   // The course with the next deadline faces the front first, as it leads the Desk; on a new canvas, the course that
-  // was facing. The menu turns its first item to the front, so that course goes first (sphereItems.mjs).
-  const first = (attempt > 0 && kept) || desk?.next?.courseId || null;
-  const sphere = useMemo(() => print && sphereItems({ courses: COURSES, dates: print.dates.split('\n'), images: print.images, first, basePath, total: DEGREE_COURSES }), [print, first, basePath]);
+  // was facing, with every other card where it was. The menu turns its first item to the front, so that course goes
+  // first (sphereItems.mjs).
+  const lead = desk?.next?.courseId || null;
+  const first = (attempt > 0 && kept) || lead;
+  const sphere = useMemo(
+    () => print && sphereItems({ courses: COURSES, dates: print.dates.split('\n'), images: print.images, first, lead, basePath, total: DEGREE_COURSES }),
+    [print, first, lead, basePath],
+  );
   const onActiveChange = useCallback((item, index) => setFacing(index), []);
   // Read from the items shown, as the menu reads its own title: right after the items change, the menu still holds
   // the index it last reported until it settles again.
@@ -153,7 +178,21 @@ function CourseSphere({ desk }) {
         <div ref={stageRef} className={styles.stage} data-courses-window data-surface="dark" data-drawn={drawn ? '' : undefined} data-courses-facing={facingId ?? undefined}>
           <div ref={sphereRef} className={styles.sphere} data-courses-sphere>
             {mounted && (
-              <InfiniteMenu key={attempt} items={sphere.items} backgroundColor={TOKENS.ink} theme="dark" autoplay={still ? 0 : 3} intro={!still && attempt === 0} onActiveChange={onActiveChange} />
+              <InfiniteMenu
+                key={attempt}
+                items={sphere.items}
+                count={sphere.items.length}
+                tileSize={TILE_SIZE}
+                zoom={ZOOM}
+                pullBack={PULL_BACK}
+                dim={DIM}
+                grayscale={false}
+                autoplay={0}
+                backgroundColor={TOKENS.ink}
+                theme="dark"
+                intro={!still && attempt === 0}
+                onActiveChange={onActiveChange}
+              />
             )}
           </div>
           {show && !mounted && <p className={styles.wait}>Loading the courses…</p>}

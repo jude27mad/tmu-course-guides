@@ -130,7 +130,13 @@ const coursesState = (page) =>
       stage: !!stage && stage.getClientRects().length > 0,
       drawn: !!document.querySelector('[data-courses-window][data-drawn]'),
       sphere: !!document.querySelector('[data-courses-sphere] canvas'),
-      links: [...document.querySelectorAll('[data-courses-list] a')].filter((link) => link.getClientRects().length > 0).map((link) => new URL(link.href).pathname).sort(),
+      // The list's links that are shown: with the sphere on the page the list is kept out of sight (a 1 px box).
+      links: [...document.querySelectorAll('[data-courses-list] a')]
+        .filter((link) => link.getClientRects().length > 0 && link.closest('section').getBoundingClientRect().height > 1)
+        .map((link) => new URL(link.href).pathname)
+        .sort(),
+      // Every guide's link is in the page either way, for screen readers and a keyboard.
+      listed: [...document.querySelectorAll('[data-courses-list] a')].map((link) => new URL(link.href).pathname).sort(),
     };
   });
 const waitForSphere = (page) => page.locator('[data-courses-window][data-drawn]').waitFor({ timeout: 15000 });
@@ -191,12 +197,13 @@ async function inspect(page, route, scenario, tracker, motion) {
     }
     if (where === '/courses/') {
       // the sphere draws its cards, and nothing hangs beside it (its cards are the passes); the list of guides is
-      // under it
+      // not shown a second time under it, and every guide is still linked in the page
       await waitForSphere(page);
       const courses = await coursesState(page);
       assert.ok(courses.stage && courses.sphere, `${label}: the sphere's window is drawn (${JSON.stringify(courses)})`);
       assert.equal(state.badges.length, 0, `${label}: no pass hangs on the Courses page (${JSON.stringify(state.badges)})`);
-      assert.deepEqual(courses.links, GUIDE_LINKS, `${label}: the list of guides is under the sphere`);
+      assert.deepEqual(courses.links, [], `${label}: the list of guides is not shown under the sphere`);
+      assert.deepEqual(courses.listed, GUIDE_LINKS, `${label}: every guide is still linked in the page`);
     }
   } else {
     assert.equal(state.threeCanvases, 0, `${label}: no three.js canvas without WebGL`);
