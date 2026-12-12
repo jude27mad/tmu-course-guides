@@ -175,12 +175,12 @@
   line-height: 1;
   letter-spacing: -0.05em;
 }
+// Keep the whole next item readable even if the ribbon is paused mid-sentence.
 .cardFoot {
+  flex-wrap: wrap;
+  row-gap: 0.125rem;
+  white-space: normal;
   font-size: 0.875rem;
-}
-.cardName {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .cardItem {
   font-weight: 600;

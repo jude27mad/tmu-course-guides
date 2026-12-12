@@ -51,7 +51,7 @@
   pointer-events: auto;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   /* The site's: where each card rests, until the script takes over (it writes the same transform inline). */

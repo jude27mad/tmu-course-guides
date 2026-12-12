@@ -6,19 +6,13 @@ const usePointerEvents = (mainRef, size, force, invalidate) => {
   const splatStack = useRef([]);
   const lastMouse = useRef(new Vector2());
   const hasMoved = useRef(false);
+  const nativePan = useRef(false);
 
   useEffect(() => {
-    if (!mainRef.current) {
-      console.error('Main reference is not initialized');
-      return undefined;
-    }
-
     const element = mainRef.current;
+    if (!element) return undefined;
 
-    const handlePointerMove = (event) => {
-      const clientX = event.clientX || event.touches?.[0]?.clientX;
-      const clientY = event.clientY || event.touches?.[0]?.clientY;
-
+    const handlePointerMove = ({ clientX, clientY }) => {
       if (clientX === undefined || clientY === undefined) return;
 
       const deltaX = clientX - lastMouse.current.x;
@@ -44,11 +38,30 @@ const usePointerEvents = (mainRef, size, force, invalidate) => {
       invalidate?.();
     };
 
-    element.addEventListener('pointermove', handlePointerMove, { passive: true });
-
-    return () => {
-      element.removeEventListener('pointermove', handlePointerMove);
+    // When the browser takes over a vertical pan it cancels pointer events.
+    // Continue the trail from passive touches only after that hand-off. Keep
+    // this flag through canvas resizes as Safari's toolbars retract.
+    const endPan = () => {
+      nativePan.current = false;
     };
+    const onPointerCancel = (event) => {
+      if (event.pointerType === 'touch') nativePan.current = true;
+    };
+    const onTouchMove = (event) => {
+      if (!nativePan.current || event.touches.length !== 1) return;
+      const point = event.touches[0];
+      if (point.clientX !== lastMouse.current.x || point.clientY !== lastMouse.current.y) handlePointerMove(point);
+    };
+    const listeners = {
+      pointermove: handlePointerMove,
+      pointercancel: onPointerCancel,
+      touchstart: endPan,
+      touchmove: onTouchMove,
+      touchend: endPan,
+      touchcancel: endPan,
+    };
+    Object.entries(listeners).forEach(([name, fn]) => element.addEventListener(name, fn, { passive: true }));
+    return () => Object.entries(listeners).forEach(([name, fn]) => element.removeEventListener(name, fn));
   }, [mainRef, size, force, invalidate]);
 
   return splatStack;

@@ -8,13 +8,6 @@
   padding: clamp(18px, 3vw, 40px) var(--layout-margin) clamp(16px, 3vw, 40px);
   overflow-wrap: anywhere;
 
-  // An expanded course pass is drawn on the shared canvas behind the page.
-  // Its frame paints the paper around the opening, clipped to this agenda.
-  &:has([data-desk-week-details][aria-expanded='true']) {
-    overflow: clip;
-    background: transparent;
-  }
-
   [hidden] {
     display: none;
   }

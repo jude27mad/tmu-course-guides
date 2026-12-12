@@ -25,7 +25,7 @@ npm run build               # static export in out/
 - `npm run export:preview` copies a build to `../next` and only replaces a folder it created itself (marked with `.site-export`). The committed `next/` folder is the earlier preview, kept as it was and no longer published.
 - `npm run fonts` rebuilds the Inter text and display subsets (needs Python `fonttools[woff]`).
 - Add `?stats` to any page URL for a frame-rate panel.
-- Add `?scroll=fast` to try the browser-scrolled page (a trial, remembered in this browser; `?scroll=classic` turns it off). It applies outside iPhone and iPad, with motion on; see the changelog.
+- Touchscreens use browser scrolling by default. On mouse-only desktops, `?scroll=fast` makes the contained page scrollable and `?scroll=classic` clears the saved trial preference.
 
 The repository root keeps its `.nojekyll` file for the case where Pages is switched back to publishing the `main` branch. CI runs `npm test` and `npm run build` for this folder on every push to `main`.
 
@@ -37,7 +37,7 @@ The repository root keeps its `.nojekyll` file for the case where Pages is switc
 | `src/pages/` | Routes: the Desk (`index`), `courses`, the course guides (`[course]`, built for `cen100`, `mth140`, `mth141`, `chy102` and `pcs211`), `privacy` and `404`. |
 | `src/pages/course/components/workspace/` | Compact Work, Schedule, Study and Course info views; shared assignment details; hash/history restoration. |
 | `src/components/` | The shared shell: loader, navbar, menu, search panel, pre-footer, footer, background and fluid canvases, and the animation components. |
-| `src/components/courseSphere/` | The Courses page's sphere: React Bits' Infinite Menu as published (`InfiniteMenu.jsx` and its global stylesheet `InfiniteMenu.css`, unchanged; its own WebGL 2 canvas, no three.js), the record-sleeve cards (`sleeves.mjs`), the touches it takes from the page scroll, the turns it notes and the pointer fluid it keeps off its stage (`sphereTouch.mjs`) and the watch on its graphics context (`sphereContext.mjs`). |
+| `src/components/courseSphere/` | The Courses page's sphere: React Bits' Infinite Menu as published (`InfiniteMenu.jsx` and its global stylesheet `InfiniteMenu.css`, unchanged; its own WebGL 2 canvas, no three.js), the record-sleeve cards (`sleeves.mjs`), the turns it notes and the pointer fluid it keeps off its stage (`sphereTouch.mjs`) and the watch on its graphics context (`sphereContext.mjs`). |
 | `src/utils/theme.js` | Per-course colour schemes: `applyPalette`, `resetPalette` and `usePalette` set the CSS variables and the fluid tint. |
 | `src/hooks/` | `useIsMobile`, `useInView`, `useStill` (reduced motion or the saved Pause motion setting), `useWebGL` (whether the 3D layer can run) and `useScroll`. |
 | `tests/` | Course-data/storage parity tests and focused image-reveal, dark-mode and navbar lifecycle regressions. |
@@ -66,14 +66,20 @@ After building, run `PLAYWRIGHT_PATH=/path/to/playwright node scripts/verify-cou
 - Motion keeps its 60 Hz look at any refresh rate. A constant tuned per drawn frame (an easing factor, a decay, an impulse) is applied through `src/utils/frameStep.mjs` for the share of a 60 Hz frame each frame covers; 60 Hz screens keep the exact original values. The pointer trail's canvas draws only while its trail moves or fades. `?stats` shows the frame rate a device reaches.
 - Pinch zoom, text selection, keyboard scrolling, visible focus, a skip link and 44 px tap targets for buttons and controls on phones. Without JavaScript the static course content renders; deadlines, checklists, card details and What's changed? need JavaScript.
 
+## Touch scrolling
+
+- The browser handles dragging and momentum on the document in iOS and on `main` on other touchscreens. Lenis still receives native scroll updates and handles wheel input, keyboard movement and programmed navigation. Its wheel-only event target in `utils/touch-scroll.mjs` keeps blocking touch handlers off the page. A passive touch start interrupts a running glide.
+- The fluid trail follows passive touch samples after the browser cancels the pointer stream. The game and badge restrict gestures locally. Swiping vertically over the Desk deck scrolls the page, and a sideways flick deals a card.
+- `npm run test:touch` checks for browser panning, momentum after release, zero page scroll writes during a swipe and a visible trail. Device refresh rates and physical touch latency need testing on hardware.
+
 ## Dark mode
 
 - The site follows `prefers-color-scheme`; there is no toggle. `styles/colors.scss` redefines the page's tokens in `@media screen and (prefers-color-scheme: dark)` from its `$dark` map, which mirrors `DARK` in `src/lib/palette.mjs` (`tests/dark-mode.test.mjs` keeps them equal and checks AA contrast for every dark pair). Printing uses the light palette. The badges read the same screen-only query (`DARK_QUERY`) and repaint on their next frame.
-- Dark mode has one black, the ink (`#18181B`): `--white`, `--card`, `--fillColor` and `--pageUnderGrain` are all the ink, as `--black` and `--menuColor` already are, and so are theme-color and the colour Safari paints past the page's ends. Never draw a second dark surface; separate things with hairlines: `--border` (dividers, cards) and three that only dark mode defines, `--borderStrong` (pills, the tab bar, glass controls), `--windowEdge` (the edge of a window onto the artwork, and of the shrunk page) and `--fieldEdge` (text fields, the calendar's controls). Use those three, and `--accentFill` and `--onAccentFill`, only inside `@media screen and (prefers-color-scheme: dark)`, so light mode stays exactly as it is (the dark-mode test checks this).
+- Dark mode has one black, the ink (`#18181B`): `--white`, `--card`, `--fillColor` and `--pageUnderGrain` are all the ink, as `--black` and `--menuColor` already are, and so are theme-color and the colour Safari paints past the page's ends. Never draw a second dark surface; separate things with hairlines: `--border` (dividers, cards) and three that only dark mode defines, `--borderStrong` (pills, the tab bar, glass controls), `--windowEdge` (the edge of a window onto the artwork) and `--fieldEdge` (text fields, the calendar's controls). Use those three, and `--accentFill` and `--onAccentFill`, only inside `@media screen and (prefers-color-scheme: dark)`, so light mode stays exactly as it is (the dark-mode test checks this).
 - The windows are holes in the ink: the badge windows and the footer show the background artwork, as they do in light mode (the Courses sphere's stage is the ink in both, edged with `--windowEdge` in dark mode); its darkest output the shader clamps to the ink in dark mode (`uFloor`, from `ARTWORK_FLOOR`). Text over the artwork (Menu, Search, the footer) must read over its brightest band (`ARTWORK_GLOW`): `--text`, or `--mutedOnDark` (`#B4B4BB`) for secondary text; `--muted` is for the still ink. The Desk's first screen is a sheet of the ink that covers the artwork; its deck's cards are the ink with a `--borderStrong` hairline and no shadow (`components/deskSheet/cardSwap.module.scss`), and the card of the course with the next deadline is the one filled shape (`--accentFill`). Every pass, whatever its course's ground, prints a light rim (`PASS_RIM`, added by `badgeLook(courseId, { dark: true })`): the 3D card's is sized to about one screen pixel from the size of the badge's element (`courseBadge/badgeRim.mjs`), and the HTML card (`StaticPass.jsx`) strokes the same width with a non-scaling stroke.
 - Selection is TMU Blue: `--accentTint` fill, `--accent` outline and type. The primary action is the one filled shape, `--accentFill` with `--onAccentFill`. The one exception is the Courses sphere's round button, which React Bits' Infinite Menu draws white on its dark stage as it is published (the menu is kept unchanged); `scripts/check-dark-mode.mjs` skips `.infinite-menu__action` in its light-block check for that reason, and nothing else may. Glass controls (`styles/glass.scss`) are the ink with `--borderStrong`, with no sheen or blur. A hovered row underlines its title, since its fill is the page.
 - `--black` is the dark panels' ink in both schemes, so never use it for text: text on the page or a card is `--text`, and text on a dark panel is `--panelText`.
-- Colours set from scripts follow the stylesheet: the default palette is not written inline (`utils/theme.js` `applyPalette`), theme-color has one meta per scheme and `setBrowserSurfaces` keeps both current, the shrunk page's edge is `pageEdgeColor()`, the shrunk page stays opaque on wide screens in dark mode (`panelShell.js`), and Schedule-X's event colours are palette variables. A change of scheme rebuilds the Menu/Search shell; `watchColorScheme()` (mounted in `_app`) asks Safari to sample its bars again.
+- Colours set from scripts follow the stylesheet: the default palette is not written inline (`utils/theme.js` `applyPalette`), theme-color has one meta per scheme and `setBrowserSurfaces` keeps both current, and Schedule-X's event colours are palette variables. The dark page stays borderless as Menu or Search opens and closes, and remains opaque on wide screens (`panelShell.js`). The separate desktop page transition still uses `pageEdgeColor()`. A change of scheme rebuilds the Menu/Search shell; `watchColorScheme()` (mounted in `_app`) asks Safari to sample its bars again.
 - The film grain in dark mode is `public/other/grain-dark.png`, the light grain's texture with its grey inverted at half its alpha; the ink under it moves by about a level, so the ink Safari paints past the page's ends meets the grained page without a line (the test computes it).
 - `scripts/check-dark-mode.mjs <pages folder>` checks every page in Chromium as a dark phone and desktop, as an iPhone, and through a mid-visit scheme switch, and saves dark screenshots (Pages CI runs it).
 
@@ -100,17 +106,18 @@ shell. The Desk's first screen (`src/pages/components/home/Index.jsx`) is a
 drafting sheet built from three React Bits components
 (`a30a9da9b40a91c5672fc8cd77785719e8e5b1e6`), adapted in
 `src/components/deskSheet/`: Tech Text draws the heading over the page's own
-text, so a letter can be outlined, measured and moved; Text Loop runs the course
-names along a ribbon; Card Swap deals the five course cards, the course with the
-next deadline in front. The cards are links to the guides. Without the script
+text, so a letter can be outlined, measured and moved. Card Swap deals the
+five course cards with the next deadline in front. Text Loop shows that
+card’s next item on the blue ribbon and follows every turn of the deck. The cards are links to the guides. Without the script
 the heading, the dealt cards and the introduction are all in the exported page.
 The sheet is one column on a phone and on any screen taller than it is wide,
 and side by side on a wide one.
 
 The hanging passes use React Bits' portrait Lanyard card and metal fittings,
-with a subject illustration printed for each course. The Desk shows the pass
-for the next deadline, and each course header has its own pass. `/courses/`
-hangs none.
+with a subject illustration printed for each course. Each guide opens with
+a single large pass and its next item in `CourseOverview.jsx`. The guide and
+the Desk use `guideOverview` to include pending finals and count the same
+completion records as Work. The weekly list keeps its own course filter.
 
 Each pass is printed in the inks of its course's record sleeve on the Courses
 sphere, so the two read as one object: the sleeve's ground, its type colour for
@@ -121,12 +128,12 @@ band, CHY102 teal, PCS211 mustard). The inks live in one module,
 from and `badgeLook(courseId, { dark })` in `src/lib/palette.mjs` builds the
 pass from; a guide added later takes its department's sleeve inks in both. Each
 printed line takes the first of the sleeve's inks that reads on its surface at
-the size the card is shown (about 40 to 250 CSS px wide): 3:1 for the code,
-the one line that is large text (on the Desk), and 4.5:1 for "GUIDES",
+the size the card is shown. The minimum contrast is 3:1 for the large course
+code and 4.5:1 for "GUIDES",
 "COURSE PASS", the name and the deadline band, so MTH141's header lines and
 name are pure black on its orange, and the band text is black where the
 sleeve's cream would not read. MTH141's cream code (3.53:1) is kept as its
-sleeve prints it, though it is small type in the guide's header. The diagram
+sleeve prints it. The diagram
 takes the second ink where it stands off the ground at 3:1, else the sleeve's
 type ink (PCS211's is black, as its pale mustard would vanish on mustard). The
 strap, its woven code and the clip are the same on every pass.
@@ -134,7 +141,7 @@ strap, its woven code and the clip are the same on every pass.
 `src/components/courseBadge/` owns the shared registry, course artwork and
 lanyards. `BadgeWorld` is mounted once beside `View.Port` in the existing shared
 canvas, independently of any first View. Stable instance slots keep bodies
-separate; changing the Desk course changes its face without replacing its
+separate. Marking a record updates the face without replacing the
 lanyard. Pausing retains the current pose, while initially reduced motion uses
 an upright resting pose. Offscreen bodies stop stepping, and unmounting a badge
 removes its bodies and disposes its textures. No second badge physics engine is
@@ -171,9 +178,8 @@ deadline first, short, then its name, so the menu's one-line cut on a phone
 only ever takes the name; a course to come reads "Guide coming soon". A guide
 has a button, and Enter opens it too, as a new page load (the menu opens links
 itself); a course to come has none. A drag, a press on a card or the arrow keys
-turn the sphere. Every touch that starts on it turns it and is claimed before
-the page's scrolling reads it (`sphereTouch.mjs`, read by
-`utils/touch-scroll.mjs`); the page scrolls from anywhere else. While a pointer
+turn the sphere. The canvas uses `touch-action: none` so dragging it turns the
+sphere. The rest of the page scrolls normally. While a pointer
 is over the stage the pointer fluid is hidden (`html[data-fluid-hush]`,
 `styles/global.scss`). With motion paused or reduced it neither spins in nor
 turns by itself. A first lost context gets a new menu facing the course that was

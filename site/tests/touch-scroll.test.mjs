@@ -1,52 +1,50 @@
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import { test } from 'node:test';
-import { createTouchScrollFilter } from '../src/utils/touch-scroll.mjs';
+import { interruptOnTouch, wheelEvents } from '../src/utils/touch-scroll.mjs';
 
-const touch = (type, count) => ({ event: { type, touches: Array(count).fill({}) } });
-
-test('normal one-finger scrolling and wheel input reach Lenis', () => {
-  const filter = createTouchScrollFilter();
-  assert.equal(filter(touch('touchstart', 1)), true);
-  assert.equal(filter(touch('touchmove', 1)), true);
-  assert.equal(filter(touch('touchend', 0)), true);
-  assert.equal(filter({ event: { type: 'wheel' } }), true);
+test('Lenis can subscribe to wheel input without installing blocking touch handlers', () => {
+  const root = new EventTarget();
+  const input = wheelEvents(root);
+  const seen = [];
+  const handle = (event) => {
+    seen.push(event.type);
+    event.preventDefault();
+  };
+  const types = ['touchstart', 'touchmove', 'touchend', 'wheel'];
+  for (const type of types) {
+    input.addEventListener(type, handle, { passive: false });
+    assert.equal(getEventListeners(root, type).length, type === 'wheel' ? 1 : 0);
+    assert.equal(root.dispatchEvent(new Event(type, { cancelable: true })), type !== 'wheel');
+  }
+  assert.deepEqual(seen, ['wheel']);
+  for (const type of types) {
+    input.removeEventListener(type, handle, { passive: false });
+    assert.equal(getEventListeners(root, type).length, 0, 'unmount detaches the wheel listener');
+  }
 });
 
-test('a pinch stays native through both releases and resets on the next gesture', () => {
-  const filter = createTouchScrollFilter();
-  assert.equal(filter(touch('touchstart', 1)), true);
-  assert.equal(filter(touch('touchstart', 2)), false);
-  assert.equal(filter(touch('touchmove', 2)), false);
-  assert.equal(filter(touch('touchend', 1)), false, 'the first release must not feed Lenis a stale pinch delta');
-  assert.equal(filter(touch('touchmove', 1)), false, 'the remaining finger still belongs to the pinch');
-  assert.equal(filter(touch('touchend', 0)), false, 'the final release must not start touch inertia');
-  assert.equal(filter(touch('touchstart', 1)), true);
-  assert.equal(filter(touch('touchmove', 1)), true);
-});
-
-test('cancelled multitouch does not disable later single-finger or wheel scrolling', () => {
-  const filter = createTouchScrollFilter();
-  assert.equal(filter(touch('touchstart', 2)), false);
-  assert.equal(filter(touch('touchcancel', 0)), false);
-  assert.equal(filter({ event: { type: 'wheel' } }), true);
-  assert.equal(filter(touch('touchstart', 1)), true);
-  assert.equal(filter(touch('touchmove', 1)), true);
-});
-
-// Lenis starts touch inertia only when the release reuses a last touchmove of
-// more than 5 px. At 120 Hz that touchmove covers half a 60 Hz frame.
-test('a release measures the last touchmove per 60 Hz frame', () => {
-  const release = () => ({ event: { type: 'touchend', touches: [] }, deltaX: 1, deltaY: -3 });
-  let share = 1;
-  const filter = createTouchScrollFilter(() => share);
-  const atSixty = release();
-  assert.equal(filter(atSixty), true);
-  assert.deepEqual([atSixty.deltaX, atSixty.deltaY], [1, -3]);
-  share = 0.5;
-  const atOneTwenty = release();
-  assert.equal(filter(atOneTwenty), true);
-  assert.deepEqual([atOneTwenty.deltaX, atOneTwenty.deltaY], [2, -6]);
-  const moving = { event: { type: 'touchmove', touches: [{}] }, deltaX: 1, deltaY: -3 };
-  filter(moving);
-  assert.deepEqual([moving.deltaX, moving.deltaY], [1, -3], 'only the release is rescaled');
+test('contact interrupts a programmatic glide but leaves native momentum, pinch and modal locks alone', () => {
+  const root = new EventTarget();
+  let resets = 0;
+  const lenis = { isScrolling: 'native', reset() { resets += 1; } };
+  const dispose = interruptOnTouch(root, lenis);
+  const start = () => assert.equal(root.dispatchEvent(new Event('touchstart', { cancelable: true })), true);
+  start();
+  lenis.isScrolling = 'smooth';
+  lenis.isStopped = true;
+  start();
+  lenis.isStopped = false;
+  lenis.isLocked = true;
+  start();
+  assert.equal(resets, 0);
+  lenis.isLocked = false;
+  start();
+  assert.equal(resets, 1);
+  for (const type of ['touchmove', 'touchend', 'touchcancel']) {
+    assert.equal(getEventListeners(root, type).length, 0, 'no JS inertia or release handling');
+  }
+  dispose();
+  start();
+  assert.equal(resets, 1);
 });

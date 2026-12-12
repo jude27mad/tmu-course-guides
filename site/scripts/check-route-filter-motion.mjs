@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
-import { measureDeskBadge, openDeskDetails, passGrounds } from './desk-details.mjs';
+import { measureDeskBadge, passGrounds } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, webkit, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -219,6 +219,53 @@ const ready = async (page) => {
   });
   await page.evaluate(() => document.fonts.ready);
 };
+
+// Playwright cannot pull WebKit beyond its native scroll limits. Recreate the
+// relative positions from the iPhone recording by moving the document over
+// its fixed artwork, then check the pixels in the exposed area at both ends.
+async function checkBounce(page) {
+  await page.goto(`${base}mth140/`);
+  await ready(page);
+  const samples = {};
+  for (const [edge, shift] of [['top', 96], ['bottom', -144]]) {
+    await page.evaluate((bottom) => window.scrollTo(0, bottom ? document.scrollingElement.scrollHeight : 0), shift < 0);
+    await page.waitForFunction((bottom) => bottom
+      ? Math.abs(document.querySelector('main').getBoundingClientRect().bottom - innerHeight) < 1
+      : scrollY === 0, shift < 0);
+    const gap = await page.evaluate((dy) => {
+      const main = document.querySelector('main');
+      main.style.top = dy + 'px';
+      const rect = main.getBoundingClientRect();
+      return dy > 0 ? rect.top : innerHeight - rect.bottom;
+    }, shift);
+    assert.ok(Math.abs(gap - Math.abs(shift)) < 1, `the ${edge} edge moved by ${gap}px`);
+    // The left margin is clear of the header, the pass and the scroll indicator.
+    const png = await page.screenshot({ path: path.join(report, `bounce-${edge}.png`), scale: 'css' });
+    samples[edge] = await page.evaluate(async ({ encoded, offset }) => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + encoded;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = 10;
+      canvas.height = Math.abs(offset) - 8;
+      const ctx = canvas.getContext('2d');
+      const y = offset > 0 ? 4 : img.height + offset + 4;
+      ctx.drawImage(img, -4, -y);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let light = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 200) light++;
+      }
+      return light / (pixels.length / 4);
+    }, { encoded: png.toString('base64'), offset: shift });
+    await page.evaluate(() => document.querySelector('main').style.removeProperty('top'));
+  }
+  for (const [edge, fraction] of Object.entries(samples)) {
+    assert.ok(fraction > 0.99, `the page covers the ${edge} bounce area: ${JSON.stringify(samples)}`);
+  }
+  return samples;
+}
+
 const settled = (page) => page.waitForFunction(() => {
   const content = document.querySelector('#course-content');
   const results = document.querySelector('[data-work-results]');
@@ -333,7 +380,7 @@ async function checkMobileMenu(page, name) {
       const menu = panel.getBoundingClientRect();
       window.menuFrames.push({
         time: performance.now(), phase: window.menuPhase,
-        page: { left: page.left, top: page.top, width: page.width },
+        page: { left: page.left, top: page.top, width: page.width, clientWidth: main.clientWidth },
         menu: { left: menu.left, top: menu.top, width: menu.width, height: menu.height },
         viewport: { width: innerWidth, height: innerHeight },
         opacity: Number(getComputedStyle(panel).opacity), scrollY, scrollTop: main.scrollTop,
@@ -447,9 +494,9 @@ async function checkMobileMenu(page, name) {
   const stray = frames.filter((frame) => frame.page.width > before.page.width + 2 || frame.page.left > before.page.left + 2);
   assert.deepEqual(stray.slice(0, 4), [], 'the shrinking page never grows or moves right');
   assert.ok(frames.every((frame) => frame.scrollY === before.scrollY && frame.scrollTop === before.scrollTop), 'the phone menu preserves the page scroll throughout both open/close cycles');
-  // The shell scales the page behind the menu and edges it, which resizes the Desk's sheet, so its heading is
-  // measured again while scaled. The drawing must stay on its words: it once moved up off them (about 19 px on an
-  // iPhone) until the menu had closed.
+  assert.ok(frames.every((frame) => frame.page.clientWidth === before.page.clientWidth), 'the menu never changes the page layout width');
+  // The drawing must stay on its words even if measured during the scale.
+  // It once moved about 19 px on an iPhone until the menu had closed.
   const drawn = frames.filter((frame) => frame.drawing.length);
   const lifted = drawn.filter((frame) => frame.drawing.join() !== drawn[0].drawing.join());
   assert.deepEqual(lifted.slice(0, 2).map((frame) => `${frame.phase}: ${frame.drawing.join(', ')}`), [], `the Desk's drawn heading stays on its words while the menu opens and closes (at rest: ${drawn[0]?.drawing.join(', ')})`);
@@ -466,9 +513,8 @@ try {
   try {
     await check(safari, devices['iPhone 13'], 'iphone-badge-first-return-frame', async (page) => {
       await observeCanvasStores(page);
-      await page.goto(base);
+      await page.goto(base + 'mth140/');
       await ready(page);
-      await openDeskDetails(page);
       await page.locator('[data-course-badge]').first().scrollIntoViewIfNeeded();
       await page.locator('[data-badge-rendered="true"]').first().waitFor();
       const evidence = await page.evaluate(async () => {
@@ -516,6 +562,7 @@ try {
     // Fail fast on this drawing regression; avoid spending the entire browser
     // run checking physics poses when the viewport is visibly empty.
     assert.ok(results.at(-1).pass, 'the badge must draw on its first returning frame');
+    await check(safari, { ...devices['iPhone 13'], colorScheme: 'light', reducedMotion: 'reduce' }, 'iphone-course-bounce', checkBounce);
     for (const reducedMotion of ['no-preference', 'reduce']) {
       await check(safari, { ...devices['iPhone 13'], reducedMotion }, `iphone-desk-menu-${reducedMotion}`, async (page) => {
         await page.goto(base);
@@ -667,8 +714,7 @@ try {
       const course = await cycle('course-end-search', () => page.keyboard.press('Control+k'), () => page.keyboard.press('Escape'));
       // The Desk ends in the dark footer: at its end, and short of it while the
       // footer is under the toolbar, the colour past the end is the ink before the
-      // tap and must stay so. (The shell's page border lengthens the document by a
-      // few pixels, so "at the end" alone cannot decide it.)
+      // tap and must stay so, including when just short of the document end.
       const darkEnds = {};
       for (const [label, short] of [['desk-end-search', 0], ['desk-near-end-search', 40]]) {
         await page.goto(base);
@@ -834,10 +880,9 @@ try {
       });
       if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-badge-rapid-scroll`, async (page) => {
         const routes = [];
-        for (const route of ['', 'cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/']) {
+        for (const route of ['cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/']) {
           await page.goto(base + route);
           await ready(page);
-          if (!route) await openDeskDetails(page);
           const badge = page.locator('[data-course-badge]').first();
           await badge.scrollIntoViewIfNeeded();
           await page.locator('[data-course-badge][data-badge-rendered="true"]').first().waitFor();
@@ -878,7 +923,7 @@ try {
           assert.ok(samples.some(sample => !sample.visible) && samples.some(sample => sample.visible), 'the stress scroll crosses the visibility boundary');
           const span = Math.max(...samples.map(sample => sample.x)) - Math.min(...samples.map(sample => sample.x));
           assert.ok(span > 0.01, `the badge responds to the original scroll force: ${span}`);
-          const name = `${label}-${route.replaceAll('/', '') || 'desk'}-rapid-scroll`;
+          const name = `${label}-${route.replaceAll('/', '')}-rapid-scroll`;
           await writeFile(path.join(report, `${name}.json`), JSON.stringify(samples));
           // These deliberate instant full-screen jumps can inject enough of
           // Giats's uncapped force to stretch Rapier's soft rope constraints.
@@ -898,7 +943,7 @@ try {
           }, null, { timeout: 15000 });
           await assertPageWidth(page);
           await page.screenshot({ path: path.join(report, `${name}.png`) });
-          if (!route) {
+          if (route === 'mth140/') {
             // Model a delayed visibility observer after re-entry. Keeping the
             // observer behind must not blank the already mounted View. The
             // regression was visible in the rapid-scroll recording even though
@@ -988,7 +1033,7 @@ try {
             const box = section.getBoundingClientRect();
             const documentMode = document.documentElement.dataset.scrollMode === 'document';
             const scroller = documentMode ? document.scrollingElement : document.querySelector('main');
-            const pass = document.querySelector('[data-desk-course-link] [data-course-badge]');
+            const ribbon = document.querySelector('[data-desk-ribbon]');
             return {
               opacity: [...section.querySelectorAll('.word')].map((word) => Number(Number(getComputedStyle(word).opacity).toFixed(2))),
               sectionTop: Math.round(box.top),
@@ -997,7 +1042,7 @@ try {
               scroll: Math.round(scroller.scrollTop),
               pageHeight: scroller.scrollHeight,
               loading: !!document.querySelector('#loader[aria-hidden="false"]'),
-              pass: pass ? { rendered: pass.dataset.badgeRendered || '', pending: 'badgePending' in pass.dataset } : null,
+              ribbonCourse: ribbon?.dataset.courseId ?? null,
             };
           }).catch((reason) => `the page could not be read: ${reason.message}`);
           throw new Error(`${error.message.split('\n')[0]} The statement's words never showed their early opacity: ${JSON.stringify(seen)}`);

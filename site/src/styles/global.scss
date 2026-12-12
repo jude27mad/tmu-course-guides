@@ -290,6 +290,19 @@ html[data-scroll-mode='document'] {
   // (a CSS background) at the layout viewport, so a fixed grain ended in a line
   // where the bottom bar began.
   #layout::before { position: absolute; top: 0; width: 100%; height: 100%; }
+  // Safari can bounce the document away from either edge while the artwork
+  // stays fixed behind it. Extend the moving page's colour into that gap.
+  // Outer shadows paint only outside main, so the pass stays transparent
+  // and neither end adds scroll distance. Keep the panel backdrop exposed.
+  &:not([data-page-shrunk]) #main {
+    --end-colour: var(--pageUnderGrain);
+    box-shadow:
+      0 -100svh 0 0 var(--pageUnderGrain),
+      0 100svh 0 0 var(--end-colour);
+  }
+  &:not([data-page-shrunk]) #main:has(> #mainContainer > footer > [data-surface='dark']) {
+    --end-colour: var(--black);
+  }
   // Above the start of a page, and below the end of one that ends light, there
   // is no page for the dark artwork to show through: paper covers its reach
   // there (data-edge-top/-bottom, set by the navbar). Part of main, behind its

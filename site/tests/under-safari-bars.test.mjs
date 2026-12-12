@@ -248,6 +248,9 @@ test('a changing page fades into paper that covers the reach under the bars too'
   // main's own caps fade with it; #routePaper is in the page's flow and stops at its edges.
   const app = read('../src/pages/app.module.scss');
   const documentMode = app.slice(app.indexOf(":global(html[data-scroll-mode='document']) {"));
+  // A 2301.671875px Calculus page scrolls to 2302px in WebKit. The backing
+  // must reach that last row, without increasing scrollHeight on shorter pages.
+  assert.match(documentMode, /\.routePaper \{\s*height: round\(nearest, 100%, 1px\);/);
   assert.match(documentMode, /\.routePaper::before,\s*\.routePaper::after \{[^}]*position: fixed;[^}]*background-color: var\(--white\);/);
   assert.match(documentMode, /\.routePaper::before \{ top: calc\(-1 \* var\(--edge-bleed-top\)\); height: var\(--edge-bleed-top\); \}/);
   assert.match(documentMode, /\.routePaper::after \{ bottom: calc\(-1 \* var\(--edge-bleed-bottom\)\); height: var\(--edge-bleed-bottom\); \}/);

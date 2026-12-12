@@ -153,6 +153,20 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-12-touch-scrolling",
+  "date": "December 12, 2026",
+  "title": "Touch scrolling and the dark menu",
+  "text": "Swipes now use your browser’s own scrolling and momentum. The scroll indicator follows the page directly, and the white border is gone when you open or close Menu and Search in dark mode.",
+  "items": []
+ },
+ {
+  "id": "2026-12-12-course-next-up",
+  "date": "December 12, 2026",
+  "title": "Next up follows the front card",
+  "text": "The blue ribbon on the Desk shows what’s next for the course at the front. Open the guide to see the full pass, deadline details and your progress together. Tap the assignment name to see requirements or mark it done from the card.",
+  "items": []
+ },
+ {
   "id": "2026-12-10-courses-sphere-each-course-once",
   "date": "December 10, 2026",
   "title": "A tidier Courses page",

@@ -72,8 +72,8 @@ function instrumentTouch() {
       };
     }
   }
-  // What a PageDown led to on `main`: the key (read after dispatch, so any page
-  // handler's preventDefault shows), its scroll events, and page scripts moving it.
+  // Distinguish browser scrolling from script writes in both layouts. Keep
+  // the key itself to see preventDefault even from handlers registered later.
   const keys = [];
   const mainScroll = { events: 0, writes: 0, lastWrite: '' };
   addEventListener('keydown', event => keys.push(event));
@@ -81,7 +81,7 @@ function instrumentTouch() {
     if (event.target instanceof Element && event.target.matches('main')) mainScroll.events += 1;
   }, { capture: true, passive: true });
   const wrote = (element, what) => {
-    if (element.tagName !== 'MAIN') return;
+    if (element !== window && element !== document.scrollingElement && element.tagName !== 'MAIN') return;
     mainScroll.writes += 1;
     mainScroll.lastWrite = what;
   };
@@ -96,11 +96,13 @@ function instrumentTouch() {
     });
   }
   for (const method of ['scroll', 'scrollTo', 'scrollBy']) {
-    const original = Element.prototype[method];
-    Element.prototype[method] = function (...args) {
-      wrote(this, method);
-      return original.apply(this, args);
-    };
+    for (const target of [Element.prototype, window]) {
+      const original = target[method];
+      target[method] = function (...args) {
+        wrote(target === window ? window : this, method);
+        return original.apply(this, args);
+      };
+    }
   }
   const events = [];
   const touches = [];
@@ -113,7 +115,7 @@ function instrumentTouch() {
   }
   for (const type of ['touchstart', 'touchmove', 'touchend']) {
     document.addEventListener(type, event => {
-      touches.push({ type, count: event.touches.length, prevented: event.defaultPrevented });
+      touches.push(event);
     }, { passive: true });
   }
   window.__touchFluidQA = {
@@ -129,7 +131,10 @@ function instrumentTouch() {
       return {
         events: [...events],
         splats: canvas ? [...(splats.get(canvas) || [])] : [],
-        touches: [...touches],
+        // Read after dispatch to include document-mode handlers on window.
+        touches: touches.map(event => ({
+          type: event.type, count: event.touches.length, prevented: event.defaultPrevented, cancelable: event.cancelable,
+        })),
         draws: canvas ? draws.get(canvas) || 0 : 0,
         fluid: Boolean(canvas),
         colours: canvas ? colours.get(canvas) || {} : {},
@@ -288,9 +293,15 @@ function assertSphereSwipe(trace) {
   assert.equal(trace.after.splats.length, 0, 'sphere drags must not feed the invisible trail');
 }
 
+function assertNativePan(before, after) {
+  assert.ok(after.events.some(event => event.type === 'pointercancel'), 'Chromium did not take over the pan');
+  assert.equal(after.touches.some(event => event.prevented), false, 'the page intercepted the pan');
+  assert.equal(after.mainScroll.writes, before.mainScroll.writes, `script moved the page during a pan: ${after.mainScroll.lastWrite}`);
+}
+
 function assertFluidSwipe(trace) {
-  assertGesture(trace);
   assert.ok(trace.after.draws > trace.before.draws, 'fluid did not render during the swipe');
+  assert.ok(trace.after.splats.length > 0, 'the swipe did not reach the fluid shader');
 }
 
 async function toggleMotion(page, label) {
@@ -377,10 +388,13 @@ async function swipe(context, page, screenshotName) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y: 650 - step * 20, radiusX: 5, radiusY: 5 }] });
       await page.waitForTimeout(25);
     }
+    const during = await snapshot(page);
+    assert.ok(during.scrollTop > start.scrollTop + 30, `page did not move while dragging: ${start.scrollTop} → ${during.scrollTop}`);
     if (screenshotName) await page.screenshot({ path: path.join(reports, screenshotName) });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await waitOnPage(page, top => window.__touchFluidQA.snapshot().scrollTop > top + 30, start.scrollTop);
-    return { before: start, after: await snapshot(page) };
+    const after = await snapshot(page);
+    assertNativePan(start, after);
+    return { before: start, during: during.scrollTop, after };
   } finally {
     await cdp.detach();
   }
@@ -423,9 +437,8 @@ try {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.screenshot({ path: path.join(reports, 'fluid-rapid-reversals-ios.png') });
       const state = await snapshot(page);
-      assert.ok(state.events.some(event => event.type === 'pointermove'), 'synchronized scrolling must retain pointer movement');
-      assert.equal(state.events.some(event => event.type === 'pointercancel'), false, 'scrolling must not cancel the original fluid input');
-      assert.ok(state.events.some(event => event.type === 'pointerup'), 'the original pointer gesture ends normally');
+      assertNativePan(start, state);
+      assert.ok(state.touches.some(event => event.type === 'touchend'), 'the touch stream finished after pointer cancellation');
       await toggleMotion(page, 'Pause motion');
       assert.equal(await page.locator('html').getAttribute('data-motion'), 'off');
       assert.equal(await page.locator('#fluidCanvas').count(), 0);
@@ -445,6 +458,48 @@ try {
   });
 
   for (const ios of [false, true]) {
+    await check(`an ordinary swipe pans immediately and coasts without script writes (${ios ? 'document' : 'contained'})`, async () => {
+      const { context, page, errors } = await open({ ios });
+      const cdp = await context.newCDPSession(page);
+      try {
+        // Playwright locators install their own blocking touchstart handler.
+        // Use page evaluation and the browser's input API for this check.
+        await page.goto(url);
+        await waitForMain(page);
+        await waitOnPage(page, () => window.__touchFluidQA.snapshot().draws > 0);
+        await page.evaluate(() => window.__touchFluidQA.reset());
+        const before = await snapshot(page);
+        // Give the flick a consistent velocity regardless of CI scheduling.
+        // Start in the Desk margin, outside controls with their own gestures.
+        const start = Date.now() / 1000 - 0.2;
+        const send = (type, step) => cdp.send('Input.dispatchTouchEvent', {
+          type, timestamp: start + step * 0.016,
+          touchPoints: type === 'touchEnd' ? [] : [{ x: 30, y: 440 - step * 30 }],
+        });
+        await send('touchStart', 0);
+        for (let i = 1; i <= 7; i++) await send('touchMove', i);
+        const during = await snapshot(page);
+        assert.ok(during.scrollTop > before.scrollTop + 60, 'page lagged behind the first 210 px of drag');
+        for (let i = 8; i <= 10; i++) await send('touchMove', i);
+        await send('touchEnd', 11);
+        await waitOnPage(page, top => window.__touchFluidQA.snapshot().scrollTop > top + 350, before.scrollTop);
+        const after = await snapshot(page);
+        // Chromium dispatches non-cancelable touches when it need not wait
+        // for a blocking listener. Check the start and first move, before
+        // later moves become non-cancelable simply because scrolling began.
+        for (const type of ['touchstart', 'touchmove']) {
+          assert.equal(after.touches.find(event => event.type === type)?.cancelable, false, `blocking ${type} handler`);
+        }
+        assertNativePan(before, after);
+        assertFluidSwipe({ before, after });
+        assert.deepEqual(errors, []);
+        return { before, during: during.scrollTop, after };
+      } finally {
+        await cdp.detach();
+        await context.close();
+      }
+    });
+
     await check(`game arcs stay still between finger lifts; vertical swipes scroll (${ios ? 'document' : 'contained'})`, async () => {
       const { context, page, errors } = await open({ ios });
       const cdp = await context.newCDPSession(page);
@@ -474,6 +529,7 @@ try {
           await page.waitForTimeout(150);
           const after = await snapshot(page);
           assert.ok(Math.abs(after.scrollTop - before.scrollTop) <= 1, 'lifting after a slice must not fling the page');
+          assertGesture({ before, after });
           assertFluidSwipe({ before, after });
           arcs.push({ before: before.scrollTop, after: after.scrollTop });
         }
@@ -574,12 +630,12 @@ try {
         });
       }
       if (route === 'cen100/') {
-        await check('Pause / Play Motion changes touch mode without a reload', async () => {
+        await check('Pause / Play Motion preserves native scrolling and toggles the trail without a reload', async () => {
           await toggleMotion(page, 'Pause motion');
           assert.equal(await page.locator('html').getAttribute('data-motion'), 'off');
           assert.equal(await page.locator('#fluidCanvas').count(), 0);
           const paused = await swipe(context, page);
-          assert.ok(paused.after.events.some(event => event.type === 'pointercancel'), 'Pause Motion should restore native panning');
+          assert.ok(paused.after.events.some(event => event.type === 'pointercancel'), 'Pause Motion should retain native panning');
           await toggleMotion(page, 'Play motion');
           assert.equal(await page.locator('html').getAttribute('data-motion'), 'on');
           const resumed = await swipe(context, page);

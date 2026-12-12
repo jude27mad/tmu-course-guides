@@ -1,4 +1,4 @@
-import { buckets, courseCopy, courseInfo, deadlines, deskSnapshot, getCourse, getGroup, nextDeadline, setGroup as saveGroup, weeklyChecklist } from '@src/lib';
+import { buckets, courseCopy, courseInfo, deadlines, getCourse, getGroup, guideOverview, nextDeadline, setGroup as saveGroup, weeklyChecklist } from '@src/lib';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNow, useProgress } from '@src/lib/react';
 
@@ -39,9 +39,8 @@ export function useCourseState(courseId) {
         now,
         items,
         buckets: buckets(open, now),
-        next: nextDeadline({ now, courseId }),
+        ...guideOverview(items, nextDeadline({ now, courseId })),
         week: weeklyChecklist(courseId, { now }),
-        progress: deskSnapshot({ now }).find((entry) => entry.course.id === courseId)?.progress || null,
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

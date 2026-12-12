@@ -45,8 +45,7 @@
     position: fixed;
     transition: 0.35s ease-in-out color;
     color: var(--text);
-    // Original Giats viewport and scroll ownership. Native panning must not
-    // take a gesture away from Lenis and the fluid's pointermove listener.
+    // The contained desktop layout stays locked until a scrollable mode applies.
     overflow: hidden;
     // Use the same viewport as the loader and artwork. With the browser
     // bars retracted 100svh can be shorter, exposing the ink underneath.
@@ -103,23 +102,16 @@
   overflow-y: auto;
 }
 
-// Opt-in trial (?scroll=fast; see _document): main becomes a real scroller, so the browser moves the
-// painted page instead of repainting it on every frame Lenis scrolls an overflow:hidden box. Lenis still
-// handles every wheel and touch. touch-action keeps a pan from turning into native panning (the reason
-// main is overflow:hidden above), so the fluid's pointermove listener keeps the whole gesture. While
-// Lenis is stopped (loader, page changes, the menu) main stays locked as before; _app also locks it
-// for a two-finger gesture (which touch-action: pinch-zoom would otherwise let pan main) and for a
-// scroll key Lenis does not take, so those scroll nothing, as today.
-// It applies once _app has confirmed motion is on, so the page before hydration is today's.
-// Overscroll stays contained vertically only, so a horizontal swipe still reaches the back gesture.
+// Let the browser pan on touch screens, including hybrid laptops, without
+// waiting for a JS frame. Keep the desktop opt-in and the existing locks.
+:global(html[data-touch-scroll][data-motion='on']:not([data-scroll-mode='document'])) .layout .main,
 :global(html[data-scroll-trial='fast'][data-motion='on']:not([data-scroll-mode='document'])) .layout .main {
-  touch-action: pinch-zoom;
   &:not(:global(.lenis-stopped)):not([data-multitouch]):not([data-keylock]) {
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }
   // A scroller inside a region Lenis leaves alone (the Schedule calendar) must not hand its overscroll
-  // to main, which would scroll the page past Lenis; today main cannot take it.
+  // to main when the calendar reaches an edge.
   :global([data-lenis-prevent]),
   :global([data-lenis-prevent] *) {
     overscroll-behavior-y: contain;
@@ -186,6 +178,11 @@
   // No-JS and startup-failure fallbacks must still show the actual page.
   &:global(.js) :global(#loader[aria-hidden='false']) ~ .layout .routePaper {
     display: block;
+  }
+  // WebKit scrolls to a whole CSS pixel even when the last course row ends
+  // on a fraction. Match scrollHeight during a fade without adding scroll.
+  .routePaper {
+    height: round(nearest, 100%, 1px);
   }
   // The artwork reaches under Safari's bars (--edge-bleed-* in global.scss), and
   // the paper caps that cover that reach belong to `main`, which fades during a

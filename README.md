@@ -10,10 +10,10 @@ No account, installation or download is needed.
 
 ## Getting started
 
-1. **Start at the Desk.** **This week** shows open coursework for the next seven days across all five courses. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
+1. **Start at the Desk.** The blue **Next up** ribbon follows the front course card. **This week** shows open coursework for the next seven days. Filter the week with **My courses** or open an item for details. The deck always includes all five courses.
 2. **Open a guide.** Tap the front card of the course deck on the Desk to open its guide; flick it away, or use the left and right arrow keys, to bring another course to the front. You can also choose it on **Courses** (turn the sphere to it, or use the list under it) or from the **Menu**.
 3. **Find your lab details.** MTH140 and MTH141 show the published quiz weeks. Check D2L for your lab date and room. In CEN100, you can select your Innovation Challenge group for group-specific submission instructions.
-4. **Open your work.** Each guide starts with a compact **Work** list. Use **Open**, **All** or **Done**, then open an assignment for its dates, requirements, checklist and notes. **Back** restores your filter and place in the list. Past-due and undated work stay visible.
+4. **Open your work.** Each guide opens with one large course pass showing what’s next, the timing, requirements and your progress. Tap the item name for details. **Mark done** and **Undo** update your records. The **Work** list follows the pass. Use **Open**, **All** or **Done**, then open an assignment for its dates, requirements, checklist and notes. **Back** restores your filter and place in the list. Past-due and undated work stay visible.
 5. **Check the schedule.** **Schedule** has an agenda for phones and a calendar on wider screens. Both open the same assignment details. **All dates** includes earlier deadlines. Times are in Toronto; a quiz week or unconfirmed date is labelled as such.
 6. **Record progress in the details.** Tick preparation steps as you finish them, and mark each submission separately under **My plan & completion**. Math guides also have **Study** for topic material; **Course info** holds grading, contacts and policies.
 7. **Calculate your grade.** Open **Grades** to see your weighted average and how much of the course is still open. Tap an assessment to enter a mark, move the slider to try a future score, or choose a target letter to see what you need.
@@ -22,7 +22,7 @@ No account, installation or download is needed.
 
 | Page | What it shows |
 |---|---|
-| **Desk** | A deck of cards for the five course guides, the next seven days and your next deadline. All courses appear by default, with an optional course filter saved in this browser. |
+| **Desk** | Five course cards with a moving ribbon for the front card’s next deadline. The seven-day list below remembers your course filter in this browser. |
 | **Courses** | A sphere of record sleeves, one for each of the degree's 45 courses, each appearing several times over: the five guides so far print their code, name and next deadline, and the other 40 are numbered test pressings still to come. Turn it to a guide and open it with its button or Enter. The same guides are listed underneath. |
 | **CEN100, MTH140, MTH141** | Work, Schedule, Grades and Course info, with Study in the math courses. Each assignment has its own detail view. |
 | **CHY102, PCS211** | The same views as the math guides, written from the Fall 2026 outlines: CHY102's Mastering Chemistry homework, both midterms and exam wrappers; PCS211's labs and tutorials in their two-week windows and the midterm. Course info lists the class times. |
