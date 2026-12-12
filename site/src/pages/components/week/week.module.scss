@@ -59,6 +59,9 @@
 
 .scope {
   margin-top: 2px;
+  &:empty {
+    display: none;
+  }
 }
 
 .filter {

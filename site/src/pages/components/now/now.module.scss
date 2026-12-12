@@ -1,0 +1,92 @@
+@use '@src/styles/typography' as type;
+
+// The Desk's first answer (DeskNow.jsx), in the masthead: what is next, how long is left, and Done.
+// Three short lines beside one button. It keeps its room before the clock is read, so nothing moves when it fills.
+.now {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  flex: 0 0 auto;
+  min-height: 4.75rem;
+  margin: 0;
+  color: var(--text);
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.kicker {
+  @include type.role(context);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+// How long is left, in the countdown's status colour (lib/palette.mjs).
+.left {
+  color: var(--status, var(--text));
+  &[data-status='onTrack'] {
+    --status: var(--statusOnTrack);
+  }
+  &[data-status='soon'] {
+    --status: var(--statusSoon);
+  }
+  &[data-status='urgent'] {
+    --status: var(--statusUrgent);
+  }
+}
+.title {
+  @include type.role(title);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}
+.when {
+  @include type.role(meta);
+  font-variant-numeric: tabular-nums;
+  @media screen and (prefers-color-scheme: dark) {
+    color: var(--muted);
+  }
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 2px 8px;
+}
+.done,
+.undo {
+  @include type.role(label);
+  min-height: 44px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.done {
+  min-width: 4.75rem;
+  padding: 0 20px;
+  border-radius: 22px;
+  color: var(--onAccentFill, var(--onAccent));
+  background: var(--accentFill, var(--accent));
+}
+.undo {
+  padding: 0 8px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

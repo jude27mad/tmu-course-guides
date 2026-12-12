@@ -1,0 +1,107 @@
+@use '@src/styles/typography' as type;
+
+// A final's date, start time and room, on one line where there is room for it.
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+  padding: 10px 0 4px;
+
+  label {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    span {
+      @include type.role(context);
+      text-transform: uppercase;
+    }
+  }
+
+  input {
+    @include type.role(label);
+    appearance: none;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 8.5rem;
+    height: 44px;
+    padding: 0 10px;
+    border-radius: 10px;
+    color: var(--text);
+    background: var(--white);
+    box-shadow: inset 0 0 0 1px var(--borderStrong, var(--border));
+    font-variant-numeric: tabular-nums;
+    // 16px and up: iOS does not zoom the page into a focused field.
+    font-size: 1rem;
+    @media screen and (prefers-color-scheme: dark) {
+      box-shadow: inset 0 0 0 1px var(--fieldEdge);
+      color-scheme: dark;
+    }
+    &::placeholder {
+      color: var(--muted);
+      opacity: 1;
+    }
+    &:focus {
+      box-shadow: inset 0 0 0 2px var(--accent);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+  }
+}
+.room {
+  flex: 1 1 9rem;
+  max-width: 16rem;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+}
+.save,
+.plain {
+  @include type.role(label);
+  min-height: 44px;
+  cursor: pointer;
+  touch-action: manipulation;
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.save {
+  padding: 0 20px;
+  border-radius: 22px;
+  color: var(--onAccentFill, var(--onAccent));
+  background: var(--accentFill, var(--accent));
+}
+.plain {
+  padding: 0 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.problem {
+  @include type.role(meta);
+  flex: 1 0 100%;
+  color: var(--statusUrgent);
+  &:empty {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .form label {
+    flex: 1 1 calc(50% - 5px);
+  }
+  .form input {
+    min-width: 0;
+  }
+  .room {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .actions {
+    flex: 1 0 100%;
+  }
+}

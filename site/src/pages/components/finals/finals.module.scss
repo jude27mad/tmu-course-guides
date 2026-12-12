@@ -1,0 +1,152 @@
+@use '@src/styles/typography' as type;
+
+// The Desk's finals (Finals.jsx): a course a line, on the same paper and measure as the week under it.
+.finals {
+  position: relative;
+  z-index: 1;
+  background: var(--white);
+  color: var(--text);
+  padding: clamp(18px, 3vw, 40px) var(--layout-margin) clamp(8px, 1.5vw, 20px);
+  overflow-wrap: anywhere;
+
+  button,
+  a {
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.inner {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--borderStrong, var(--border));
+  h2 {
+    @include type.role(section);
+  }
+}
+.scope {
+  @include type.role(context);
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.list li + li {
+  border-top: 1px solid var(--border);
+}
+.row {
+  padding: 8px 0;
+}
+.head {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+}
+.course {
+  display: grid;
+  gap: 1px;
+  align-self: stretch;
+  align-content: center;
+  &:hover .code,
+  &:focus-visible .code {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+.code {
+  @include type.role(context);
+}
+.weight {
+  @include type.role(meta);
+  font-variant-numeric: tabular-nums;
+}
+.what {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.when {
+  @include type.role(label);
+  font-variant-numeric: tabular-nums;
+}
+.need {
+  @include type.role(meta);
+  width: fit-content;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  // Its own 44px of touch height without spreading the row.
+  padding-block: 4px;
+  margin-block: -2px;
+}
+.side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+}
+.left {
+  @include type.role(label);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--status, var(--text));
+  &[data-status='onTrack'] {
+    --status: var(--statusOnTrack);
+  }
+  &[data-status='soon'] {
+    --status: var(--statusSoon);
+  }
+  &[data-status='urgent'] {
+    --status: var(--statusUrgent);
+  }
+}
+.primary,
+.plain {
+  @include type.role(label);
+  min-height: 44px;
+  white-space: nowrap;
+}
+.primary {
+  padding: 0 18px;
+  border-radius: 22px;
+  color: var(--onAccentFill, var(--onAccent));
+  background: var(--accentFill, var(--accent));
+}
+.plain {
+  padding: 0 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.source {
+  @include type.role(meta);
+  padding: 10px 0 0;
+  a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (max-width: 700px) {
+  .head {
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .side {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+}

@@ -17,13 +17,17 @@ import * as CEN from './content/cen.mjs';
 import * as MATH from './content/math.mjs';
 import { CEN as CEN_PAGE } from './content/pages.mjs';
 import { resolveStorage, view } from './storage.mjs';
+import { examWhen, finalId, readExams } from './exams.mjs';
 import { isMath, readProfile, readCompletedMap, readTicks, readMath, readPlan } from './saved.mjs';
 
 /* One resolver per course: CHY102 and PCS211 use science.mjs (same target shape), the others the vendored one. */
 export const resolve = (args) => (isScience(args.course) ? scienceTarget(args) : resolveTarget(args));
 /** compact() and status() with CHY102/PCS211 windows' own wording ("Lab weeks", never a lab-section prompt). */
-export const compactFor = (t, now) => windowStatus(t, now) ?? compact(t, now);
-export const statusFor = (t, now) => windowStatus(t, now) ?? status(t, now);
+/* A student's own exam date (withExam below) is not a posted time or a due time: its states have their own words. */
+const OWN_STATUS = { 'Due time passed': 'Exam time passed', 'Date passed (time not posted)': 'Exam date passed', 'Time not posted': 'Time not set' };
+const own = (t, text) => (t?.own && OWN_STATUS[text]) || text;
+export const compactFor = (t, now) => windowStatus(t, now) ?? own(t, compact(t, now));
+export const statusFor = (t, now) => windowStatus(t, now) ?? own(t, status(t, now));
 import { COURSE_IDS, dataFor, getCourse } from './courses.mjs';
 
 export const toMs = (now) => (now == null ? Date.now() : +now);
@@ -86,7 +90,38 @@ export function context(courseId, { now, storage } = {}) {
   const store = resolveStorage(storage);
   const ms = toMs(now);
   const profile = courseId === 'cen100' ? readProfile(store) : null;
-  return { courseId, store, ms, date: new Date(ms), profile, completed: readCompletedMap(courseId, store) };
+  return { courseId, store, ms, date: new Date(ms), profile, completed: readCompletedMap(courseId, store), exam: readExams(store)[courseId] ?? null };
+}
+
+/* The student's own exam date (lib/exams.mjs). The course data only knows that a final falls in the examination
+   period, so its record is "Date pending" all term. Once the student has saved the date they were given, the final
+   is a dated item like any other: it is listed in date order, counts down, joins its week and can be next. The
+   target keeps the vendored shape (targets.mjs), with `own` marking that the date is the student's. */
+function withExam(item, ctx) {
+  if (!ctx.exam || item.precision !== 'pending' || item.id !== finalId(item.courseId)) return item;
+  const exam = examWhen(ctx.exam, ctx.ms);
+  if (!exam) return item;
+  const base = { ...item.target, own: true, room: exam.room || '' };
+  const t = exam.target.precision === 'exact'
+    ? { ...base, precision: 'exact', at: exam.target.at, end: exam.target.end, when: `${exam.dateLabel} · ${exam.timeLabel} Toronto`, label: 'Starts' }
+    : { ...base, precision: 'day', date: exam.date, when: exam.dateLabel, label: 'Time not set' };
+  return {
+    ...item,
+    due: t.precision === 'exact' ? new Date(t.at) : null,
+    precision: t.precision,
+    date: exam.date,
+    termWeek: termWeek(exam.date) ?? null,
+    dateLabel: exam.dateLabel,
+    timeLabel: [exam.timeLabel || 'Time not set', exam.room].filter(Boolean).join(' · '),
+    when: t.when,
+    timing: `Your exam: ${exam.when}`,
+    label: t.label,
+    passed: exam.passed,
+    overdue: exam.passed && !item.done,
+    target: t,
+    sortKey: sortKey(t),
+    exam: { date: exam.date, time: exam.time || '', room: exam.room || '' },
+  };
 }
 
 /** Split a resolver `when` ("Wed Oct 14 · 3:00 PM Toronto") into its date and time parts. */
@@ -159,7 +194,7 @@ function cenUndated(item, ctx) {
   const done = !!ctx.completed[id];
   const attendance = item.id === 'y7';
   const t = { course: 'cen100', id, title: item.name, kind: attendance ? 'quiz' : 'final', open: item.id, precision: 'pending', when: 'Date pending', label: 'Awaiting the official schedule' };
-  return {
+  return withExam({
     id,
     courseId: 'cen100',
     title: item.name,
@@ -189,7 +224,7 @@ function cenUndated(item, ctx) {
     overdue: false,
     target: t,
     sortKey: Infinity,
-  };
+  }, ctx);
 }
 
 // CHY102 / PCS211: a single-item grade category (a midterm, the final) has its own weight in the default
@@ -216,7 +251,7 @@ function mathItem(courseId, a, ctx) {
   if (science) weight = scienceWeight(course, a.id);
   else if (a.kind === 'midterm') [, weight] = course.weights;
   else if (a.kind === 'final') [, , weight] = course.weights;
-  return {
+  return withExam({
     id: a.id,
     courseId,
     title: a.title,
@@ -249,7 +284,7 @@ function mathItem(courseId, a, ctx) {
     overdue: passed && !done,
     target: t,
     sortKey: sortKey(t),
-  };
+  }, ctx);
 }
 
 const byDue = (a, b) => a.sortKey - b.sortKey || (Number.isFinite(a.sortKey) ? a.id.localeCompare(b.id) : 0);
@@ -314,11 +349,25 @@ function currentTarget({ completed, now, ...rest }) {
   return target;
 }
 
+/* A course's next target once the student's own exam date is taken into account. The vendored resolvers only see
+   the course data, so no resolver knows the date a student saved. An open final with that date competes with the
+   course's other work under the Desk's own ordering (overall()); once written it is what is left when nothing else
+   is. Without a saved date nothing changes: the target is the vendored one. */
+function courseTarget(id, target, ms, store) {
+  // eslint-disable-next-line no-use-before-define
+  const final = deadlineItemNow(id, finalId(id), { now: ms, storage: store });
+  if (!final?.exam || final.done) return target;
+  const other = target && target.precision !== 'empty' && target.id !== final.id ? target : null;
+  const t = final.target;
+  const written = t.precision === 'exact' ? t.end + GRACE < ms : final.passed;
+  return written ? other || t : overall([other, t].filter(Boolean), ms);
+}
+
 /** The next deadline of one course, or across all of them (targets.mjs overall(): exact first by start, grace, ties in course order). */
 function nextDeadlineNow({ now, courseId, storage } = {}) {
   const ids = courseId ? [courseId].filter((id) => getCourse(id)) : COURSE_IDS;
   const contexts = ids.map((id) => context(id, { now, storage }));
-  const targets = contexts.map((ctx) => currentTarget({ course: ctx.courseId, data: dataFor(ctx.courseId), completed: ctx.completed, now: ctx.ms }));
+  const targets = contexts.map((ctx) => courseTarget(ctx.courseId, currentTarget({ course: ctx.courseId, data: dataFor(ctx.courseId), completed: ctx.completed, now: ctx.ms }), ctx.ms, ctx.store));
   const winner = courseId ? targets[0] : overall(targets, toMs(now));
   if (!winner || winner.precision === 'empty') return null;
   return deadlineItem(winner.course, winner.id, { now, storage });
@@ -550,7 +599,7 @@ function deskSnapshotNow({ now, storage } = {}) {
   const ms = toMs(now);
   const summary = { ...deskSummary({ now: ms, storage: view(store) }) };
   for (const id of COURSE_IDS) if (isScience(id)) summary[id] = scienceDesk(id, store, ms, summary.cen100.week);
-  const shown = Object.fromEntries(COURSE_IDS.map((id) => [id, deskTarget(id, summary[id].next, store, ms)]));
+  const shown = Object.fromEntries(COURSE_IDS.map((id) => [id, courseTarget(id, deskTarget(id, summary[id].next, store, ms), ms, store)]));
   const winner = overall(COURSE_IDS.map((id) => shown[id]).filter(Boolean), ms);
   return COURSE_IDS.map((id) => {
     const course = summary[id];

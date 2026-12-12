@@ -1,7 +1,8 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 
-import { DESK_TEXT, TERM_WEEKS, countdown, currentTermWeek, deskAgenda } from '@src/lib';
+import { DESK_TEXT, EXAM_PERIOD, TERM_WEEKS, countdown, currentTermWeek, deskAgenda, finals } from '@src/lib';
 import CardSwap, { Card } from '@src/components/deskSheet/CardSwap';
+import DeskNow from '@src/pages/components/now/DeskNow';
 import Link from 'next/link';
 import TechText from '@src/components/deskSheet/TechText';
 import TextLoop from '@src/components/deskSheet/TextLoop';
@@ -21,9 +22,6 @@ const SWEEP_SPEED = [2, 1.5, 1.2];
 // as styles/home.module.scss). Anything else is one column.
 const SIDE_QUERY = '(min-width: 813px) and (min-aspect-ratio: 1/1)';
 const FAMILY = "'Inter Display', system-ui, sans-serif";
-
-// Keep the canonical copy, with the browser-storage sentence on its own line.
-const introduction = DESK_TEXT.lede.replace('. ', '.\n');
 
 // The ribbon's text, as Text Loop sets it: capitals, with its separator after it. The separator is a diamond that
 // Inter has (Text Loop's own star is not in the site's Inter files, so a device's fallback font would draw it).
@@ -144,14 +142,13 @@ function useSheet(rootRef, titleRef, roomRef) {
   return sheet;
 }
 
-// What a card says about its course's next item: when (top right) and what (bottom right).
-function dueLine(item, now) {
-  if (!item) return { when: 'Nothing due', what: 'All clear' };
-  if (item.target?.precision === 'exact') {
-    const left = now ? countdown(item, now)?.label : '';
-    return { when: left ? `${item.dateLabel} · ${left}` : item.dateLabel, what: item.title };
-  }
-  return { when: item.dateLabel || 'Date pending', what: item.title };
+// What a card says about its course's next item: when (top right) and what (bottom right). A date carries the time
+// left; a final with no date yet says when finals are; a course whose only open item is its final says so.
+function dueLine(item, now, final) {
+  if (!item) return final ? { when: EXAM_PERIOD.label, what: final.title } : { when: 'Nothing due', what: 'All clear' };
+  if (item.precision === 'pending') return { when: item.kind === 'final' ? EXAM_PERIOD.label : item.dateLabel || 'Date pending', what: item.title };
+  const left = now && !item.passed && (item.precision === 'exact' || item.precision === 'day') ? countdown(item, now)?.label : '';
+  return { when: left ? `${item.dateLabel} · ${left}` : item.dateLabel || 'Date pending', what: item.title };
 }
 
 // The Desk's first screen: the companion's name set as a drafting sheet, with the term's five course cards dealt
@@ -159,8 +156,9 @@ function dueLine(item, now) {
 // word, so a letter can be outlined, measured and moved. A ribbon of the course names (React Bits' Text Loop)
 // joins the heading to the deck (React Bits' Card Swap), whose front card is the course with the next deadline.
 // Each card is printed in its course's inks, as its record sleeve on the Courses sphere and its pass are.
+// Under the heading is the Desk's first answer (DeskNow): what is next and how long is left.
 // Without the script (and in the exported page) the heading, the dealt cards and the lede are all there.
-function Home({ desk }) {
+function Home({ desk, answer, selected }) {
   const router = useRouter();
   const still = useStill();
   const dark = useMediaQuery(DARK_QUERY);
@@ -195,8 +193,19 @@ function Home({ desk }) {
     }
     const lead = next ? list.findIndex((entry) => entry.course.id === next.courseId) : -1;
     const ordered = lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
-    return ordered;
-  }, [ready, desk?.courses, desk?.now]);
+    // A course with nothing dated left may still have its final to write (CEN100's has no row in its schedule).
+    let open = [];
+    if (ready) {
+      try {
+        open = finals({ now: desk.now });
+      } catch (error) {
+        open = [];
+      }
+    }
+    return ordered.map((entry) => ({ ...entry, final: open.find((row) => row.courseId === entry.course.id) || null }));
+    // progress.version: a saved exam date or a Done changes what a card says.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, desk?.courses, desk?.now, desk?.progress?.version]);
 
   const allDrawn = drawn >= WORDS.length;
   const onReady = useCallback(() => setDrawn((count) => count + 1), []);
@@ -323,8 +332,8 @@ function Home({ desk }) {
           label="Your five courses"
           onOpen={onOpen}
         >
-          {cards.map(({ course, next, pending }, index) => {
-            const due = pending ? { when: '', what: '' } : dueLine(next, desk.now);
+          {cards.map(({ course, next, pending, final }, index) => {
+            const due = pending ? { when: '', what: '' } : dueLine(next, desk.now, final);
             // The course's inks, as its pass prints them: its sleeve's ground, the code in the sleeve's type, and
             // the small lines in the first of its inks that reads at their size (badgeLook in lib/palette.mjs). The
             // rim is the pass's too, for dark mode (the stylesheet draws it there).
@@ -363,9 +372,9 @@ function Home({ desk }) {
         </CardSwap>
       </div>
 
-      <p className={styles.introduction} data-desk-introduction>
-        {introduction}
-      </p>
+      <div className={styles.answer}>
+        <DeskNow answer={answer} progress={desk?.progress} count={selected} />
+      </div>
     </section>
   );
 }

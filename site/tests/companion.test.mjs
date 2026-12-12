@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  COURSE_IDS, STORAGE_KEYS, cleanExam, createProgress, deskNow, examWhen, exportFullBackup, finalId, finals, gradeAnswer,
-  importGuideBackup, inExamPeriod, readExam, readExams, setExam, writeGrades,
+  COURSE_IDS, STORAGE_KEYS, cleanExam, countdown, createProgress, deadlines, deskAgenda, deskNow, deskSnapshot, examWhen, exportFullBackup, finalId, finals,
+  gradeAnswer, groupDeskWeek, importGuideBackup, inExamPeriod, nextDeadline, readExam, readExams, setExam, weeklyChecklist, writeGrades,
 } from '../src/lib/index.js';
 import { memoryStorage, toronto } from './helpers.mjs';
 
@@ -81,11 +81,77 @@ test('every course has a final among its deadlines, and finals() lists the open 
   assert.ok(!finals({ now: EXAM_WEEK, storage: store }).some((row) => row.courseId === 'pcs211'));
 });
 
+test('a saved exam date turns the pending final into a dated deadline everywhere; without one nothing changes', () => {
+  const store = memoryStorage();
+  const final = (id, storage = store, now = EXAM_WEEK) => deadlines(id, { now, storage }).find((item) => item.id === finalId(id));
+  const before = COURSE_IDS.map((id) => final(id));
+  assert.ok(before.every((item) => item.precision === 'pending' && item.date === null && item.sortKey === Infinity && !('exam' in item)));
+  const snapshotBefore = deskSnapshot({ now: EXAM_WEEK, storage: store });
+  // CEN100's final has no schedule row, so the vendored Desk still reads it as nothing left.
+  assert.deepEqual(snapshotBefore.map((entry) => entry.next?.id ?? null), [null, 'final', 'final', 'final', 'final']);
+
+  setExam('mth140', { date: '2026-12-14', time: '09:00', room: 'KHE 127' }, store);
+  setExam('pcs211', { date: '2026-12-11' }, store);
+  setExam('cen100', { date: '2026-12-16', time: '14:00' }, store);
+  const timed = final('mth140');
+  assert.deepEqual(
+    [timed.precision, timed.date, timed.dateLabel, timed.timeLabel, timed.when, timed.label, timed.passed, timed.overdue, timed.sortKey],
+    ['exact', '2026-12-14', 'Mon Dec 14', '9:00 AM · KHE 127', 'Mon Dec 14 · 9:00 AM Toronto', 'Starts', false, false, toronto('2026-12-14', '09:00')],
+  );
+  assert.deepEqual(timed.exam, { date: '2026-12-14', time: '09:00', room: 'KHE 127' });
+  assert.equal(+timed.due, toronto('2026-12-14', '09:00'));
+  assert.equal(timed.target.own, true);
+  assert.equal(countdown(timed, EXAM_WEEK).label, '3d 23h');
+  const dated = final('pcs211');
+  assert.deepEqual([dated.precision, dated.date, dated.timeLabel, dated.due, countdown(dated, EXAM_WEEK).label, countdown(dated, EXAM_WEEK).status], ['day', '2026-12-11', 'Time not set', null, 'Tomorrow', 'Time not set']);
+  // Everything else about the record is the course data's, and the other courses are untouched.
+  for (const key of ['title', 'weight', 'weightLabel', 'requirement', 'anchor', 'href', 'markable', 'kind']) assert.deepEqual(timed[key], before[1][key], key);
+  assert.deepEqual(final('mth141'), before[2]);
+  assert.deepEqual(final('chy102'), before[3]);
+  // It is listed in date order, not after everything dated.
+  const physics = deadlines('pcs211', { now: EXAM_WEEK, storage: store });
+  assert.ok(physics.findIndex((item) => item.id === 'final') < physics.length - 1 || physics.at(-1).id === 'final');
+  assert.deepEqual([...physics].sort((a, b) => a.sortKey - b.sortKey).map((item) => item.id), physics.map((item) => item.id));
+
+  // The Desk: each dated final is its course's next item, the soonest is the overall one, and all three join the week.
+  const snapshot = deskSnapshot({ now: EXAM_WEEK, storage: store });
+  assert.deepEqual(snapshot.map((entry) => [entry.next?.id ?? null, entry.next?.precision ?? null, entry.isOverall]), [['item:y9', 'exact', false], ['final', 'exact', false], ['final', 'pending', false], ['final', 'pending', false], ['final', 'day', true]]);
+  const agenda = deskAgenda(snapshot, { now: EXAM_WEEK, storage: store });
+  assert.deepEqual([agenda.next.courseId, agenda.next.id], ['pcs211', 'final']);
+  assert.deepEqual(agenda.weekItems.map((item) => `${item.courseId} ${item.dateLabel}`), ['pcs211 Fri Dec 11', 'mth140 Mon Dec 14', 'cen100 Wed Dec 16']);
+  assert.deepEqual(groupDeskWeek(agenda.weekItems, EXAM_WEEK).days.map((day) => [day.label, day.slots[0].time]), [['Tomorrow · Fri, Dec 11', 'Time to confirm'], ['Mon, Dec 14', '9:00 AM'], ['Wed, Dec 16', '2:00 PM']]);
+  assert.deepEqual([nextDeadline({ now: EXAM_WEEK, storage: store }).courseId, nextDeadline({ now: EXAM_WEEK, storage: store, courseId: 'cen100' }).id], ['pcs211', 'item:y9']);
+  assert.deepEqual(weeklyChecklist('mth140', { now: at('2026-12-14', '08:00'), storage: store }).map((entry) => [entry.itemId, entry.dateLabel]), [['final', 'Mon Dec 14']]);
+
+  // Earlier in the term a dated course item still comes first; the exam only waits its turn.
+  const october = at('2026-10-20', '11:00');
+  assert.equal(nextDeadline({ now: october, storage: store, courseId: 'mth140' }).id, 'midterm');
+  assert.equal(deskSnapshot({ now: october, storage: store })[1].next.id, 'midterm');
+
+  // Once written it has its own words, stays the course's item until recorded, and then leaves.
+  const after = at('2026-12-14', '15:00');
+  const written = final('mth140', store, after);
+  assert.deepEqual([written.passed, written.overdue, countdown(written, after).label], [true, true, 'Exam time passed']);
+  assert.equal(countdown(final('pcs211', store, after), after).label, 'Exam date passed');
+  assert.equal(deskSnapshot({ now: after, storage: store })[1].next.id, 'final');
+  createProgress(store).markDone('mth140', 'final');
+  assert.equal(deskSnapshot({ now: after, storage: store })[1].next, null);
+  assert.equal(final('mth140', store, after).done, true);
+
+  // Removing the date puts the record back exactly as it was.
+  setExam('cen100', null, store);
+  assert.deepEqual(final('cen100'), before[0]);
+});
+
 test('deskNow leads with whatever ends soonest, not whatever opened first', () => {
   const store = memoryStorage();
   const now = at('2026-10-20', '11:00');
   const desk = deskNow({ now, storage: store });
   assert.equal(desk.examPeriod, false);
+  // October: the finals are not on the Desk yet, unless the student has already saved a date.
+  assert.equal(desk.season, false);
+  assert.equal(deskNow({ now: at('2026-11-10'), storage: store }).season, false);
+  assert.equal(deskNow({ now: at('2026-11-11'), storage: store }).season, true);
   assert.equal(desk.missing, 5);
   // CEN100's report is due tomorrow night; PCS211's two-week lab window opened on Oct 12 and closes on Oct 23.
   assert.deepEqual([desk.lead.courseId, desk.lead.id, desk.lead.when], ['cen100', 'failure', 'Wed Oct 21 · by 11:59 PM']);
@@ -103,13 +169,17 @@ test('deskNow leads with whatever ends soonest, not whatever opened first', () =
   assert.ok([physics.lead, ...physics.then].every((row) => row.courseId === 'pcs211'));
   assert.equal(physics.finals.length, 1);
   const none = deskNow({ now, storage: store, courseIds: [] });
-  assert.deepEqual([none.lead, none.then, none.finals, none.missing], [null, [], [], 0]);
+  assert.deepEqual([none.lead, none.then, none.finals, none.missing, none.season], [null, [], [], 0, false]);
+  setExam('chy102', { date: '2026-12-17' }, store);
+  assert.equal(deskNow({ now, storage: store }).season, true);
+  setExam('chy102', null, store);
 });
 
 test('in the exam period the Desk has finals to show instead of an empty week, and a saved exam date leads', () => {
   const store = memoryStorage();
   const empty = deskNow({ now: EXAM_WEEK, storage: store });
   assert.equal(empty.examPeriod, true);
+  assert.equal(empty.season, true);
   assert.equal(empty.lead, null);
   assert.equal(empty.finals.length, 5);
   assert.equal(empty.missing, 5);

@@ -13,14 +13,30 @@ import { KEYS, readJSON, resolveStorage, writeJSON, writeRaw } from './storage.m
 import { clock, dateLabel, dayLabel, timestamp, today } from './vendor/schedule.mjs';
 
 export const EXAMS_KEY = KEYS.exams;
-/** The examination period the course outlines give for the term's finals (CHY 102 outline, p. 7). */
-export const EXAM_PERIOD = { start: '2026-12-09', end: '2026-12-20' };
+/** The examination period the course outlines give for the term's finals (CHY 102 outline, p. 7), weekends included. */
+export const EXAM_PERIOD = {
+  start: '2026-12-09',
+  end: '2026-12-20',
+  label: 'Dec 9–20',
+};
+/** Where the University shows each student their own exam schedule (MyServiceHub: Manage Classes, View My Exam
+    Schedule), and its instructions. Checked against torontomu.ca/current-students/exams on 12 Dec 2026. */
+export const EXAM_SCHEDULE = {
+  href: 'https://my.torontomu.ca/',
+  label: 'MyServiceHub',
+  path: 'Manage Classes, then View My Exam Schedule',
+  help: 'https://www.torontomu.ca/myservicehub-support/students/academics/exam-schedule/',
+};
 /** A final is treated as being written for this long after its start, when no end is known. */
 export const EXAM_LENGTH_MS = 3 * 3600e3;
 const ROOM_MAX = 40;
+const FINAL_ID = { cen100: 'item:y9' };
+/** The id of a course's final exam among its deadlines(). */
+export const finalId = (courseId) => FINAL_ID[courseId] || 'final';
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const validDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`)) && new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value;
+const validDate = (value) =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`)) && new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value;
 const validTime = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 /** One exam as it is stored: { date, time?, room? }, or null when there is no valid date. */

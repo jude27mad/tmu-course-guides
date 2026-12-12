@@ -8,7 +8,7 @@
    Pure: no DOM or storage access at import; every function takes `now` and `storage` like the rest of the lib. */
 import { COURSE_IDS, getCourse } from './courses.mjs';
 import { countdown, deadlines } from './deadlines.mjs';
-import { examWhen, inExamPeriod, readExams } from './exams.mjs';
+import { EXAM_PERIOD, examWhen, finalId, inExamPeriod, readExams } from './exams.mjs';
 import { GRADE_SCALE, PASS_MARK, floorTenth, formatPercent, gradeNeeded, gradePlan, gradeStanding, letterFor, percentsFrom, readGrades } from './grades.mjs';
 import { countdownStatus } from './palette.mjs';
 import { resolveStorage } from './storage.mjs';
@@ -17,9 +17,8 @@ import { addDays, dateLabel, timestamp, today } from './vendor/schedule.mjs';
 const END_OF_DAY = '23:59';
 /** How far ahead "after that" looks: a deadline starting later than this is not yet on the student's plate. */
 export const NOW_HORIZON_DAYS = 14;
-const FINAL_ID = { cen100: 'item:y9' };
-/** The id of a course's final exam among its deadlines(). */
-export const finalId = (courseId) => FINAL_ID[courseId] || 'final';
+/** The finals are on the Desk from this many days before the examination period (and whenever a date is saved). */
+export const FINALS_LEAD_DAYS = 28;
 
 const article = (letter) => (/^[AEF]/.test(letter) ? 'an' : 'a');
 const named = (title) => (/^(final|midterm) (exam|test)$/i.test(title) ? `the ${title.toLowerCase()}` : title);
@@ -36,26 +35,51 @@ const toMs = (now) => (now == null ? Date.now() : +now);
 export function gradeAnswer(courseId, { storage } = {}) {
   const saved = readGrades(courseId, resolveStorage(storage));
   const percents = percentsFrom(saved.marks);
-  const plan = gradePlan(courseId, { variant: saved.variant ?? undefined, percents });
+  const plan = gradePlan(courseId, {
+    variant: saved.variant ?? undefined,
+    percents,
+  });
   const standing = gradeStanding(plan, percents);
   const usesPass = saved.target === null;
   const target = GRADE_SCALE.find((row) => row.min === (usesPass ? PASS_MARK : saved.target));
   const goal = usesPass ? 'to pass' : `for ${article(target.letter)} ${target.letter}`;
   const current = standing.current === null ? null : floorTenth(standing.current);
-  const base = { target, usesPass, current, letter: letterFor(current)?.letter ?? null, average: null, item: null };
+  const base = {
+    target,
+    usesPass,
+    current,
+    letter: letterFor(current)?.letter ?? null,
+    average: null,
+    item: null,
+  };
   if (current === null) return { ...base, status: 'none', text: '', short: '' };
   const need = gradeNeeded(plan, percents, target.min, standing);
   if (need.status === 'secured') {
     const done = usesPass ? 'A pass is secured' : `${target.letter} is secured`;
-    return { ...base, status: 'secured', text: `${done}.`, short: usesPass ? 'Pass secured' : `${target.letter} secured` };
+    return {
+      ...base,
+      status: 'secured',
+      text: `${done}.`,
+      short: usesPass ? 'Pass secured' : `${target.letter} secured`,
+    };
   }
   if (need.status === 'complete') {
-    return { ...base, status: 'complete', text: `Every mark is in: ${formatPercent(current)}, ${base.letter}.`, short: `${formatPercent(current)} · ${base.letter}` };
+    return {
+      ...base,
+      status: 'complete',
+      text: `Every mark is in: ${formatPercent(current)}, ${base.letter}.`,
+      short: `${formatPercent(current)} · ${base.letter}`,
+    };
   }
   if (need.status === 'unreachable') {
     const best = floorTenth(standing.maximum);
     const miss = usesPass ? 'A pass' : `${article(target.letter) === 'an' ? 'An' : 'A'} ${target.letter}`;
-    return { ...base, status: 'unreachable', text: `${miss} is out of reach: the most still possible is ${formatPercent(best)}.`, short: `Best possible ${formatPercent(best)}` };
+    return {
+      ...base,
+      status: 'unreachable',
+      text: `${miss} is out of reach: the most still possible is ${formatPercent(best)}.`,
+      short: `Best possible ${formatPercent(best)}`,
+    };
   }
   const mark = formatPercent(need.average);
   const on = need.item ? `on ${named(need.item.title)}` : 'on everything left';
@@ -97,7 +121,10 @@ function leftFor(target, item, ms) {
   if (!left.label) return null;
   if (target.precision === 'exact') {
     if (!left.ms) return { label: left.label, status: null };
-    return { label: `${left.label} left`, status: countdownStatus({ ms: left.ms }) };
+    return {
+      label: `${left.label} left`,
+      status: countdownStatus({ ms: left.ms }),
+    };
   }
   // A date without a time: "Today", "Tomorrow", "In 3 days".
   let status = null;
@@ -159,7 +186,10 @@ export function finals({ now, storage, courseIds = COURSE_IDS } = {}) {
     });
   }
   const order = (row) => (row.at === null ? Infinity : row.at);
-  return rows.map((row, index) => ({ row, index })).sort((a, b) => order(a.row) - order(b.row) || a.index - b.index).map(({ row }) => row);
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => order(a.row) - order(b.row) || a.index - b.index)
+    .map(({ row }) => row);
 }
 
 /**
@@ -169,7 +199,8 @@ export function finals({ now, storage, courseIds = COURSE_IDS } = {}) {
  *   the student has saved its date. Null when nothing open has a date.
  * - `then`: up to three that follow it and start within NOW_HORIZON_DAYS.
  * - `finals`: finals() for the selected courses; `missing`: how many of them have no saved date.
- * - `examPeriod`: today is in the term's examination period.
+ * - `examPeriod`: today is in the term's examination period. `season`: the finals belong on the Desk now (from
+ *   FINALS_LEAD_DAYS before the period, or as soon as the student has saved an exam date).
  * Rows are { courseId, code, id, title, kind, href, when, left: { label, status } | null, markable, isFinal }.
  */
 export function deskNow({ now, storage, courseIds = COURSE_IDS } = {}) {
@@ -209,9 +240,13 @@ export function deskNow({ now, storage, courseIds = COURSE_IDS } = {}) {
   const strip = ({ start, at, ...row }) => row;
   return {
     lead: lead ? strip(lead) : null,
-    then: rest.filter((row) => !row.start || row.start <= horizon).slice(0, 3).map(strip),
+    then: rest
+      .filter((row) => !row.start || row.start <= horizon)
+      .slice(0, 3)
+      .map(strip),
     finals: finalRows.map(({ at, ...row }) => row),
     missing: finalRows.filter((row) => !row.exam).length,
     examPeriod: inExamPeriod(ms),
+    season: finalRows.length > 0 && (today(new Date(ms)) >= addDays(EXAM_PERIOD.start, -FINALS_LEAD_DAYS) || finalRows.some((row) => row.exam)),
   };
 }

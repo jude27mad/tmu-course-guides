@@ -1,17 +1,20 @@
 /* eslint-disable react/jsx-props-no-spreading */
 import About, { WeekDetails, useDeskActions } from '@src/pages/components/about/Index';
 import CustomHead from '@src/components/dom/CustomHead';
-import { DESK_TEXT } from '@src/lib';
+import { DESK_TEXT, finalId } from '@src/lib';
 import DeskWeek, { useDeskCourses } from '@src/pages/components/week/DeskWeek';
+import Finals from '@src/pages/components/finals/Finals';
 import Home from '@src/pages/components/home/Index';
 import useDesk from '@src/pages/components/useDesk';
+import { useDeskNow } from '@src/lib/react';
 import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '@src/store';
 import { withBasePath } from '@src/utils/basePath';
 
-// The Desk (old index.html): the drafting-sheet masthead with the course deck (Home), the next seven days
-// (DeskWeek), then the next item across the courses (About). Layout owns the one closing companion statement.
+// The Desk (old index.html): the drafting-sheet masthead with the first answer and the course deck (Home), the
+// finals once they are near (Finals: first during the examination period), the next seven days (DeskWeek), then the
+// next item across the courses (About). Layout owns the one closing companion statement.
 // The public Desk starts with every course. Only this page uses the saved course filter.
 const seo = {
   title: DESK_TEXT.title,
@@ -42,7 +45,11 @@ function useLegacyForward() {
 function Page() {
   useLegacyForward();
   const [selectedCourseIds, setSelectedCourseIds] = useDeskCourses();
-  const desk = useDesk(selectedCourseIds);
+  const allCourses = useDesk(selectedCourseIds);
+  const answer = useDeskNow(selectedCourseIds);
+  // During the examination period the finals have their own panel over the week, so the week lists the rest.
+  const finalsAbove = answer.season && answer.examPeriod;
+  const desk = useMemo(() => (finalsAbove ? { ...allCourses, weekItems: allCourses.weekItems.filter((item) => item.id !== finalId(item.courseId)) } : allCourses), [allCourses, finalsAbove]);
   const actions = useDeskActions(desk);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const nextInWeek = desk.weekItems.some((item) => item.courseId === desk.next?.courseId && item.id === desk.next.id);
@@ -54,13 +61,16 @@ function Page() {
   return (
     <>
       <CustomHead {...seo} />
-      <Home desk={desk} />
+      <Home desk={desk} answer={answer} selected={selectedCourseIds.length} />
+      {finalsAbove && <Finals answer={answer} progress={desk.progress} />}
       <DeskWeek
         desk={desk}
+        finalsAbove={finalsAbove}
         selectedCourseIds={selectedCourseIds}
         onSelectionChange={selectCourses}
         nextDetails={<WeekDetails desk={desk} actions={actions} open={detailsOpen} onToggle={() => setDetailsOpen(!detailsOpen)} />}
       />
+      {answer.season && !answer.examPeriod && <Finals answer={answer} progress={desk.progress} />}
       {selectedCourseIds.length > 0 && !nextInWeek && <About desk={desk} actions={actions} />}
     </>
   );

@@ -7,7 +7,23 @@
  */
 import React from 'react';
 
-import { COURSE_IDS, STORAGE_KEYS, deskNow, finals, gradeAnswer, gradesSavable, motionPaused, readExams, readGrades, setExam, setMotionPaused, setSection, sharedProgress, subscribeGrades, writeGrades } from './index.js';
+import {
+  COURSE_IDS,
+  STORAGE_KEYS,
+  deskNow,
+  finals,
+  gradeAnswer,
+  gradesSavable,
+  motionPaused,
+  readExams,
+  readGrades,
+  setExam,
+  setMotionPaused,
+  setSection,
+  sharedProgress,
+  subscribeGrades,
+  writeGrades,
+} from './index.js';
 
 const { useCallback, useEffect, useMemo, useState } = React;
 
@@ -99,14 +115,14 @@ export const useSaved = () => {
 };
 
 /**
- * The Desk's first answer (deskNow) for the selected courses: { ready, lead, then, finals, missing, examPeriod }.
+ * The Desk's first answer (deskNow) for the selected courses: { ready, lead, then, finals, missing, examPeriod, season }.
  * Recomputed each minute and after any saved change. `ready` is false until mounted.
  */
 export const useDeskNow = (courseIds = COURSE_IDS) => {
   const now = useNow(60000);
   const saved = useSaved();
   return useMemo(() => {
-    const empty = { ready: false, now: null, lead: null, then: [], finals: [], missing: 0, examPeriod: false };
+    const empty = { ready: false, now: null, lead: null, then: [], finals: [], missing: 0, examPeriod: false, season: false };
     if (!now || saved === null) return empty;
     try {
       return { ready: true, now, ...deskNow({ now, courseIds }) };

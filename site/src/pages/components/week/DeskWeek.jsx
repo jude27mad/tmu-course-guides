@@ -64,7 +64,8 @@ function DeadlineRows({ items, next, nextDetails, describedBy }) {
   );
 }
 
-export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, nextDetails }) {
+// `finalsAbove`: the Finals panel is over this list (the examination period), so the finals are not listed twice.
+export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, nextDetails, finalsAbove = false }) {
   const [editing, setEditing] = useState(false);
   const filterButton = useRef(null);
   const showAll = () => {
@@ -74,9 +75,10 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, n
   };
   const { ready, weekItems, next } = desk;
   const count = selectedCourseIds.length;
-  let scope = `${count} courses`;
-  if (count === COURSE_IDS.length) scope = 'All courses';
-  else if (count === 1) scope = getCourse(selectedCourseIds[0]).code;
+  // Said only when the list is not every course: which ones it is.
+  let scope = `${count} of ${COURSE_IDS.length} courses`;
+  if (count === COURSE_IDS.length) scope = '';
+  else if (count === 1) scope = `${getCourse(selectedCourseIds[0]).code} only`;
   else if (!count) scope = 'No courses selected';
 
   const { days, windows } = useMemo(() => groupDeskWeek(weekItems, desk.now), [weekItems, desk.now]);
@@ -88,7 +90,7 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, n
           <div>
             <h2 id="desk-week-heading">This week</h2>
             <p className={styles.scope} role="status">
-              Next 7 days · {scope} · Toronto time
+              {scope}
             </p>
           </div>
           {ready && (
@@ -138,7 +140,7 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, n
             )}
           </p>
         )}
-        {ready && count > 0 && !weekItems.length && <p className={styles.message}>No open deadlines in the next 7 days.</p>}
+        {ready && count > 0 && !weekItems.length && <p className={styles.message}>{finalsAbove ? 'Nothing else due this week.' : 'Nothing due in the next 7 days.'}</p>}
         {ready &&
           days.map((day) => (
             <section key={day.date} className={styles.day} aria-labelledby={`desk-day-${day.date}`} data-desk-day={day.date}>

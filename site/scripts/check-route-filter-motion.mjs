@@ -930,27 +930,20 @@ try {
         await ready(page);
         assert.equal(await page.locator('[data-companion-statement]').count(), 1);
         assert.equal(await page.locator('[data-companion-statement] [data-companion-progress]').count(), 0);
-        const intro = page.locator('[data-desk-introduction]:visible');
-        assert.equal(await intro.count(), 1);
-        const introLines = await intro.evaluate(element => {
-          const text = element.firstChild;
-          const copy = text.textContent;
-          const split = copy.indexOf('Progress stays in this browser.');
-          const previous = document.createRange();
-          previous.setStart(text, copy.indexOf('course.') + 'course.'.length - 1);
-          previous.setEnd(text, copy.indexOf('course.') + 'course.'.length);
-          const progress = document.createRange();
-          progress.setStart(text, split);
-          progress.setEnd(text, split + 'Progress'.length);
-          // WebKit may include a zero-width rectangle for the preceding newline in
-          // this range. Only its painted glyphs describe where the word starts.
-          const firstWord = [...progress.getClientRects()].find(rect => rect.width > 0);
-          return { previousTop: previous.getBoundingClientRect().top, progressTop: firstWord.top, progressLeft: firstWord.left, left: element.getBoundingClientRect().left };
+        // The Desk's first answer is where the introduction was: one block, under the heading, on the first screen.
+        const answer = page.locator('[data-desk-now]:visible');
+        assert.equal(await answer.count(), 1);
+        await page.locator('[data-desk-now]:not([data-state="waiting"])').waitFor();
+        const answerPlace = await answer.evaluate(element => {
+          const box = element.getBoundingClientRect();
+          const heading = document.querySelector('[data-desk-sheet] h1').getBoundingClientRect();
+          return { top: box.top, height: box.height, headingBottom: heading.bottom, screen: window.innerHeight, link: element.querySelectorAll('[data-desk-now-link]').length };
         });
-        assert.ok(introLines.progressTop > introLines.previousTop + 1, 'the storage sentence starts after the course sentence');
-        assert.ok(Math.abs(introLines.progressLeft - introLines.left) < 1, 'the storage sentence starts at the left of its new line');
-        await intro.scrollIntoViewIfNeeded();
-        await page.screenshot({ path: path.join(report, `${label}-desk-progress-line.png`) });
+        assert.ok(answerPlace.top >= answerPlace.headingBottom - 1, `the answer follows the heading: ${JSON.stringify(answerPlace)}`);
+        assert.ok(answerPlace.top + answerPlace.height <= answerPlace.screen, `the answer is on the first screen: ${JSON.stringify(answerPlace)}`);
+        assert.equal(answerPlace.link, 1, 'the answer names one thing to open');
+        assert.equal(await page.locator('[data-desk-introduction]').count(), 0);
+        await page.screenshot({ path: path.join(report, `${label}-desk-answer.png`) });
         assert.equal(await page.getByText('Open a course guide below', { exact: true }).count(), 0);
         const position = async (fraction) => page.evaluate((fraction) => {
           const section = document.querySelector('[data-companion-statement]');
