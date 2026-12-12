@@ -332,10 +332,9 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   assert.match(stage, /\.stage \{[^}]*border: 1px solid transparent;[^}]*background-color: var\(--black\);/);
   assert.match(stage, /\.stage \{[\s\S]*?@media screen and \(prefers-color-scheme: dark\) \{\s*border-color: var\(--windowEdge\);/);
   assert.doesNotMatch(stage, /\.(frame|pass|passColumn|backing) \{/);
-  // The badge windows (Desk and course pages) and the footer.
-  for (const path of ['../src/pages/components/about/styles/about.module.scss', '../src/pages/course/components/workspace/workspace.module.scss']) {
-    assert.match(await read(path), /inset 0 0 0 1px var\(--windowEdge\),\s*0 0 0 300vw var\(--white\);/, path);
-  }
+  // The hanging pass now appears only in the guides.
+  assert.match(await read('../src/pages/course/components/workspace/workspace.module.scss'), /inset 0 0 0 1px var\(--windowEdge\),\s*0 0 0 300vw var\(--white\);/);
+  assert.doesNotMatch(await read('../src/pages/components/about/Index.jsx'), /<CourseBadge/);
   assert.match(await read('../src/components/dom/styles/layout.module.scss'), /&::before \{[^}]*height: 1px;\s*background: var\(--windowEdge\);/);
   // The page is opaque again: no see-through special cases are left.
   assert.doesNotMatch(global, /html:not\(\[data-scroll-mode='document'\]\) body \{\s*background-color: var\(--black\);/);
@@ -374,17 +373,16 @@ test('the badge rim is about one screen pixel at every size the badge is shown',
   assert.match(scene, /<PerspectiveCamera manual makeDefault position=\{\[0, 0, 10\]\} fov=\{25\} \/>/);
   assert.match(scene, /resolution=\{\[1, 1\]\}[^\n]*lineWidth=\{1\}/);
   assert.equal(CARD_WIDTH / CARD_HEIGHT, 1.6 / 2.25);
-  // The element sizes the badges are shown at: the Desk's Next up, the Courses page's pass (beside the sphere on a
-  // desktop, under it on a tablet) and a course page's header, on a desktop and on a phone. The rim's width on screen
-  // stays within about a pixel of 1.25 (clamped at the smallest).
-  for (const [width, height] of [[662, 763], [314, 502], [256, 461], [336, 190], [348, 390]]) {
+  // Include current guide sizes across phones, tablets and desktops as well as
+  // smaller legacy frames to verify that rim clamping still works.
+  for (const [width, height] of [[284, 301], [354, 367], [394, 404], [384, 360], [656, 562], [662, 763], [314, 502], [256, 461], [336, 190], [348, 390]]) {
     const { card, band } = rimTexels(width, height);
     const cardPx = (card * CARD_SHARE * height) / CARD_WIDTH;
     const bandPx = (band * STRAP_SHARE * width) / BAND_HEIGHT;
     assert.ok(cardPx >= 0.7 && cardPx <= 1.6, `card rim ${cardPx.toFixed(2)}px at ${width}x${height}`);
     assert.ok(bandPx >= 0.7 && bandPx <= 1.6, `strap rim ${bandPx.toFixed(2)}px at ${width}x${height}`);
   }
-  assert.deepEqual(rimTexels(662, 763), { card: 2, band: 10 }, 'the large Desk badge gets a thin rim');
+  assert.deepEqual(rimTexels(662, 763), { card: 2, band: 10 }, 'the large badge gets a thin rim');
   assert.deepEqual(rimTexels(0, 0), { card: 8, band: 18 }, 'clamped');
   // On a phone the Courses pass hangs in a narrow frame beside its course's name: its strap is a few pixels across,
   // so the strap's rim is at its widest in texels and about half a pixel on screen. The card's rim keeps its width.

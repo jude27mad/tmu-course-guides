@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 
-import { DESK_TEXT, TERM_WEEKS, countdown, currentTermWeek, deskAgenda } from '@src/lib';
+import { DESK_TEXT, TERM_WEEKS, countdown, currentTermWeek } from '@src/lib';
 import CardSwap, { Card } from '@src/components/deskSheet/CardSwap';
 import Link from 'next/link';
 import TechText from '@src/components/deskSheet/TechText';
@@ -25,14 +25,9 @@ const FAMILY = "'Inter Display', system-ui, sans-serif";
 // Keep the canonical copy, with the browser-storage sentence on its own line.
 const introduction = DESK_TEXT.lede.replace('. ', '.\n');
 
-// The ribbon's text, as Text Loop sets it: capitals, with its separator after it. The separator is a diamond that
-// Inter has (Text Loop's own star is not in the site's Inter files, so a device's fallback font would draw it).
+// The diamond is in the site's Inter files, unlike Text Loop's default star.
 const MARK = '\u25C6';
-const GAP = '\u00A0';
-const RIBBON_TEXT = DESK_TEXT.courses.map((course) => `${course.code} ${course.name}`).join(` ${MARK} `);
-const RIBBON_UNIT = `${RIBBON_TEXT.toUpperCase()}${GAP}${MARK}${GAP}`;
-const RIBBON_FONT = '600 100px Inter, system-ui, sans-serif';
-// In CSS pixels: the ribbon's type, its band, how far a wave rises and how fast the names pass.
+// In CSS pixels: the ribbon's type, its band, how far a wave rises and how fast the reminders pass.
 const TAPE = { text: 12.5, band: 30, wave: 18, speed: 26 };
 const TAPE_WIDE = { text: 15, band: 40, wave: 30, speed: 34 };
 // The deck's card and the step from each card to the one behind it.
@@ -43,35 +38,6 @@ const STACK_LARGE = { width: 440, height: 284, cardDistance: 46, verticalDistanc
 const LARGE_ROOM = { width: 520, height: 440 };
 
 const two = (value) => String(value).padStart(2, '0');
-
-// The length of one half-wave: a quadratic curve `width` long that rises `height` at its middle control point.
-const halfWave = (width, height) => {
-  let length = 0;
-  let fromX = 0;
-  let fromY = 0;
-  for (let step = 1; step <= 24; step += 1) {
-    const t = step / 24;
-    const x = width * t;
-    const y = 2 * (1 - t) * t * height;
-    length += Math.hypot(x - fromX, y - fromY);
-    fromX = x;
-    fromY = y;
-  }
-  return length;
-};
-
-// Text Loop spaces its text to fill its path exactly, so the path is cut to a whole number of text lengths:
-// otherwise a long line of names is squeezed into a short path, or a short one stretched along a long path.
-// Drawn in Text Loop's 1200 x 520 box, running past both of its edges.
-const wavePath = (textLength, height) => {
-  const total = Math.max(1, Math.ceil(1960 / textLength)) * textLength;
-  const count = Math.max(2, Math.round(total / 330));
-  let width = total / count;
-  for (let pass = 0; pass < 6; pass += 1) width *= total / (count * halfWave(width, height));
-  let d = `M -320 260 Q ${(-320 + width / 2).toFixed(1)} ${(260 - height).toFixed(1)} ${(-320 + width).toFixed(1)} 260`;
-  for (let index = 2; index <= count; index += 1) d += ` T ${(-320 + width * index).toFixed(1)} 260`;
-  return d;
-};
 
 // How much an element is drawn scaled by its own and its ancestors' transforms. The page is scaled down behind the
 // open menu or a panel (the iPhone and iPad shell), and a box read then is scaled with it.
@@ -96,8 +62,7 @@ const drawnScale = (element) => {
 };
 const hundredth = (value) => Math.round(value * 100) / 100;
 
-// Where the page's own heading words sit inside the hero (and how wide the ribbon's text runs at 100px), so the
-// drawing lands exactly on the words and the ribbon's path is cut to its text; and the room the deck has. Null
+// Where the page's own heading words sit inside the hero and the room the deck has. Null
 // until measured on the device. The places are in the hero's own layout pixels, whatever scale the page is drawn at
 // when they are read: measured behind the open menu, the drawing otherwise moved up off its words until it closed.
 function useSheet(rootRef, titleRef, roomRef) {
@@ -121,12 +86,9 @@ function useSheet(rootRef, titleRef, roomRef) {
           size: parseFloat(getComputedStyle(element).fontSize),
         };
       });
-      const probe = document.createElement('canvas').getContext('2d');
-      if (probe) probe.font = RIBBON_FONT;
       const next = {
         width: hundredth(frame.width / scale.x),
         words,
-        tape: probe ? Math.round(probe.measureText(RIBBON_UNIT).width) : 0,
         room: { width: Math.round(room.clientWidth), height: Math.round(room.clientHeight) },
       };
       setSheet((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
@@ -154,9 +116,17 @@ function dueLine(item, now) {
   return { when: item.dateLabel || 'Date pending', what: item.title };
 }
 
+// The slot at the front is the only source for the ribbon, even when This week is filtered.
+// Keep the course code in the loop so switching between two pending finals is visible.
+function reminder({ course, next, pending }) {
+  if (pending) return '';
+  if (!next) return `${course.code} · Next up · Nothing due`;
+  return [course.code, 'Next up', next.title, next.dateLabel].filter(Boolean).join(' · ');
+}
+
 // The Desk's first screen: the companion's name set as a drafting sheet, with the term's five course cards dealt
 // under it (beside it on a wide screen that is not taller than it is wide). The heading is real text; React Bits' Tech Text draws over it, word for
-// word, so a letter can be outlined, measured and moved. A ribbon of the course names (React Bits' Text Loop)
+// word, so a letter can be outlined, measured and moved. A ribbon of the front card's next item (React Bits' Text Loop)
 // joins the heading to the deck (React Bits' Card Swap), whose front card is the course with the next deadline.
 // Each card is printed in its course's inks, as its record sleeve on the Courses sphere and its pass are.
 // Without the script (and in the exported page) the heading, the dealt cards and the lede are all there.
@@ -174,6 +144,7 @@ function Home({ desk }) {
   const [drawn, setDrawn] = useState(0);
   const [turn, setTurn] = useState(0);
   const [over, setOver] = useState(false);
+  const [frontIndex, setFrontIndex] = useState(0);
 
   const ready = Boolean(desk?.ready);
   // The large deck: beside the sheet, and in one column where there is room for it.
@@ -185,18 +156,9 @@ function Home({ desk }) {
   // course, so its lead is the next deadline across all of them, whichever courses the week below is filtered to.
   const cards = useMemo(() => {
     const list = ready && desk.courses.length ? desk.courses : DESK_TEXT.courses.map((course) => ({ course, next: null, pending: true }));
-    let next = null;
-    if (ready && desk.courses.length) {
-      try {
-        next = deskAgenda(desk.courses, { now: desk.now }).next;
-      } catch (error) {
-        next = null;
-      }
-    }
-    const lead = next ? list.findIndex((entry) => entry.course.id === next.courseId) : -1;
-    const ordered = lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
-    return ordered;
-  }, [ready, desk?.courses, desk?.now]);
+    const lead = list.findIndex((entry) => entry.isOverall);
+    return lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
+  }, [ready, desk?.courses]);
 
   const allDrawn = drawn >= WORDS.length;
   const onReady = useCallback(() => setDrawn((count) => count + 1), []);
@@ -221,11 +183,8 @@ function Home({ desk }) {
   // Text Loop draws in a 1200-unit-wide box scaled to the hero's width: this many of its units make a CSS pixel.
   const unit = sheet ? 1200 / sheet.width : 3;
   const tape = side ? TAPE_WIDE : TAPE;
-  const ribbonPath = useMemo(() => {
-    if (!sheet) return '';
-    const textLength = ((sheet.tape * tape.text) / 100 + Array.from(RIBBON_UNIT).length) * unit;
-    return wavePath(textLength, tape.wave * unit);
-  }, [sheet, tape, unit]);
+  const front = cards[frontIndex] ?? cards[0];
+  const ribbon = reminder(front);
   const accent = dark ? DARK.accent : TOKENS.accent;
 
   return (
@@ -284,17 +243,20 @@ function Home({ desk }) {
         </div>
       )}
 
-      <div className={styles.ribbon} aria-hidden="true" data-desk-ribbon>
-        {sheet && ribbonPath && (
+      <div className={styles.ribbon} data-desk-ribbon data-course-id={front.course.id}>
+        <span className="sr-only">{ribbon}</span>
+        {sheet && ribbon && (
           <TextLoop
-            text={RIBBON_TEXT}
+            text={ribbon}
             separator={MARK}
-            path={ribbonPath}
+            curviness={(tape.wave * unit) / 2.2}
+            startInset={12 * unit}
+            direction="reverse"
             ribbonColor={TOKENS.accent}
             color={TOKENS.onAccent}
             fontSize={tape.text * unit}
             fontWeight={600}
-            letterSpacing={unit}
+            letterSpacing={0.7 * unit}
             ribbonWidth={tape.band * unit}
             speed={tape.speed * unit}
             pauseOnHover={false}
@@ -321,6 +283,8 @@ function Home({ desk }) {
           intro={large}
           still={still}
           label="Your five courses"
+          initialIndex={frontIndex}
+          onChange={setFrontIndex}
           onOpen={onOpen}
         >
           {cards.map(({ course, next, pending }, index) => {
@@ -353,7 +317,7 @@ function Home({ desk }) {
                   </span>
                   <span className={styles.cardCode}>{course.code}</span>
                   <span className={`${styles.cardRow} ${styles.cardFoot}`}>
-                    <span className={styles.cardName}>{course.name}</span>
+                    <span>{course.name}</span>
                     <span className={styles.cardItem}>{due.what}</span>
                   </span>
                 </Link>

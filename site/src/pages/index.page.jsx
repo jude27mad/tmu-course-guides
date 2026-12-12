@@ -1,5 +1,5 @@
 /* eslint-disable react/jsx-props-no-spreading */
-import About, { WeekDetails, useDeskActions } from '@src/pages/components/about/Index';
+import { WeekDetails, WeekReceipt, useDeskActions } from '@src/pages/components/about/Index';
 import CustomHead from '@src/components/dom/CustomHead';
 import { DESK_TEXT } from '@src/lib';
 import DeskWeek, { useDeskCourses } from '@src/pages/components/week/DeskWeek';
@@ -10,9 +10,7 @@ import { useState } from 'react';
 import { useStore } from '@src/store';
 import { withBasePath } from '@src/utils/basePath';
 
-// The Desk (old index.html): the drafting-sheet masthead with the course deck (Home), the next seven days
-// (DeskWeek), then the next item across the courses (About). Layout owns the one closing companion statement.
-// The public Desk starts with every course. Only this page uses the saved course filter.
+// The ribbon follows the deck. The saved course filter only scopes This week.
 const seo = {
   title: DESK_TEXT.title,
   description: DESK_TEXT.description,
@@ -45,7 +43,6 @@ function Page() {
   const desk = useDesk(selectedCourseIds);
   const actions = useDeskActions(desk);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const nextInWeek = desk.weekItems.some((item) => item.courseId === desk.next?.courseId && item.id === desk.next.id);
   const selectCourses = (ids) => {
     setDetailsOpen(false);
     setSelectedCourseIds(ids);
@@ -59,9 +56,9 @@ function Page() {
         desk={desk}
         selectedCourseIds={selectedCourseIds}
         onSelectionChange={selectCourses}
+        receipt={detailsOpen && <WeekReceipt actions={actions} />}
         nextDetails={<WeekDetails desk={desk} actions={actions} open={detailsOpen} onToggle={() => setDetailsOpen(!detailsOpen)} />}
       />
-      {selectedCourseIds.length > 0 && !nextInWeek && <About desk={desk} actions={actions} />}
     </>
   );
 }

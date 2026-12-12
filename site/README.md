@@ -100,17 +100,18 @@ shell. The Desk's first screen (`src/pages/components/home/Index.jsx`) is a
 drafting sheet built from three React Bits components
 (`a30a9da9b40a91c5672fc8cd77785719e8e5b1e6`), adapted in
 `src/components/deskSheet/`: Tech Text draws the heading over the page's own
-text, so a letter can be outlined, measured and moved; Text Loop runs the course
-names along a ribbon; Card Swap deals the five course cards, the course with the
-next deadline in front. The cards are links to the guides. Without the script
+text, so a letter can be outlined, measured and moved. Card Swap deals the
+five course cards with the next deadline in front. Text Loop shows that
+card’s next item on the blue ribbon and follows every turn of the deck. The cards are links to the guides. Without the script
 the heading, the dealt cards and the introduction are all in the exported page.
 The sheet is one column on a phone and on any screen taller than it is wide,
 and side by side on a wide one.
 
 The hanging passes use React Bits' portrait Lanyard card and metal fittings,
-with a subject illustration printed for each course. The Desk shows the pass
-for the next deadline, and each course header has its own pass. `/courses/`
-hangs none.
+with a subject illustration printed for each course. Each guide opens with
+a single large pass and its next item in `CourseOverview.jsx`. The guide and
+the Desk use `guideOverview` to include pending finals and count the same
+completion records as Work. The weekly list keeps its own course filter.
 
 Each pass is printed in the inks of its course's record sleeve on the Courses
 sphere, so the two read as one object: the sleeve's ground, its type colour for
@@ -121,12 +122,12 @@ band, CHY102 teal, PCS211 mustard). The inks live in one module,
 from and `badgeLook(courseId, { dark })` in `src/lib/palette.mjs` builds the
 pass from; a guide added later takes its department's sleeve inks in both. Each
 printed line takes the first of the sleeve's inks that reads on its surface at
-the size the card is shown (about 40 to 250 CSS px wide): 3:1 for the code,
-the one line that is large text (on the Desk), and 4.5:1 for "GUIDES",
+the size the card is shown. The minimum contrast is 3:1 for the large course
+code and 4.5:1 for "GUIDES",
 "COURSE PASS", the name and the deadline band, so MTH141's header lines and
 name are pure black on its orange, and the band text is black where the
 sleeve's cream would not read. MTH141's cream code (3.53:1) is kept as its
-sleeve prints it, though it is small type in the guide's header. The diagram
+sleeve prints it. The diagram
 takes the second ink where it stands off the ground at 3:1, else the sleeve's
 type ink (PCS211's is black, as its pale mustard would vanish on mustard). The
 strap, its woven code and the clip are the same on every pass.
@@ -134,7 +135,7 @@ strap, its woven code and the clip are the same on every pass.
 `src/components/courseBadge/` owns the shared registry, course artwork and
 lanyards. `BadgeWorld` is mounted once beside `View.Port` in the existing shared
 canvas, independently of any first View. Stable instance slots keep bodies
-separate; changing the Desk course changes its face without replacing its
+separate. Marking a record updates the face without replacing the
 lanyard. Pausing retains the current pose, while initially reduced motion uses
 an upright resting pose. Offscreen bodies stop stepping, and unmounting a badge
 removes its bodies and disposes its textures. No second badge physics engine is

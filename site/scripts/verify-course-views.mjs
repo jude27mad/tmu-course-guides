@@ -65,16 +65,23 @@ page.on('console', (message) => {
   if (message.type() === 'error') console.log('BROWSER', message.text());
 });
 try {
-  await check('compact opening exposes navigation and first assignment in one screen', async () => {
+  await check('one large course pass and its deadline precede navigation and Work', async () => {
     await ready(page);
-    await page.getByRole('navigation', { name: 'Course views' }).waitFor();
-    const box = await page.locator('[data-assignment-link]').first().boundingBox();
-    assert.ok(box && box.y + box.height < 844, JSON.stringify(box));
-    assert.equal(await page.locator('[data-course-badge="cen100"]').count(), 1);
+    const overview = page.locator('[data-course-overview]');
+    const badge = overview.locator('[data-badge-instance="header-cen100"][data-badge-rendered="true"]');
+    await badge.waitFor();
+    assert.equal(await page.locator('[data-course-badge]').count(), 1);
     assert.equal(await page.locator('[data-course-artwork], img[src*="images/courses"]').count(), 0);
-    await page.locator('[data-badge-instance="header-cen100"][data-badge-rendered="true"]').waitFor();
-    await page.screenshot({ path: path.join(report, 'cen100-work-390.png') });
-    return { firstAssignmentBottom: box.y + box.height };
+    assert.equal(await page.getByRole('heading', { level: 1, name: 'Intro to Engineering', exact: true }).count(), 1);
+    const pass = await badge.boundingBox();
+    assert.ok(pass.width >= 260 && pass.height >= 240 && pass.y >= 0 && pass.y + pass.height <= 844, JSON.stringify(pass));
+    const card = await overview.boundingBox();
+    const nav = await page.getByRole('navigation', { name: 'Course views' }).boundingBox();
+    const work = await page.locator('[data-assignment-link]').first().boundingBox();
+    assert.ok(card.y + card.height <= nav.y + 1 && nav.y + nav.height <= work.y, JSON.stringify({ card, nav, work }));
+    await overview.locator('#course-next-link').waitFor();
+    await page.screenshot({ path: path.join(report, 'cen100-overview-390.png') });
+    return { pass, card, nav, work };
   });
   await check('singleton badges retain real bodies when motion pauses and resumes', async () => {
     for (const course of ['mth140', 'mth141']) {
@@ -140,7 +147,7 @@ try {
       assert.match(await quiz.innerText(), /Nov 30–Dec 4 · during your assigned lab/);
     } finally { await desk.close(); }
   });
-  await check('Desk badge follows cross-course Mark done and Undo with slow textures', async () => {
+  await check('Desk ribbon follows the keyboard, cross-course Mark done and Undo', async () => {
     let fixture;
     for (let day = 0; day < 90 && !fixture; day++) {
       const now = new Date(Date.UTC(2026, 8, 1 + day, 16));
@@ -167,12 +174,6 @@ try {
       await desk.clock.setFixedTime(new Date(fixture.now));
       await desk.addInitScript(initial => {
         for (const [key, value] of Object.entries(initial)) localStorage.setItem(key, value);
-        const load = document.fonts.load.bind(document.fonts);
-        document.fonts.load = async (...args) => {
-          const result = await load(...args);
-          if (window.holdBadgeFonts) await window.holdBadgeFonts;
-          return result;
-        };
       }, fixture.initial);
       await desk.goto(url);
       const disclosure = desk.locator('button[data-desk-week-details]');
@@ -180,62 +181,38 @@ try {
       assert.equal(await disclosure.count(), 1);
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
       assert.equal(await desk.locator('[data-desk-deadline]').isVisible(), false);
+      const assertRibbon = async ({ courseId, title }) => {
+        await desk.locator(`[data-front] [data-desk-card="${courseId}"]`).waitFor();
+        const ribbon = desk.locator(`[data-desk-ribbon][data-course-id="${courseId}"]`);
+        const text = await ribbon.locator('.sr-only').textContent();
+        assert.match(text, /next up/i);
+        assert.ok(text.includes(courseId.toUpperCase()) && text.includes(title), 'the static alternative names this course and item');
+        assert.ok((await ribbon.locator('textPath').first().textContent()).includes(title.toUpperCase()), 'the looping text names the front item');
+      };
+      await assertRibbon(fixture.from);
+      const deck = desk.locator('[data-desk-deck] [aria-roledescription="carousel"]');
+      await deck.press('ArrowRight');
+      await desk.waitForFunction(before => document.querySelector('[data-front] [data-desk-card]')?.dataset.deskCard !== before, fixture.from.courseId);
+      const courseId = await desk.locator('[data-front] [data-desk-card]').getAttribute('data-desk-card');
+      await assertRibbon(nextDeadline({ courseId, now: new Date(fixture.now), storage: memoryStorage(fixture.initial) }));
+      await deck.press('ArrowLeft');
+      await assertRibbon(fixture.from);
       await openDeskDetails(desk);
-      assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
-      const badge = desk.locator('[data-badge-instance="desk-next"]');
-      const courseLink = desk.locator('[data-desk-course-link]');
-      const assertCourseLink = async (courseId) => {
+      const assertNext = async ({ courseId, id, title }) => {
+        await desk.locator(`[data-desk-deadline="${id}"]`).waitFor();
+        const courseLink = desk.locator('[data-desk-course-link]');
         assert.equal(await courseLink.count(), 1);
         assert.equal(await courseLink.getAttribute('href'), `${basePath}/${courseId}/`);
         assert.equal(await courseLink.getAttribute('aria-label'), `Open ${courseId.toUpperCase()} course guide`);
-        assert.equal(await courseLink.locator('[data-course-badge]').getAttribute('data-course-badge'), courseId);
+        assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
+        assert.equal(await desk.locator('[data-course-badge]').count(), 0, 'the Desk has no second pass');
+        await assertRibbon({ courseId, title });
       };
-      const captureBadge = async (name) => {
-        await badge.scrollIntoViewIfNeeded();
-        let colors;
-        for (let attempt = 0; attempt < 12; attempt++) {
-          // Scrolling the DOM window and drawing the shared canvas are separate
-          // frames. Require actual printed badge pixels before capturing it.
-          await desk.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-          const png = await badge.screenshot({ path: path.join(report, `${name}-badge.png`) });
-          // The pass is printed on its course's own ground (its record sleeve's), not another guide's.
-          const grounds = passGrounds(await badge.getAttribute('data-course-badge'));
-          colors = await desk.evaluate(measureDeskBadge, { png: png.toString('base64'), ...grounds });
-          if (colors.painted) break;
-          await desk.waitForTimeout(150);
-        }
-        const pose = await badge.evaluate(element => {
-          let fiber = element[Object.keys(element).find(key => key.startsWith('__reactFiber$'))];
-          while (fiber && !fiber.memoizedProps?.value?.register) fiber = fiber.return;
-          const entry = fiber?.memoizedProps.value.getState().entries.find(entry => entry.id === 'desk-next');
-          return { visible: entry?.visible, position: entry?.body.card.current?.translation(), rendered: element.dataset.badgeRendered };
-        });
-        assert.ok(colors.painted, `the badge shows its course's printed ground and dark surround: ${JSON.stringify({ colors, pose })}`);
-        await desk.screenshot({ path: path.join(report, `${name}.png`) });
-      };
-
-      await badge.scrollIntoViewIfNeeded();
-      await badge.locator('[data-badge-fallback]').waitFor({ state: 'hidden' });
-      assert.equal(await badge.getAttribute('data-course-badge'), fixture.from.courseId);
-      await assertCourseLink(fixture.from.courseId);
-      await desk.evaluate(() => { window.holdBadgeFonts = new Promise(resolve => { window.releaseBadgeFonts = resolve; }); });
-      await desk.locator('[aria-labelledby="desk-next-heading"]').getByRole('button', { name: /Mark.*done/i }).click();
-      await desk.waitForFunction(course => document.querySelector('[data-badge-instance="desk-next"]')?.dataset.courseBadge === course, fixture.to.courseId);
-      assert.equal(await badge.count(), 1);
-      assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
-      await assertCourseLink(fixture.to.courseId);
-      await badge.locator('[data-badge-fallback]').waitFor({ state: 'visible' });
-      assert.match(await badge.textContent(), new RegExp(fixture.to.courseId, 'i'));
-      await desk.screenshot({ path: path.join(report, 'desk-next-course-texture-loading.png') });
-      await desk.evaluate(() => { window.releaseBadgeFonts(); window.holdBadgeFonts = null; });
-      await badge.locator('[data-badge-fallback]').waitFor({ state: 'hidden' });
-      await captureBadge('desk-next-course-after-done');
+      await assertNext(fixture.from);
+      await desk.locator('#desk-week-details-panel').getByRole('button', { name: /Mark.*done/i }).click();
+      await assertNext(fixture.to);
       await desk.getByRole('button', { name: 'UNDO', exact: true }).click();
-      await desk.waitForFunction(course => document.querySelector('[data-badge-instance="desk-next"]')?.dataset.courseBadge === course, fixture.from.courseId);
-      await badge.locator('[data-badge-fallback]').waitFor({ state: 'hidden' });
-      assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
-      await captureBadge('desk-next-course-after-undo');
-      await assertCourseLink(fixture.from.courseId);
+      await assertNext(fixture.from);
       const emptyStorage = memoryStorage(fixture.initial);
       const emptyProgress = createProgress(emptyStorage, { events: null });
       for (const course of ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211']) {
@@ -252,12 +229,77 @@ try {
       emptyProgress.dispose?.();
       await desk.clock.setFixedTime(new Date('2099-01-01T12:00:00Z'));
       await desk.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      await desk.locator('[aria-labelledby="desk-next-heading"]').getByText('No upcoming deadlines', { exact: true }).waitFor();
-      assert.equal(await badge.count(), 0);
-      assert.equal(await desk.locator('[class*="about_imageContainer"]').count(), 0);
+      await desk.locator('[data-desk-ribbon] .sr-only').filter({ hasText: /nothing due/i }).waitFor({ state: 'attached' });
+      assert.equal(await disclosure.count(), 0);
+      assert.equal(await desk.locator('[data-course-badge], [data-desk-deadline]').count(), 0);
       await desk.screenshot({ path: path.join(report, 'desk-no-upcoming.png') });
     } finally { await deskContext.close(); }
     return { from: fixture.from.courseId, to: fixture.to.courseId, date: fixture.now };
+  });
+  await check('course pass shows the next date through slow textures, Mark done and Undo', async () => {
+    const guide = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    try {
+      guide.on('pageerror', error => errors.push(error.message));
+      await guide.clock.setFixedTime(new Date('2026-10-23T16:00:00Z'));
+      await guide.addInitScript(() => {
+        const hold = new Promise(resolve => { window.releaseBadgeFonts = resolve; });
+        const load = document.fonts.load.bind(document.fonts);
+        document.fonts.load = async (...args) => {
+          const result = await load(...args);
+          // loadBadgeFonts uses this print sample for every guide.
+          if (args[1] === 'CEN100') await hold;
+          return result;
+        };
+      });
+      await ready(guide, 'mth140/');
+      const overview = guide.locator('[data-course-overview]');
+      const badge = overview.locator('[data-badge-instance="header-mth140"]');
+      const fallback = badge.locator('[data-badge-fallback]');
+      await guide.waitForFunction(() => {
+        const card = document.querySelector('[data-badge-fallback]');
+        return card && getComputedStyle(card).visibility === 'visible' && getComputedStyle(card).opacity === '1';
+      }, null, { timeout: 15000 });
+      assert.match(await fallback.textContent(), /MTH140.*Calculus I.*Fri Oct 23/);
+      await guide.screenshot({ path: path.join(report, 'course-pass-texture-loading.png') });
+      await guide.evaluate(() => window.releaseBadgeFonts());
+      await badge.locator('[data-badge-fallback]').waitFor({ state: 'hidden' });
+      const captureBadge = async (name) => {
+        await badge.scrollIntoViewIfNeeded();
+        let colors;
+        for (let attempt = 0; attempt < 12; attempt++) {
+          // Scrolling the DOM window and drawing the shared canvas are separate
+          // frames. Require actual printed badge pixels before capturing it.
+          await guide.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          const png = await badge.screenshot({ path: path.join(report, `${name}-badge.png`) });
+          // The pass is printed on its course's own ground (its record sleeve's), not another guide's.
+          const grounds = passGrounds(await badge.getAttribute('data-course-badge'));
+          colors = await guide.evaluate(measureDeskBadge, { png: png.toString('base64'), ...grounds });
+          if (colors.painted) break;
+          await guide.waitForTimeout(150);
+        }
+        const pose = await badge.evaluate(element => {
+          let fiber = element[Object.keys(element).find(key => key.startsWith('__reactFiber$'))];
+          while (fiber && !fiber.memoizedProps?.value?.register) fiber = fiber.return;
+          const entry = fiber?.memoizedProps.value.getState().entries.find(entry => entry.element === element);
+          return { visible: entry?.visible, position: entry?.body.card.current?.translation(), rendered: element.dataset.badgeRendered };
+        });
+        assert.ok(colors.painted, `the badge shows its course's printed ground and dark surround: ${JSON.stringify({ colors, pose })}`);
+        await guide.screenshot({ path: path.join(report, `${name}.png`) });
+      };
+      const assertNext = async (anchor, date, completed) => {
+        await overview.locator(`#course-next-link[href$="#${anchor}"]`).waitFor();
+        assert.ok((await fallback.textContent()).includes(date), 'the pass and next item agree');
+        assert.equal(await overview.locator('progress').evaluate(node => node.value), completed);
+        assert.equal(await guide.locator('[data-course-badge]').count(), 1);
+      };
+      await assertNext('assessment-midterm', 'Fri Oct 23', 0);
+      await overview.locator('[data-course-mark]').click();
+      await assertNext('assessment-quiz-3', 'Nov 9–13', 1);
+      await captureBadge('course-pass-after-done');
+      await overview.locator('[data-course-undo]').click();
+      await assertNext('assessment-midterm', 'Fri Oct 23', 0);
+      await captureBadge('course-pass-after-undo');
+    } finally { await guide.close(); }
   });
   await check('assignment is a single detail, Back restores filter', async () => {
     await page.getByRole('button', { name: /^All \(/ }).click();
@@ -343,7 +385,7 @@ try {
     await ready(page, 'cen100/#assignment-m2');
     await page.locator('#course-view-assignment-m2[data-assignment-detail]').waitFor();
     // The header's Next deadline link opens a second detail from the first.
-    await page.locator('[class*="workspace_summary"] a').first().click();
+    await page.locator('#course-next-link').click();
     await page.waitForFunction(() => document.querySelector('[data-assignment-detail]') && !document.getElementById('course-view-assignment-m2'));
     const back = page.getByRole('button', { name: /Back to Work/ }).first();
     await back.click();
@@ -770,8 +812,8 @@ try {
       await page.locator('[data-badge-instance="header-mth141"][data-badge-rendered="true"]').waitFor();
       const overflow = await page.evaluate(() => document.querySelector('main').scrollWidth > innerWidth + 1);
       assert.equal(overflow, false);
-      const box = await page.locator('[data-assignment-link]').first().boundingBox();
-      assert.ok(box.y < 900, JSON.stringify(box));
+      const box = await page.locator('[data-course-overview] [data-course-badge]').boundingBox();
+      assert.ok(box.width >= 230 && box.height >= 230 && box.y >= 0 && box.y + box.height <= 900, JSON.stringify(box));
       await page.screenshot({ path: path.join(report, `mth141-work-${width}.png`) });
       await page.locator('[data-assignment-link]').first().click();
       await page.locator('[data-assignment-detail] .p-l').first().waitFor();

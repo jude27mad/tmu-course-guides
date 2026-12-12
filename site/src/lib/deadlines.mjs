@@ -570,6 +570,20 @@ function deskSnapshotNow({ now, storage } = {}) {
   });
 }
 
+// The deck and guide show the same next item. A final without a date (notably CEN100)
+// can be absent from the scheduler. Keep it visible until recorded, without assigning
+// it a date or changing what qualifies for the seven-day agenda.
+export function guideOverview(items, scheduled) {
+  // Count the same records that Work lets you check, including undated CEN100 items.
+  const records = items.filter((item) => item.markable);
+  const completed = records.filter((item) => item.done).length;
+  const total = records.length;
+  return {
+    next: scheduled || records.find((item) => item.kind === 'final' && item.precision === 'pending' && !item.done) || null,
+    progress: { completed, total, ratio: total ? completed / total : 0 },
+  };
+}
+
 /** The selected courses' next target and open work from today through the sixth following Toronto date. */
 function deskAgendaNow(courses, { courseIds = COURSE_IDS, now, storage } = {}) {
   const ms = toMs(now);
@@ -578,7 +592,7 @@ function deskAgendaNow(courses, { courseIds = COURSE_IDS, now, storage } = {}) {
   const selected = courses.filter(({ course }) => courseIds.includes(course.id));
   const winner = overall(selected.map(({ target }) => target), ms);
   const next = selected.find(({ target }) => target === winner)?.next ?? null;
-  const open = selected.flatMap(({ course }) => deadlines(course.id, { now: ms, storage })).filter((item) => !item.done);
+  const open = selected.flatMap(({ course, items }) => items ?? deadlines(course.id, { now: ms, storage })).filter((item) => !item.done);
   const weekItems = open.filter((item) => {
     // passed respects the end of an active quiz/lab window and the end time of a live test.
     const start = item.target.windowStart || item.date || item.week;

@@ -3,10 +3,11 @@
  * Adapted from React Bits' Text Loop, src/content/TextAnimations/TextLoop/TextLoop.jsx at
  * a30a9da9b40a91c5672fc8cd77785719e8e5b1e6. Copyright (c) 2026 David Haz. MIT + Commons Clause;
  * see public/licenses/React-Bits-TextLoop.txt.
- * The site's changes: a CSS module; Pause motion (still) holds it; hidden from assistive technology, since it repeats the course names the deck already gives.
+ * The site's changes: a CSS module; Pause motion (still) holds it; the Desk's reminders start at a readable inset and loop at their natural width on a fixed wave; assistive technology gets a single, static copy.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gsap } from 'gsap';
+import Tempus from '@darkroom.engineering/tempus';
 
 import styles from '@src/components/deskSheet/textLoop.module.scss';
 
@@ -117,6 +118,7 @@ const TextLoop = ({
   text = 'React ✦ Bits',
   shape = 'wave',
   path,
+  startInset,
   speed = 90,
   direction = 'forward',
   separator = '✦',
@@ -208,7 +210,9 @@ const TextLoop = ({
       let crossLength = 0;
       try {
         length = pathEl.getTotalLength();
-        unitWidth = measureEl.getComputedTextLength();
+        // WebKit omits letter spacing from getComputedTextLength(). The uncurved
+        // probe's bounding box includes it, keeping the loop's seam clear on iOS.
+        unitWidth = measureEl.getBBox().width;
         crossLength = crossPathRef.current ? crossPathRef.current.getTotalLength() : 0;
       } catch {
         return;
@@ -216,9 +220,21 @@ const TextLoop = ({
       if (!length) return;
 
       const repsFor = total => (unitWidth > 0 ? Math.max(1, Math.round(total / unitWidth)) : 1);
-      const next = { length, reps: repsFor(length), crossLength, crossReps: repsFor(crossLength) };
+      // One of the six equal wave segments sits to the left of the viewport. Start each
+      // reminder just inside that edge, including when paused. Loop at a whole number of
+      // natural text widths so a new title never stretches the letters or reshapes the wave.
+      const anchored = startInset != null && !custom && !cross && shape === 'wave' && unitWidth > 0;
+      const reps = anchored ? Math.ceil(length / unitWidth) : repsFor(length);
+      const next = {
+        length: anchored ? reps * unitWidth : length,
+        start: anchored ? length / 6 + startInset : null,
+        reps,
+        crossLength,
+        crossReps: repsFor(crossLength)
+      };
       setMetrics(prev =>
         prev.length === next.length &&
+        prev.start === next.start &&
         prev.reps === next.reps &&
         prev.crossLength === next.crossLength &&
         prev.crossReps === next.crossReps
@@ -228,14 +244,19 @@ const TextLoop = ({
     };
 
     measure();
+    // An SVG can report its previous text width while a resize changes the viewBox scale.
+    // Read again when the new glyph bounds settle, without watching each animation frame.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(measureEl);
     if (typeof document !== 'undefined' && document.fonts?.ready) {
       document.fonts.ready.then(measure).catch(() => {});
     }
 
     return () => {
       cancelled = true;
+      observer?.disconnect();
     };
-  }, [d, crossD, unit, fontSize, fontWeight, letterSpacing]);
+  }, [d, crossD, unit, fontSize, fontWeight, letterSpacing, startInset, custom, cross, shape]);
 
   useIsomorphicLayoutEffect(() => {
     const { length, crossLength } = metrics;
@@ -249,7 +270,7 @@ const TextLoop = ({
     const crossTail = crossTailRef.current;
     const crossPaths = cross && crossHead && crossTail && crossLength > 0 ? [crossHead, crossTail] : null;
 
-    let travel = progressRef.current * length;
+    let travel = metrics.start ?? progressRef.current * length;
     const apply = () => {
       const offset = wrap(travel, length);
       progressRef.current = offset / length;
@@ -306,15 +327,17 @@ const TextLoop = ({
       apply();
     };
 
+    // _app drives GSAP via Tempus. A lone GSAP ticker listener can fall asleep
+    // between card changes, so use the same frame clock as the rest of the page.
     const start = () => {
       if (running || reduced) return;
       running = true;
-      gsap.ticker.add(tick);
+      Tempus.add(tick);
     };
     const stop = () => {
       if (!running) return;
       running = false;
-      gsap.ticker.remove(tick);
+      Tempus.remove(tick);
     };
 
     const glide = hovered =>
@@ -435,6 +458,7 @@ const TextLoop = ({
     };
   }, [
     metrics,
+    unit,
     speed,
     direction,
     pauseOnHover,
@@ -451,7 +475,7 @@ const TextLoop = ({
 
   const loopText = unit.repeat(metrics.reps);
   const crossText = unit.repeat(metrics.crossReps);
-  const fitLength = metrics.length || undefined;
+  const fitLength = metrics.start == null ? metrics.length || undefined : undefined;
   const crossFit = metrics.crossLength || undefined;
   const paint = (ink, opacity) =>
     outline

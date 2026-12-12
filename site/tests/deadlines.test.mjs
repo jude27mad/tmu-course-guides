@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deadlines, deadlineItem, nextDeadline, countdown, deskSnapshot, deskAgenda, groupDeskWeek, buckets, weeklyChecklist, createProgress, assignmentList } from '../src/lib/index.js';
+import { deadlines, deadlineItem, nextDeadline, countdown, deskSnapshot, guideOverview, deskAgenda, groupDeskWeek, buckets, weeklyChecklist, createProgress, assignmentList } from '../src/lib/index.js';
 import { oldModule, oldCall, memoryStorage, toronto, termClocks } from './helpers.mjs';
 
 const OLD_TARGETS = await oldModule('night/targets.mjs');
@@ -27,6 +27,35 @@ const cen = (now, section = 0, completed = {}) => nextDeadline({ now, courseId: 
 const math = (course, now, section = 0, completed = {}) => nextDeadline({ now, courseId: course, storage: mathStore(course, section, completed) });
 
 const agenda = (now, courseIds, storage = null) => deskAgenda(deskSnapshot({ now, storage }), { now, courseIds, storage });
+
+test('the front card and guide agree on undated finals, completion and Undo without adding a weekly date', () => {
+  const now = toronto('2026-12-12', '12:00');
+  const storage = memoryStorage();
+  const progress = createProgress(storage, { events: null });
+  const options = { now, storage };
+  const guides = () => deskSnapshot(options).map((entry) => {
+    const items = deadlines(entry.course.id, options);
+    const overview = guideOverview(items, entry.next);
+    assert.deepEqual(overview, guideOverview(items, nextDeadline({ ...options, courseId: entry.course.id })));
+    return { ...entry, ...overview };
+  });
+  for (const { course, next } of guides()) {
+    assert.equal(next.courseId, course.id);
+    assert.equal(next.kind, 'final');
+    assert.equal(next.precision, 'pending');
+    assert.equal(next.due, null);
+    progress.markDone(course.id, next.id);
+    const current = () => guides().find((row) => row.course.id === course.id);
+    assert.equal(current().next, null);
+    assert.equal(current().progress.completed, 1);
+    progress.undo();
+    assert.equal(current().next.id, next.id);
+    assert.equal(current().progress.completed, 0);
+  }
+  assert.deepEqual(deskAgenda(guides(), options).weekItems, []);
+  const scheduled = cen(NOON_OCT12);
+  assert.equal(guideOverview(deadlines('cen100', { now: NOON_OCT12 }), scheduled).next, scheduled);
+});
 
 test('the weekly list groups Toronto days and shared times without assigning times to day-only events', () => {
   const now = at('2026-12-02T04:59:00Z'); // Dec 1 in Toronto

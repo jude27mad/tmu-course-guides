@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-12-course-next-up",
+  "date": "December 12, 2026",
+  "title": "Next up follows the front card",
+  "text": "The blue ribbon on the Desk shows what’s next for the course at the front. Open the guide to see the full pass, deadline details and your progress together. Tap the assignment name to see requirements or mark it done from the card.",
+  "items": []
+ },
+ {
   "id": "2026-12-10-desk-heading-stays-put",
   "date": "December 10, 2026",
   "title": "The Desk's heading stays put",

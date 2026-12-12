@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
-import { measureDeskBadge, openDeskDetails, passGrounds } from './desk-details.mjs';
+import { measureDeskBadge, passGrounds } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, webkit, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -466,9 +466,8 @@ try {
   try {
     await check(safari, devices['iPhone 13'], 'iphone-badge-first-return-frame', async (page) => {
       await observeCanvasStores(page);
-      await page.goto(base);
+      await page.goto(base + 'mth140/');
       await ready(page);
-      await openDeskDetails(page);
       await page.locator('[data-course-badge]').first().scrollIntoViewIfNeeded();
       await page.locator('[data-badge-rendered="true"]').first().waitFor();
       const evidence = await page.evaluate(async () => {
@@ -834,10 +833,9 @@ try {
       });
       if (label === 'iphone' || label === 'desktop') await check(browser, options, `${label}-badge-rapid-scroll`, async (page) => {
         const routes = [];
-        for (const route of ['', 'cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/']) {
+        for (const route of ['cen100/', 'mth140/', 'mth141/', 'chy102/', 'pcs211/']) {
           await page.goto(base + route);
           await ready(page);
-          if (!route) await openDeskDetails(page);
           const badge = page.locator('[data-course-badge]').first();
           await badge.scrollIntoViewIfNeeded();
           await page.locator('[data-course-badge][data-badge-rendered="true"]').first().waitFor();
@@ -878,7 +876,7 @@ try {
           assert.ok(samples.some(sample => !sample.visible) && samples.some(sample => sample.visible), 'the stress scroll crosses the visibility boundary');
           const span = Math.max(...samples.map(sample => sample.x)) - Math.min(...samples.map(sample => sample.x));
           assert.ok(span > 0.01, `the badge responds to the original scroll force: ${span}`);
-          const name = `${label}-${route.replaceAll('/', '') || 'desk'}-rapid-scroll`;
+          const name = `${label}-${route.replaceAll('/', '')}-rapid-scroll`;
           await writeFile(path.join(report, `${name}.json`), JSON.stringify(samples));
           // These deliberate instant full-screen jumps can inject enough of
           // Giats's uncapped force to stretch Rapier's soft rope constraints.
@@ -898,7 +896,7 @@ try {
           }, null, { timeout: 15000 });
           await assertPageWidth(page);
           await page.screenshot({ path: path.join(report, `${name}.png`) });
-          if (!route) {
+          if (route === 'mth140/') {
             // Model a delayed visibility observer after re-entry. Keeping the
             // observer behind must not blank the already mounted View. The
             // regression was visible in the rapid-scroll recording even though

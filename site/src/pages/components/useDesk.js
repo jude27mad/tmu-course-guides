@@ -1,4 +1,4 @@
-import { COURSE_IDS, deskAgenda, deskSnapshot } from '@src/lib';
+import { COURSE_IDS, deskAgenda, deskSnapshot, deadlines, guideOverview } from '@src/lib';
 import { useNow, useProgress } from '@src/lib/react';
 
 import { useMemo } from 'react';
@@ -16,7 +16,10 @@ export default function useDesk(selectedCourseIds = COURSE_IDS) {
     if (!now) return { ready: false, now: null, courses: [], next: undefined, alsoDue: [], weekItems: [], progress };
     let courses = [];
     try {
-      courses = deskSnapshot({ now }) || [];
+      courses = deskSnapshot({ now }).map((entry) => {
+        const items = deadlines(entry.course.id, { now });
+        return { ...entry, items, ...guideOverview(items, entry.next) };
+      });
     } catch (error) {
       courses = [];
     }

@@ -316,19 +316,18 @@ async function checkBrowser(site) {
     await shot('01-desk-top');
     await openDeskDetails(page);
     for (const [name, selector, offset] of [
-      ['02-desk-next-up', '[class*="about_container"]', -70],
-      ['03-desk-course-badge', '[class*="about_imageContainer"]', -70],
+      ['02-desk-next-up', '[data-desk-ribbon]', -70],
+      ['03-desk-week-details', '[data-desk-deadline]', -70],
     ]) {
       await scrollTo(selector, offset);
       await shot(name);
     }
     await check('Desk: the MENU pill is ink on the light page', menuOnLight);
-    await check('Desk: MENU does not cover the badge window', () => menuLeavesContent('[class*="about_imageContainer"]'));
+    await check('Desk: MENU does not cover weekly details', () => menuLeavesContent('[data-desk-deadline]'));
     await check('Desk: the MENU pill is ink again back on the light page', menuOnLight);
     await check('Desk: no duplicated course directories or photographs', async () => {
-      // The Desk's own pass (its next course, checked just below) is the only pass on it.
-      assert.equal(await page.locator('[data-courses-stage], [data-courses-list], [data-course-badge]:not([data-badge-instance="desk-next"]), [data-course-artwork]').count(), 0);
-      assert.ok(await page.locator('[data-badge-instance="desk-next"]').count() <= 1);
+      assert.equal(await page.locator('[data-courses-stage], [data-courses-list], [data-course-badge], [data-course-artwork]').count(), 0);
+      assert.equal(await page.locator('main [data-desk-ribbon]').count(), 1);
       assert.ok(await page.getByRole('link', { name: 'ALL COURSES', exact: true }).count());
     });
     await check('Desk: secondary and primary pills', async () => {
@@ -389,17 +388,19 @@ async function checkBrowser(site) {
       await visit(path);
       await shot(name);
       await check(`/${path}: the next-deadline card and its link`, async () => {
+        assert.equal(await page.locator('main [data-course-badge]').count(), 1);
+        assert.equal(await page.locator(`[data-course-overview] [data-course-badge="${path.slice(0, -1)}"]`).count(), 1);
         const summary = await page.evaluate(() => {
-          const card = document.querySelector('[class*="workspace_summary"]');
+          const card = document.querySelector('[data-course-overview] [class*="workspace_summary"]');
           if (!card) return null;
           const style = getComputedStyle(card);
-          const link = card.querySelector('a');
+          const link = card.querySelector('#course-next-link');
           return { background: style.backgroundColor, shadow: style.boxShadow, radius: style.borderRadius, color: style.color, link: link ? getComputedStyle(link).color : null };
         });
         assert.ok(summary, 'the next-deadline card');
         assert.equal(summary.background, CARD);
         assert.ok(summary.shadow.includes(BORDER), summary.shadow);
-        if (summary.link) assert.equal(summary.link, ACCENT, 'the next-deadline link');
+        assert.equal(summary.link, ACCENT, 'the next-deadline link');
         summaries.push(summary);
       });
       await check(`/${path}: the MENU pill is ink on the light page`, menuOnLight);

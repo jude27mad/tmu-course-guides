@@ -37,10 +37,9 @@ const PASSES = {
 };
 const faceOf = ({ background, color, smallColor, accent, art, onAccent }) => ({ background, color, smallColor, accent, art, onAccent });
 
-// How large a printed line is on screen. The pass is shown largest as the Desk's HTML card on a desktop (about 251 CSS
-// px wide: 85% of its 416 px window's height, at 512:720; the 3D card there is 150), and in a guide's header on a
-// desktop its 3D card is about 69 px wide (40 on a phone). WCAG's large text is 24 px, or 18.66 px at bold (700).
-const CARD_PX = { largest: 251, header: 69 };
+// The smallest phone window is 276px high (the 3D pass is about 100px wide).
+// Keep the type checks for a 251px print too, as used by the static fallback.
+const CARD_PX = { largest: 251, header: 99 };
 const isLarge = (line, cardPx) => {
   const px = (line.size * cardPx) / CARD_WIDTH;
   return px >= 24 || (line.weight >= 700 && px >= 18.66);
@@ -191,16 +190,14 @@ test("the pass's type reads in every course colour, in light mode and dark", () 
     assert.deepEqual(badgeLook(code, { dark: true }), { ...badgeLook(code), rim: TOKENS.mutedOnDark }, `${code}: dark mode keeps the card's colours`);
   }
   assert.deepEqual(PASS_CONTRAST, { small: 4.5, large: 3, art: 3 });
-  // In a guide's header the code is small text too (about 15 px on a desktop, 9 on a phone), beside the page's own code
-  // and heading. The one line there short of 4.5:1 is MTH141's cream code (3.53:1 on vermilion), kept as its sleeve
-  // prints it; a course that adds another must be looked at again.
+  // Even the narrowest guide now prints the code large enough for the large-type threshold.
   const shortInHeader = COURSES.flatMap((course) => {
     const look = lookFor(course);
     return printLines(look)
       .filter((line) => !isLarge(line, CARD_PX.header) && contrast(line.ink, line.y > FOOTER_Y ? look.accent : look.background) < PASS_CONTRAST.small)
       .map((line) => `${course.code}: ${line.text} ${contrast(line.ink, look.background).toFixed(2)}:1`);
   });
-  assert.deepEqual(shortInHeader, ['MTH141: MTH141 3.53:1']);
+  assert.deepEqual(shortInHeader, []);
   // The drawing departs from the sleeve's second ink only where that would not show, and then takes the sleeve's type.
   assert.deepEqual(
     COURSES.filter(({ code }) => badgeLook(code).art !== COURSE_INKS[code].second).map(({ code }) => [code, badgeLook(code).art]),
