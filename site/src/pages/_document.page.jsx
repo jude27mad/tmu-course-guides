@@ -28,15 +28,14 @@ const FAVICON =
 // loader reveals it" styles apply only with JS) and applies the motion setting
 // early (prefers-reduced-motion or the saved 'guide-motion-paused' = 'true').
 // Select Safari's document layout before first paint so its edge artwork,
-// grain and toolbar blending are active immediately. This selects layout only:
-// _app keeps Giats's syncTouch input enabled in either scroll container.
+// grain and toolbar blending are active immediately. On other touch screens,
+// including hybrid laptops, let the browser pan the contained main element.
 // Failsafe: if one of the page's own start-up scripts fails to load, or the app has not started
 // (Loader marks data-hydrated) after 20 s, drop `js` so the readable no-JavaScript layout shows instead
 // of an endless curtain. data-failsafe tells Loader to reveal without the curtain if the app arrives late.
-// A trial of the browser-scrolled page (app.module.scss) is opt-in by link: ?scroll=fast turns it on and
-// remembers it in this browser ('guide-scroll-trial'), ?scroll=classic turns it off. Nothing changes for
-// anyone else.
-const BOOT = `(function(d){const r=d.documentElement;r.classList.add('js');const f=function(){if(!r.hasAttribute('data-hydrated')){r.classList.remove('js');r.setAttribute('data-failsafe','');}};try{addEventListener('error',function(e){const t=e.target,s=t&&t.tagName==='SCRIPT'?t.src:'';if(s.indexOf('/_next/static/')>-1&&(s.indexOf('/chunks/pages/')>-1||/chunks.(framework|main|webpack|polyfills)-|_(build|ssg)Manifest/.test(s)))f();},true);setTimeout(f,20000);}catch(e){}r.dataset.scrollMode=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'document':'contained';try{const q=new URLSearchParams(location.search).get('motion'),p=localStorage.getItem('guide-motion-paused')==='true',m=!!window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;if(q==='off'||p||(m&&q!=='full'))r.setAttribute('data-motion','off');}catch(e){}try{const t=new URLSearchParams(location.search).get('scroll'),k='guide-scroll-trial';let on=t==='fast';try{if(on)localStorage.setItem(k,'fast');else if(t==='classic')localStorage.removeItem(k);else on=localStorage.getItem(k)==='fast';}catch(e){}if(on&&r.dataset.scrollMode==='contained')r.setAttribute('data-scroll-trial','fast');}catch(e){}})(document);`;
+// Mouse-only desktops can still opt into a scrollable main with ?scroll=fast.
+// ?scroll=classic clears that preference without disabling touch scrolling.
+const BOOT = `(function(d){const r=d.documentElement;r.classList.add('js');const f=function(){if(!r.hasAttribute('data-hydrated')){r.classList.remove('js');r.setAttribute('data-failsafe','');}};try{addEventListener('error',function(e){const t=e.target,s=t&&t.tagName==='SCRIPT'?t.src:'';if(s.indexOf('/_next/static/')>-1&&(s.indexOf('/chunks/pages/')>-1||/chunks.(framework|main|webpack|polyfills)-|_(build|ssg)Manifest/.test(s)))f();},true);setTimeout(f,20000);}catch(e){}r.dataset.scrollMode=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'document':'contained';if(r.dataset.scrollMode==='contained'&&navigator.maxTouchPoints>0)r.setAttribute('data-touch-scroll','');try{const q=new URLSearchParams(location.search).get('motion'),p=localStorage.getItem('guide-motion-paused')==='true',m=!!window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;if(q==='off'||p||(m&&q!=='full'))r.setAttribute('data-motion','off');}catch(e){}try{const t=new URLSearchParams(location.search).get('scroll'),k='guide-scroll-trial';let on=t==='fast';try{if(on)localStorage.setItem(k,'fast');else if(t==='classic')localStorage.removeItem(k);else on=localStorage.getItem(k)==='fast';}catch(e){}if(on&&r.dataset.scrollMode==='contained')r.setAttribute('data-scroll-trial','fast');}catch(e){}})(document);`;
 
 // The offline copy (public/sw.js): registered after the page has loaded, in published builds only, so
 // it never competes with a first visit. Browser checks run without it (navigator.webdriver) so request

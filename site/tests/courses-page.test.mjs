@@ -17,11 +17,10 @@ import {
   sleeveImage,
   sleeveImages,
 } from '../src/components/courseSphere/sleeves.mjs';
-import { FLUID_HUSH, claimCanvasTouches, claimSphereTouch, hushFluidOver, isSphereTouch, watchTurns } from '../src/components/courseSphere/sphereTouch.mjs';
+import { FLUID_HUSH, hushFluidOver, watchTurns } from '../src/components/courseSphere/sphereTouch.mjs';
 import { RETRY_MS, watchSphereContext } from '../src/components/courseSphere/sphereContext.mjs';
 import { SEPARATOR, TO_COME_LINE, dueWords, guideLine, needsPrint, nextDate, sphereItems } from '../src/pages/components/courses/sphereItems.mjs';
 import { NO_DEADLINES, kickerFor } from '../src/pages/components/courses/kicker.mjs';
-import { createTouchScrollFilter } from '../src/utils/touch-scroll.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
@@ -547,49 +546,12 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
   assert.match(await read('../src/lib/palette.mjs'), /ink: '#18181B'/, "the menu's background is the stage's ink");
 });
 
-test('every touch that starts on the sphere is claimed on its way down, before the page scroll reads it', async () => {
-  const listeners = [];
-  const node = {
-    addEventListener: (type, listener, options) => listeners.push({ type, listener, options }),
-    removeEventListener: (type, listener, options) => {
-      const index = listeners.findIndex((each) => each.type === type && each.listener === listener && each.options.capture === options.capture);
-      if (index >= 0) listeners.splice(index, 1);
-    },
-  };
-  const stop = claimCanvasTouches(node);
-  assert.deepEqual(
-    listeners.map(({ type }) => type),
-    ['touchstart', 'touchmove', 'touchend', 'touchcancel'],
-  );
-  assert.ok(
-    listeners.every(({ options }) => options.capture === true && options.passive === true),
-    'the capture phase, and scrolling is never held up',
-  );
-  const fire = (type, target) => {
-    const event = { type, target, touches: type === 'touchend' ? [] : [{}] };
-    listeners.filter((each) => each.type === type).forEach(({ listener }) => listener(event));
-    return event;
-  };
-  const canvas = { closest: (selector) => (selector === 'canvas' ? canvas : null) };
-  const button = { closest: () => null };
-  const stroke = ['touchstart', 'touchmove', 'touchmove', 'touchend'].map((type) => fire(type, canvas));
-  assert.ok(stroke.every(isSphereTouch), 'the whole stroke on the canvas');
-  assert.equal(isSphereTouch(fire('touchstart', button)), false, "a tap on the menu's button is not");
-  assert.equal(isSphereTouch(fire('touchmove', {})), false, 'nor a touch on text');
-  // The page scroll (Lenis's filter) leaves a claimed touch alone, and no other.
-  const filter = createTouchScrollFilter();
-  assert.equal(filter({ event: stroke[0] }), false);
-  assert.equal(filter({ event: stroke[1] }), false, 'a turn does not scroll the page');
-  assert.equal(filter({ event: stroke[3] }), false, 'the release of a turn starts no scroll inertia');
-  const scroll = { type: 'touchmove', touches: [{}] };
-  assert.equal(filter({ event: scroll }), true);
-  claimSphereTouch(scroll);
-  assert.equal(filter({ event: scroll }), false);
-  assert.equal(filter({ event: { type: 'wheel' } }), true);
-  stop();
-  assert.equal(listeners.length, 0);
-  assert.match(await read('../src/utils/touch-scroll.mjs'), /!isGameTouch\(event\) && !isBadgeTouch\(event\) && !isSphereTouch\(event\)/);
-  assert.match(await read('../src/pages/components/courses/CourseSphere.jsx'), /const stops = \[\s*claimCanvasTouches\(node\),/);
+test('only the sphere canvas claims every drag direction, leaving the surrounding page scrollable', async () => {
+  const css = await read('../src/components/courseSphere/InfiniteMenu.css');
+  assert.match(css, /\.infinite-menu__canvas\s*\{[^}]*touch-action:\s*none;/);
+  assert.equal(css.match(/touch-action:\s*none;/g)?.length, 1);
+  const stage = await read('../src/pages/components/courses/styles/courseSphere.module.scss');
+  assert.doesNotMatch(stage, /touch-action:\s*none/);
 });
 
 // A node that keeps its listeners, for the watchers below.

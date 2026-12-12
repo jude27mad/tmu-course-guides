@@ -323,7 +323,7 @@ function Layout({ children, layoutRef, mainRef, router }) {
               autoAlpha: 1,
               display: 'block', // restore only during route transition
             });
-            gsap.set(header, { left: 0, top: 0, scale: 1 });
+            gsap.set(header, { x: 0, y: 0, scale: 1 });
           },
           overwrite: true,
         },
@@ -388,7 +388,7 @@ function Layout({ children, layoutRef, mainRef, router }) {
       gsap.set('#loader', { autoAlpha: 0, display: 'none' });
       gsap.set(layoutRef.current, { height: '100%', opacity: 1 });
       gsap.set(main, { x: 0, y: 0, scale: 1, borderRadius: 0, border: 'none', height: 'auto', pointerEvents: 'auto', opacity: 1 });
-      gsap.set(header, { autoAlpha: 1, left: 0, top: 0, scale: 1 });
+      gsap.set(header, { autoAlpha: 1, x: 0, y: 0, scale: 1 });
       run.anims = exitAnims;
       finishEnter();
       return;
@@ -436,7 +436,7 @@ function Layout({ children, layoutRef, mainRef, router }) {
     gsap.set(main, { clearProps: 'transform,transformOrigin,left,border,borderRadius', opacity: 1, pointerEvents: 'auto', willChange: 'opacity, transform' });
     markPageShrunk(false);
     gsap.set(paper, { display: 'block', autoAlpha: 1 });
-    if (!run.steady) gsap.set(header, { left: 0, top: 0, scale: 1, autoAlpha: 1 });
+    if (!run.steady) gsap.set(header, { x: 0, y: 0, scale: 1, autoAlpha: 1 });
     const anims = fading.map((el) => el.animate({ opacity: [0, 1] }, { duration: fade.in, easing: EASE.out, fill: 'both' }));
     if (fade.rise) anims.push(main.animate({ transform: [`translateY(${fade.rise}px)`, 'none'] }, { duration: fade.in, easing: EASE.rise, fill: 'both' }));
     anims.push(paper.animate({ opacity: [1, 0] }, { delay: fade.clear, duration: fade.in - fade.clear - 20, easing: EASE.inOut, fill: 'both' }));

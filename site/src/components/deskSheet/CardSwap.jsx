@@ -486,6 +486,13 @@ const CardSwap = forwardRef(
         const dy = (event.clientY - drag.startY) / state.scale;
         if (!drag.active) {
           if (Math.hypot(dx, dy) < 5) return;
+          // Let a vertical swipe move the page without tugging the card
+          // during the frame before the browser sends pointercancel.
+          if (event.pointerType === 'touch' && Math.abs(dy) >= Math.abs(dx)) {
+            state.drag = null;
+            schedule();
+            return;
+          }
           drag.active = true;
           state.dragged = true;
           const card = deck[drag.index];

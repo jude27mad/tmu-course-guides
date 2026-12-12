@@ -449,12 +449,12 @@ test('colours written from scripts follow the stylesheet in both schemes', async
   assert.doesNotMatch(calendar, /TOKENS\./);
   assert.match(calendar, /lightColors: \{ main: 'var\(--accent\)', container: 'var\(--card\)', onContainer: 'var\(--text\)' \}/);
   assert.doesNotMatch(calendar, /isDark\s*:/);
-  // The shrunk page's edge; behind a panel on a phone the page dims to 5%, where only the paper's light edge shows.
+  // Menu and Search only draw the page border in light mode. A desktop route
+  // transition keeps its own edge in both schemes.
   const shell = await read('../src/components/dom/navbar/panelShell.js');
-  assert.match(shell, /border: `2px solid \$\{pageEdgeColor\(isMobile\)\}`/);
+  assert.match(shell, /if \(!prefersDark\(\)\) tl\.to\(main, \{ border: `2px solid \$\{pageEdgeColor\(\)\}`/);
   assert.match(await read('../src/components/dom/Layout.jsx'), /border: `2px solid \$\{pageEdgeColor\(\)\}`/);
   for (const path of ['../src/components/dom/navbar/panelShell.js', '../src/components/dom/Layout.jsx']) assert.doesNotMatch(await read(path), /TOKENS\.page/, path);
-  assert.equal(pageEdgeColor(true), TOKENS.page);
   // Light mode dims the shrunk page to 30%; dark mode keeps it an opaque ink card on wide screens.
   assert.match(shell, /const shrunkPageOpacity = \(\) => \(prefersDark\(\) \? 1 : 0\.3\);/);
   assert.match(shell, /tl\.to\(layout, \{ opacity: isMobile \? 0\.05 : shrunkPageOpacity\(\) \}, 0\);/);

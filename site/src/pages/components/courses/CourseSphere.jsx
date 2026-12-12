@@ -1,6 +1,6 @@
 /* eslint-disable import/extensions */
 import { COURSES, DEGREE_COURSES } from '@src/lib';
-import { claimCanvasTouches, hushFluidOver, watchTurns } from '@src/components/courseSphere/sphereTouch.mjs';
+import { hushFluidOver, watchTurns } from '@src/components/courseSphere/sphereTouch.mjs';
 import { SLEEVE_FONT_FILES, degreeSleeves, loadSleeveFonts } from '@src/components/courseSphere/sleeves.mjs';
 import createSleeveCache from '@src/components/courseSphere/sleeveCache.mjs';
 import { needsPrint, nextDate, sphereItems } from '@src/pages/components/courses/sphereItems.mjs';
@@ -125,13 +125,11 @@ function CourseSphere({ desk }) {
     return stop ?? undefined;
   }, [mounted, attempt]);
 
-  // The visitor's hands on the sphere: every touch that starts on it turns it (the page's scrolling leaves those
-  // alone), a press or an arrow key marks it as turned, and the pointer fluid stays off the stage.
+  // The canvas's touch-action keeps drags on the sphere. Track turns and keep the fluid off the stage.
   useEffect(() => {
     const node = sphereRef.current;
     if (!present || !node) return undefined;
     const stops = [
-      claimCanvasTouches(node),
       watchTurns(node, () => {
         turnedRef.current = true;
       }),
