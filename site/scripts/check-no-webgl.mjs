@@ -154,7 +154,17 @@ async function inspect(page, route, scenario, tracker, motion) {
   if (where === '/') {
     // The Desk's sheet and deck need no WebGL: every course's card links to its guide in every scenario.
     await checkDeskDeckLinks(page, url('/'));
-    await page.locator('[data-desk-ribbon][data-course-id]').waitFor();
+    // On wide screens the wrapper is a zero-height anchor. Its SVG is the
+    // visible ribbon. Check its text against the front card in the same frame.
+    const ribbon = page.locator('[data-desk-ribbon][data-course-id]');
+    await ribbon.locator('svg').waitFor();
+    await page.waitForFunction(() => {
+      const band = document.querySelector('[data-desk-ribbon]');
+      const card = document.querySelector('[data-front] [data-desk-card]');
+      const code = card?.dataset.deskCard;
+      const line = band?.querySelector('textPath')?.textContent;
+      return code && band?.dataset.courseId === code && line?.includes(code.toUpperCase()) && line.includes('NEXT UP');
+    });
     assert.equal(await page.locator('[data-course-badge]').count(), 0, 'the Desk has no standalone pass');
   }
   if (COURSE_ROUTES.includes(where)) {
