@@ -46,15 +46,14 @@ export default function CourseWorkspace() {
   // has no date in the course data), not "No upcoming deadlines".
   const next = live?.next || live?.items.find((item) => item.kind === 'final' && item.precision === 'pending' && !item.done) || null;
   const left = timeLeft(next, live?.now);
-  // What the box under the tabs can do about the next item: record it, take the student's own exam date for a
-  // final, and say the mark the course still needs from the calculator's saved marks.
+  // What the box under the tabs adds about the next item: the student's own exam date for a final, and the mark
+  // the course still needs from the calculator's saved marks. Nothing here records the item: the box moves on by
+  // itself once a deadline has passed, and a record is kept on the item's own page or made by typing its mark.
   const companion = useCourseCompanion(courseId);
   const [editingExam, setEditingExam] = useState(false);
   const examOpener = useEditorFocus(editingExam);
   const nextIsFinal = !!next && next.id === finalId(courseId);
   const need = companion.need && companion.need.status !== 'none' ? companion.need : null;
-  // A final is recorded once it has been written, not before.
-  const canMark = !!live && !!next && next.markable && !next.done && (!nextIsFinal || next.passed);
   let nextWhen = next ? [next.dateLabel, next.timeLabel || next.cta].filter(Boolean).join(' · ') : '';
   // A final with no saved date: when finals are, not a sentence about what is still to be announced.
   if (nextIsFinal && next.precision === 'pending') nextWhen = `Exam period ${EXAM_PERIOD.label}`;
@@ -126,41 +125,18 @@ export default function CourseWorkspace() {
               ) : null}
             </span>
             {next ? (
-              <div className={styles.nextItem}>
-                {/* A box to tick, as on a to-do list: it sits beside the two lines, so the card keeps its height. */}
-                {canMark ? (
-                  <button
-                    type="button"
-                    className={styles.nextCheck}
-                    onClick={() => progress.markDone(courseId, next.id)}
-                    aria-label={`Mark ${next.title} done`}
-                    title="Mark done"
-                    data-course-next-done
-                  >
-                    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
-                      <circle cx="12" cy="12" r="10" />
-                      <path d="M7.5 12.4l3 3 6-6.6" />
-                    </svg>
-                  </button>
-                ) : null}
-                <Link id="course-next-link" href={`/${courseId}/#${next.anchor}`} scroll={false}>
-                  <strong>{next.title} ↗</strong>
-                  <span>{nextWhen}</span>
-                </Link>
-              </div>
+              <Link id="course-next-link" href={`/${courseId}/#${next.anchor}`} scroll={false}>
+                <strong>{next.title} ↗</strong>
+                <span>{nextWhen}</span>
+              </Link>
             ) : (
               <span>{live ? 'No upcoming deadlines' : 'Loading deadlines…'}</span>
             )}
-            {live && next && (nextIsFinal || need || progress.canUndo()) ? (
+            {live && next && (nextIsFinal || need) ? (
               <div className={styles.nextActions} data-course-next-actions>
                 {nextIsFinal && !editingExam ? (
                   <button type="button" ref={examOpener} className={next.exam ? styles.nextPlain : styles.nextPrimary} onClick={() => setEditingExam(true)} data-course-exam-edit>
                     {next.exam ? 'Edit exam date' : 'Add exam date'}
-                  </button>
-                ) : null}
-                {progress.canUndo() ? (
-                  <button type="button" className={styles.nextPlain} onClick={() => progress.undo()}>
-                    Undo
                   </button>
                 ) : null}
                 {need || nextIsFinal ? (

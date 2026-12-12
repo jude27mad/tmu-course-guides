@@ -7,8 +7,9 @@ import { isSitting, passedWord } from './sittings';
 import styles from './workspace.module.scss';
 
 export default function AssignmentDetail({ item, kind, assignments, back, returnView }) {
-  const { info, course, courseId, progress } = useCourse();
-  // Records can also be marked beside their dates; the completion boxes further down stay in step.
+  const { info, course, courseId, progress, live } = useCourse();
+  // A record is marked here, beside its date (the Next deadline box only names it and links here); the completion
+  // boxes further down stay in step.
   const [recorded, setRecorded] = useState({ id: null, text: '' });
   const record = (row) => {
     const result = progress.setDone(courseId, row.id, !row.done);
@@ -52,7 +53,8 @@ export default function AssignmentDetail({ item, kind, assignments, back, return
           {entry?.rows.length ? (
             <ul>
               {entry.rows.map((row) => (
-                <li key={row.id}>
+                // The record the Next deadline box names, where an item has several: the one a student came here for.
+                <li key={row.id} aria-current={live?.next?.id === row.id && entry.rows.length > 1 ? 'true' : undefined}>
                   <strong>{row.title}</strong>
                   <span>{[row.dateLabel || 'Date pending', row.timeLabel].filter(Boolean).join(' · ')}</span>
                   {row.label && !(row.overdue && isSitting(courseId, row)) ? <span>{row.label}</span> : null}

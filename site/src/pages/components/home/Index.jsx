@@ -374,7 +374,7 @@ function Home({ desk, answer, selected }) {
       </div>
 
       <div className={styles.answer}>
-        <DeskNow answer={answer} progress={desk?.progress} count={selected} />
+        <DeskNow answer={answer} count={selected} />
       </div>
     </section>
   );

@@ -1,21 +1,21 @@
 @use '@src/styles/typography' as type;
 
-// The Desk's first answer (DeskNow.jsx), in the masthead: what is next, how long is left, and Done.
-// Three short lines beside one button. It keeps its room before the clock is read, so nothing moves when it fills.
+// The Desk's first answer (DeskNow.jsx), in the masthead: what is next, how long is left and when it is due.
+// Three short lines and nothing to press but the title, which opens the item. Its other words stay plain text, so
+// a click on them focuses the page as anywhere else. It keeps its room before the clock is read, so nothing moves
+// when it fills.
 .now {
   position: relative;
   z-index: 4;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 4px 12px;
   flex: 0 0 auto;
   min-height: 4.75rem;
   margin: 0;
   color: var(--text);
 
-  a:focus-visible,
-  button:focus-visible {
+  a:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
@@ -65,28 +65,4 @@
   @media screen and (prefers-color-scheme: dark) {
     color: var(--muted);
   }
-}
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 2px 8px;
-}
-.done,
-.undo {
-  @include type.role(label);
-  min-height: 44px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.done {
-  min-width: 4.75rem;
-  padding: 0 20px;
-  border-radius: 22px;
-  color: var(--onAccentFill, var(--onAccent));
-  background: var(--accentFill, var(--accent));
-}
-.undo {
-  padding: 0 8px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

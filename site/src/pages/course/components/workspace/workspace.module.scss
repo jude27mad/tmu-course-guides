@@ -315,53 +315,7 @@
     }
   }
 }
-// The next item with its tick box. The box is as tall as the two lines beside it, so recording costs no height.
-.nextItem {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  a {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-}
-.nextCheck {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: 4px 0 0 -9px;
-  border-radius: 50%;
-  color: var(--accent);
-  cursor: pointer;
-  touch-action: manipulation;
-  svg {
-    display: block;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  path {
-    opacity: 0.3;
-    transition: opacity 120ms ease;
-  }
-  &:hover path,
-  &:focus-visible path,
-  &:active path {
-    opacity: 1;
-  }
-  &:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
-  }
-  @media (forced-colors: active) {
-    color: ButtonText;
-  }
-}
-// What else can be done about the next item, under it: the exam date, Undo, and the mark the course still needs.
+// What else there is about the next item, under it: the student's own exam date and the mark the course still needs.
 .nextActions {
   display: flex;
   flex-wrap: wrap;
@@ -790,6 +744,10 @@
   }
   strong {
     font-weight: 600;
+  }
+  // The course's next record among an item's several, as the Next deadline box names it.
+  li[aria-current='true'] strong {
+    color: var(--accent);
   }
   // The same underlined accent action as Back, at the 44px tap height.
   .markRow {

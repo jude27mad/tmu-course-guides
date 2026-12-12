@@ -1,14 +1,13 @@
 import { DESK_TEXT, EXAM_PERIOD } from '@src/lib';
 import Link from 'next/link';
 import styles from '@src/pages/components/now/now.module.scss';
-import { useState } from 'react';
 
 // The Desk's first answer, under the name: the one thing to deal with next across the student's courses, how long
-// is left, and a button to record it. Where a paragraph introducing the site used to be. In the exported page and
+// is left and when it is due. Where a paragraph introducing the site used to be. It is an answer, not a control:
+// its title opens the item, and it moves on by itself once the deadline has passed. In the exported page and
 // before the clock is read there is nothing to say yet: the block keeps its room, and without the script the old
 // introduction is shown.
-export default function DeskNow({ answer, progress, count }) {
-  const [message, setMessage] = useState('');
+export default function DeskNow({ answer, count }) {
   const { ready, lead, finals, missing, season } = answer;
 
   if (!ready) {
@@ -20,26 +19,6 @@ export default function DeskNow({ answer, progress, count }) {
       </div>
     );
   }
-
-  const canUndo = !!progress?.canUndo?.();
-  const done = () => {
-    const result = progress.markDone(lead.courseId, lead.id);
-    setMessage(result?.message || '');
-  };
-  const undo = () => {
-    progress.undo();
-    setMessage('');
-  };
-  const undoButton = canUndo && (
-    <button type="button" className={styles.undo} onClick={undo} data-desk-now-undo>
-      Undo
-    </button>
-  );
-  const status = (
-    <p className="sr-only" role="status">
-      {message}
-    </p>
-  );
 
   if (lead) {
     return (
@@ -60,15 +39,6 @@ export default function DeskNow({ answer, progress, count }) {
           </p>
           <p className={styles.when}>{lead.when}</p>
         </div>
-        <div className={styles.actions}>
-          {lead.markable && (
-            <button type="button" className={styles.done} onClick={done} aria-label={`Mark ${lead.title} done`} data-desk-now-done>
-              Done
-            </button>
-          )}
-          {undoButton}
-        </div>
-        {status}
       </div>
     );
   }
@@ -107,8 +77,6 @@ export default function DeskNow({ answer, progress, count }) {
         </p>
         <p className={styles.when}>{when}</p>
       </div>
-      <div className={styles.actions}>{undoButton}</div>
-      {status}
     </div>
   );
 }
