@@ -480,6 +480,17 @@ test('the items: the first course at the front, each guide linked under the base
   kept.ids.forEach((id, tile) => {
     if (tile !== 0 && tile !== was) assert.equal(id, plainOrder.ids[tile]);
   });
+  // The same when another guide led the sphere: that guide gives up the front tile, and nothing else moves.
+  const led = sphereItems({ courses: COURSES, images, first: lead.id, total: DEGREE_COURSES });
+  const keptLed = sphereItems({ courses: COURSES, images, first: 'course-14', lead: lead.id, total: DEGREE_COURSES });
+  const wasLed = led.ids.indexOf('course-14');
+  assert.equal(keptLed.ids[0], 'course-14');
+  assert.equal(keptLed.ids[wasLed], lead.id);
+  keptLed.ids.forEach((id, tile) => {
+    if (tile !== 0 && tile !== wasLed) assert.equal(id, led.ids[tile]);
+  });
+  // A guide to face the front is its own lead, whatever lead is given.
+  assert.deepEqual(sphereItems({ courses: COURSES, images, first: lead.id, lead: COURSES[1].id, total: DEGREE_COURSES }), led);
   // Without a basePath the links are the routes; no first course, or one that is not on the sphere, leaves the order.
   [null, 'nope', COURSES[0].id].forEach((first) => {
     const plain = sphereItems({ courses: COURSES, first });
@@ -545,10 +556,10 @@ test("the stage's source keeps the print, the order and the menu's props as desc
   assert.match(stage, /\}, \[show, ready, printable, print, dates, faces\]\);/);
   assert.equal(stage.match(/setPrint\(/g).length, 1);
   // The items are made from that print and the course to put first: the lead, or the one kept on a new canvas.
-  assert.match(stage, /const first = \(attempt > 0 && kept\) \|\| desk\?\.next\?\.courseId \|\| null;/);
+  assert.match(stage, /const lead = desk\?\.next\?\.courseId \|\| null;\s*const first = \(attempt > 0 && kept\) \|\| lead;/);
   assert.match(
     stage,
-    /const sphere = useMemo\(\(\) => print && sphereItems\(\{ courses: COURSES, dates: print\.dates\.split\('\\n'\), images: print\.images, first, basePath, total: DEGREE_COURSES \}\), \[print, first, basePath\]\);/,
+    /const sphere = useMemo\(\s*\(\) => print && sphereItems\(\{ courses: COURSES, dates: print\.dates\.split\('\\n'\), images: print\.images, first, lead, basePath, total: DEGREE_COURSES \}\),\s*\[print, first, lead, basePath\],\s*\);/,
   );
   // The facing course is read from the index the menu reports and the items shown, as the menu reads its title.
   assert.match(stage, /const onActiveChange = useCallback\(\(item, index\) => setFacing\(index\), \[\]\);/);
@@ -584,12 +595,14 @@ test('the Courses page is its title and the sphere, and the plain list of guides
   );
   // The stage says whether it is on the page, and the list is shown in its place only when it is not.
   const stage = await read('../src/pages/components/courses/CourseSphere.jsx');
-  assert.match(stage, /useEffect\(\(\) => \{\s*onPresence\?\.\(present\);\s*\}, \[present, onPresence\]\);/);
+  // Said in a layout effect: a page that comes without the sphere (no WebGL, on a move from another page) is not
+  // painted once with neither the sphere nor the list.
+  assert.match(stage, /useIsomorphicLayoutEffect\(\(\) => \{\s*onPresence\?\.\(present\);\s*\}, \[present, onPresence\]\);/);
   const listStyles = await read('../src/pages/components/courses/styles/courseList.module.scss');
   assert.match(
     listStyles,
-    /@media screen \{\s*:global\(html\.js\) &:not\(\[data-stand-in\]\):not\(:focus-within\) \{\s*position: absolute;\s*width: 1px;\s*height: 1px;[\s\S]*?clip: rect\(0, 0, 0, 0\);/,
-    'with the sphere on the page the list is kept for screen readers and for a keyboard that tabs into it, not shown twice',
+    /@media screen \{\s*:global\(html\.js\) &:not\(\[data-stand-in\]\):not\(:focus-within\):not\(:active\) \{\s*position: absolute;\s*width: 1px;\s*height: 1px;[\s\S]*?clip: rect\(0, 0, 0, 0\);/,
+    'with the sphere on the page the list is kept for screen readers and for a keyboard that tabs into it (and stays while one of its cards is pressed: Safari takes the focus off a pressed link), not shown twice',
   );
 
   const list = await read('../src/pages/components/courses/CourseList.jsx');
@@ -617,15 +630,16 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
   const styles = await read('../src/pages/components/courses/styles/courseSphere.module.scss');
   assert.match(styles, /&\[data-courses-stage='waiting'\] \{\s*display: none;\s*:global\(html\.js\) & \{\s*display: block;/, 'without script there is no empty stage');
   assert.match(styles, /@media print \{\s*display: none;/);
-  // The approved stage (the ink, rounded, at most 720 px or 78% of the screen, at least 460 px), stopping a column gap
+  // The approved stage (the ink, rounded, at most 78% of the screen, at least 460 px, and with no fixed greatest
+  // height: nothing is under it, so a shorter stage would leave bare paper down to the fold), stopping a column gap
   // above the fold under the title, and leaving 96 px of page on a screen too short for 460 px.
   const room = (unit) => `--courses-room: calc(100${unit} - var(--navigation-extra-height, 0px) - 6 * var(--layout-columns-gap) - var(--courses-title-line));`;
   assert.ok(styles.includes(room('vh')) && styles.includes(room('svh')));
   assert.match(
     styles,
-    /\.stage \{\s*--courses-room: [^;]+;\s*position: relative;\s*height: min\(78vh, 720px, var\(--courses-room\)\);\s*min-height: min\(460px, calc\(100vh - 96px\)\);\s*overflow: hidden;\s*border: 1px solid transparent;\s*border-radius: 22px;\s*background-color: var\(--black\);/,
+    /\.stage \{\s*--courses-room: [^;]+;\s*position: relative;\s*height: min\(78vh, var\(--courses-room\)\);\s*min-height: min\(460px, calc\(100vh - 96px\)\);\s*overflow: hidden;\s*border: 1px solid transparent;\s*border-radius: 22px;\s*background-color: var\(--black\);/,
   );
-  assert.match(styles, /@supports \(height: 100svh\) \{\s*--courses-room: [^;]+;\s*height: min\(78svh, 720px, var\(--courses-room\)\);\s*min-height: min\(460px, calc\(100svh - 96px\)\);/);
+  assert.match(styles, /@supports \(height: 100svh\) \{\s*--courses-room: [^;]+;\s*height: min\(78svh, var\(--courses-room\)\);\s*min-height: min\(460px, calc\(100svh - 96px\)\);/);
   // The title's line is the section's, for the stage's room and for the section's own height: with the list out of
   // sight nothing follows the stage, so the section runs half a column gap past the fold and the page's closing
   // statement (and the game it starts once it is on screen) begins below the screen.
@@ -638,25 +652,41 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
   assert.match(await read('../src/styles/fontStyle.scss'), /\.h1 \{\s*font-size: 6\.7vw;\s*line-height: 120%;\s*font-weight: 400;\s*@include mobile \{\s*font-size: 9\.4vw;\s*line-height: 130%;/);
   assert.match(await read('../src/pages/courses/courses.module.scss'), /padding-top: calc\(var\(--layout-columns-gap\) \* 4\);\s*padding-bottom: calc\(var\(--layout-columns-gap\) \* 1\);/);
   assert.match(styles, /\.sphere \{\s*position: absolute;\s*inset: 0;/);
-  // On a wide stage the facing course's button is under its line, beside the card it opens: at the stage's foot,
-  // where the menu puts it, a neighbouring guide's card is in view now that the sphere rests further back.
+  // On a wide stage the facing course's code, line and button go where the menu has them on a narrow one (the
+  // stage's lower corners): beside the card and at the stage's foot, where the menu sets them on a wide stage, other
+  // cards are in view now that the sphere rests further back, and the button would take their taps.
+  const side = styles.match(/:global\(\.infinite-menu__info\[data-layout='side'\]\) \{([\s\S]*?)\n {2}\}\n/)[1];
+  // The code and the line: in the lower left corner, each as wide as its words, on the stage's own ink (feathered,
+  // so it is unseen on a bare stage and keeps the words readable where a card reaches the corner).
   assert.match(
-    styles,
-    /:global\(\.infinite-menu__info\[data-layout='side'\]\) \{\s*display: grid;\s*grid-template-rows: 1fr auto 1fr;\s*justify-items: start;\s*padding-left: calc\(50% \+ var\(--infinite-menu-tile, 160px\) \+ 28px\);/,
+    side,
+    /:global\(\.infinite-menu__title\),\s*:global\(\.infinite-menu__description\) \{\s*top: auto;\s*right: auto;\s*left: 20px;\s*border-radius: 4px;\s*background-color: var\(--black\);\s*box-shadow: 0 0 14px 12px var\(--black\);\s*text-align: left;\s*transform: none;\s*\}/,
   );
-  assert.match(styles, /:global\(\.infinite-menu__description\) \{\s*position: static;\s*grid-row: 2;\s*max-width: min\(22ch, calc\(100% - 20px\)\);\s*transform: none;\s*\}/);
-  assert.match(styles, /:global\(\.infinite-menu__action\) \{\s*position: static;\s*grid-row: 3;\s*align-self: start;\s*margin-top: 14px;\s*transform: none;\s*\}/);
-  assert.match(styles, /:global\(\.infinite-menu__action:hover\) \{\s*transform: scale\(1\.06\);/);
-  assert.match(styles, /&\[data-moving='true'\] :global\(\.infinite-menu__description\) \{\s*transform: translateX\(-16px\);/);
-  assert.match(styles, /&\[data-moving='true'\] :global\(\.infinite-menu__action\) \{\s*transform: translateY\(16px\) scale\(0\.6\);/);
-  // Those are the menu's own places and moves, less the centring its absolute placement needed.
+  assert.match(side, /:global\(\.infinite-menu__title\) \{\s*bottom: 52px;\s*max-width: calc\(100% - 108px\);\s*font-size: clamp\(1\.3rem, calc\(var\(--layout-width\) \* 0\.06\), 1\.8rem\);\s*\}/);
+  assert.match(
+    side,
+    /:global\(\.infinite-menu__description\) \{\s*bottom: 22px;\s*max-width: min\(36ch, calc\(100% - 108px\)\);\s*overflow: hidden;\s*white-space: nowrap;\s*text-overflow: ellipsis;\s*color: var\(--mutedOnDark\);\s*\}/,
+  );
+  // The line is muted by its colour, so its ground is solid; while the sphere turns the menu's own fade still hides it.
+  assert.match(side, /&:not\(\[data-moving='true'\]\) :global\(\.infinite-menu__description\) \{\s*opacity: 1;\s*\}/);
+  assert.match(side, /:global\(\.infinite-menu__action\) \{\s*right: 20px;\s*bottom: 22px;\s*left: auto;\s*transform: none;\s*\}/);
+  assert.match(side, /:global\(\.infinite-menu__action:hover\) \{\s*transform: scale\(1\.06\);/);
+  assert.match(side, /&\[data-moving='true'\] :global\(\.infinite-menu__title\),\s*&\[data-moving='true'\] :global\(\.infinite-menu__description\) \{\s*transform: translateY\(12px\);/);
+  assert.match(side, /&\[data-moving='true'\] :global\(\.infinite-menu__action\) \{\s*transform: translateY\(12px\) scale\(0\.6\);/);
+  assert.doesNotMatch(side, /display: grid|position: static/);
+  assert.match(await read('../src/styles/colors.scss'), /'mutedOnDark': #a1a1aa,/);
+  // Those are the menu's own narrow-stage places and moves, and its own rule for which stage is which.
   const menuStyles = await read('../src/components/courseSphere/InfiniteMenu.css');
   assert.match(
     menuStyles,
-    /\.infinite-menu__description \{\s*position: absolute;\s*top: 50%;\s*left: calc\(50% \+ var\(--infinite-menu-tile, 160px\) \+ 28px\);\s*max-width: min\(22ch, calc\(50% - var\(--infinite-menu-tile, 160px\) - 48px\)\);/,
+    /\.infinite-menu__info\[data-layout='stacked'\] \.infinite-menu__title \{\s*top: auto;\s*right: 88px;\s*bottom: 52px;\s*left: 20px;\s*max-width: none;\s*font-size: clamp\(1\.3rem, 6cqw, 1\.8rem\);\s*text-align: left;\s*transform: none;\s*\}/,
   );
-  assert.match(menuStyles, /\.infinite-menu__info\[data-moving='true'\] \.infinite-menu__description \{\s*opacity: 0;\s*transform: translate\(-16px, -50%\);/);
-  assert.match(menuStyles, /\.infinite-menu__info\[data-moving='true'\] \.infinite-menu__action \{\s*opacity: 0;\s*pointer-events: none;\s*transform: translate\(-50%, 16px\) scale\(0\.6\);/);
+  assert.match(
+    menuStyles,
+    /\.infinite-menu__info\[data-layout='stacked'\] \.infinite-menu__description \{\s*top: auto;\s*right: 88px;\s*bottom: 22px;\s*left: 20px;\s*max-width: 36ch;\s*white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;\s*transform: none;\s*\}/,
+  );
+  assert.match(menuStyles, /\.infinite-menu__info\[data-layout='stacked'\] \.infinite-menu__action \{\s*right: 20px;\s*bottom: 22px;\s*left: auto;\s*transform: none;\s*\}/);
+  assert.match(menuStyles, /\.infinite-menu__info\[data-layout='stacked'\]\[data-moving='true'\] \.infinite-menu__action \{\s*transform: translateY\(12px\) scale\(0\.6\);/);
   assert.match(await read('../src/components/courseSphere/InfiniteMenu.jsx'), /const mode = state\.width \/ 2 - radius < 120 \? 'stacked' : 'side';/);
   // Safari 15 has no container queries: the menu's three type sizes, measured on the stage's width instead.
   assert.match(

@@ -12,10 +12,11 @@
   background-color: var(--white);
 
   // Where the script runs, the sphere above is the page and already holds these courses, so the list is not shown a
-  // second time. It is kept for screen readers, and a keyboard that tabs into it brings it into view. It is the page
-  // again where the sphere cannot be drawn (data-stand-in), without script, and in print.
+  // second time. It is kept for screen readers, and a keyboard that tabs into it brings it into view; a press on one
+  // of its cards keeps it there until the release (Safari takes the focus off a link as it is pressed). It is the
+  // page again where the sphere cannot be drawn (data-stand-in), without script, and in print.
   @media screen {
-    :global(html.js) &:not([data-stand-in]):not(:focus-within) {
+    :global(html.js) &:not([data-stand-in]):not(:focus-within):not(:active) {
       position: absolute;
       width: 1px;
       height: 1px;

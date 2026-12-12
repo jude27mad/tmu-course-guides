@@ -12,6 +12,7 @@ import { TOKENS } from '@src/lib/palette.mjs';
 import clsx from 'clsx';
 import { watchSphereContext } from '@src/components/courseSphere/sphereContext.mjs';
 import { entryFor } from '@src/pages/components/useDesk';
+import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
 import styles from '@src/pages/components/courses/styles/courseSphere.module.scss';
 import { useRouter } from 'next/router';
 import useStill from '@src/hooks/useStill';
@@ -21,10 +22,10 @@ import useWebGL from '@src/hooks/useWebGL';
 // rounded stage in either theme. Its sphere holds one card for every course of the degree (the menu is given as many
 // tiles as there are courses, so no card repeats): a course with a guide is its record sleeve (sleeves.mjs), printed
 // with its code, its name and its next deadline, and a course still to come is a numbered test pressing. The guides
-// sit together on the tiles at the front, all of them in view as the page opens, and the courses to come run on from
-// them in number order, each beside the one before it (sphereItems.mjs). The menu shows the facing course's code and
-// line itself, a tap on any card turns the sphere to it, and a guide's button (or Enter) opens it. Everything the
-// site needs is done here, around the menu.
+// sit together on the tiles at the front, round the one that faces as the page opens, and the courses to come run on
+// from them in number order, each beside the one before it (sphereItems.mjs). The menu shows the facing course's
+// code and line itself, a tap on any card turns the sphere to it, and a guide's button (or Enter) opens it.
+// Everything the site needs is done here, around the menu.
 
 // How long the cards wait for their typefaces (asked for as the stage mounts, and preloaded by the page) before they
 // are printed in the stand-in face.
@@ -66,8 +67,9 @@ function CourseSphere({ desk, onPresence }) {
   const show = webgl === true && !gone;
   const ready = Boolean(desk?.ready);
 
-  // The page shows its list of guides only where the sphere is not on it.
-  useEffect(() => {
+  // The page shows its list of guides only where the sphere is not on it. Said before the page is painted, so a
+  // page without the sphere is never painted without its list either.
+  useIsomorphicLayoutEffect(() => {
     onPresence?.(present);
   }, [present, onPresence]);
 
@@ -116,9 +118,14 @@ function CourseSphere({ desk, onPresence }) {
   }, [show, ready, printable, print, dates, faces]);
 
   // The course with the next deadline faces the front first, as it leads the Desk; on a new canvas, the course that
-  // was facing. The menu turns its first item to the front, so that course goes first (sphereItems.mjs).
-  const first = (attempt > 0 && kept) || desk?.next?.courseId || null;
-  const sphere = useMemo(() => print && sphereItems({ courses: COURSES, dates: print.dates.split('\n'), images: print.images, first, basePath, total: DEGREE_COURSES }), [print, first, basePath]);
+  // was facing, with every other card where it was. The menu turns its first item to the front, so that course goes
+  // first (sphereItems.mjs).
+  const lead = desk?.next?.courseId || null;
+  const first = (attempt > 0 && kept) || lead;
+  const sphere = useMemo(
+    () => print && sphereItems({ courses: COURSES, dates: print.dates.split('\n'), images: print.images, first, lead, basePath, total: DEGREE_COURSES }),
+    [print, first, lead, basePath],
+  );
   const onActiveChange = useCallback((item, index) => setFacing(index), []);
   // Read from the items shown, as the menu reads its own title: right after the items change, the menu still holds
   // the index it last reported until it settles again.
