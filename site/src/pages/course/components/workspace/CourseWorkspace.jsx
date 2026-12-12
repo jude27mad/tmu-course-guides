@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { EXAM_PERIOD, assignmentList, countdown, countdownStatus, currentTermWeek, finalId, groups } from '@src/lib';
 import { useCourseCompanion } from '@src/lib/react';
 import CourseBadge from '@src/components/courseBadge/CourseBadge';
-import ExamEditor from '@src/components/examEditor/ExamEditor';
+import ExamEditor, { useEditorFocus } from '@src/components/examEditor/ExamEditor';
 import GuideTools from '@src/pages/course/components/tools/GuideTools';
 // eslint-disable-next-line import/extensions
 import { openGuideTools } from '@src/pages/course/components/tools/dialog.mjs';
@@ -50,6 +50,7 @@ export default function CourseWorkspace() {
   // final, and say the mark the course still needs from the calculator's saved marks.
   const companion = useCourseCompanion(courseId);
   const [editingExam, setEditingExam] = useState(false);
+  const examOpener = useEditorFocus(editingExam);
   const nextIsFinal = !!next && next.id === finalId(courseId);
   const need = companion.need && companion.need.status !== 'none' ? companion.need : null;
   // A final is recorded once it has been written, not before.
@@ -153,7 +154,7 @@ export default function CourseWorkspace() {
             {live && next && (nextIsFinal || need || progress.canUndo()) ? (
               <div className={styles.nextActions} data-course-next-actions>
                 {nextIsFinal && !editingExam ? (
-                  <button type="button" className={next.exam ? styles.nextPlain : styles.nextPrimary} onClick={() => setEditingExam(true)} data-course-exam-edit>
+                  <button type="button" ref={examOpener} className={next.exam ? styles.nextPlain : styles.nextPrimary} onClick={() => setEditingExam(true)} data-course-exam-edit>
                     {next.exam ? 'Edit exam date' : 'Add exam date'}
                   </button>
                 ) : null}

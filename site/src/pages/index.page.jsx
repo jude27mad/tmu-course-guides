@@ -47,9 +47,14 @@ function Page() {
   const [selectedCourseIds, setSelectedCourseIds] = useDeskCourses();
   const allCourses = useDesk(selectedCourseIds);
   const answer = useDeskNow(selectedCourseIds);
-  // During the examination period the finals have their own panel over the week, so the week lists the rest.
-  const finalsAbove = answer.season && answer.examPeriod;
-  const desk = useMemo(() => (finalsAbove ? { ...allCourses, weekItems: allCourses.weekItems.filter((item) => item.id !== finalId(item.courseId)) } : allCourses), [allCourses, finalsAbove]);
+  // While the Finals list is on the page the finals live there, so the week lists the rest and nothing is shown
+  // twice. The list sits over the week during the examination period, or once a dated final falls inside the week.
+  const finalsInWeek = allCourses.weekItems.some((item) => item.id === finalId(item.courseId));
+  const finalsAbove = answer.season && (answer.examPeriod || finalsInWeek);
+  const desk = useMemo(
+    () => (answer.season && finalsInWeek ? { ...allCourses, weekItems: allCourses.weekItems.filter((item) => item.id !== finalId(item.courseId)) } : allCourses),
+    [allCourses, answer.season, finalsInWeek],
+  );
   const actions = useDeskActions(desk);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const nextInWeek = desk.weekItems.some((item) => item.courseId === desk.next?.courseId && item.id === desk.next.id);
@@ -70,7 +75,7 @@ function Page() {
         onSelectionChange={selectCourses}
         nextDetails={<WeekDetails desk={desk} actions={actions} open={detailsOpen} onToggle={() => setDetailsOpen(!detailsOpen)} />}
       />
-      {answer.season && !answer.examPeriod && <Finals answer={answer} progress={desk.progress} />}
+      {answer.season && !finalsAbove && <Finals answer={answer} progress={desk.progress} />}
       {selectedCourseIds.length > 0 && !nextInWeek && <About desk={desk} actions={actions} />}
     </>
   );

@@ -3,6 +3,18 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import styles from '@src/components/examEditor/examEditor.module.scss';
 
+// The editor replaces the button that opened it, so when it closes (Save, Remove or Cancel) focus would fall to the
+// page. Put the returned ref on that button: focus goes back to it once the editor has gone.
+export function useEditorFocus(editing) {
+  const opener = useRef(null);
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !editing) opener.current?.focus({ preventScroll: true });
+    was.current = editing;
+  }, [editing]);
+  return opener;
+}
+
 // The three facts a student is given for a final: the date, the time and the room. The University publishes them to
 // each student, not to this site, so the student types them once and every countdown uses them.
 // `onSave({ date, time, room } | null)` returns whether the browser kept them.

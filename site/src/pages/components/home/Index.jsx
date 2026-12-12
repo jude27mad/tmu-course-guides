@@ -202,7 +202,8 @@ function Home({ desk, answer, selected }) {
         open = [];
       }
     }
-    return ordered.map((entry) => ({ ...entry, final: open.find((row) => row.courseId === entry.course.id) || null }));
+    // A final still to be written; one already written is not what the course has next.
+    return ordered.map((entry) => ({ ...entry, final: open.find((row) => row.courseId === entry.course.id && !row.passed) || null }));
     // progress.version: a saved exam date or a Done changes what a card says.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, desk?.courses, desk?.now, desk?.progress?.version]);

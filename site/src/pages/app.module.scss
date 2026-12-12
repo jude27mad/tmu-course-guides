@@ -181,6 +181,15 @@
       height: calc(var(--app-viewport-height) + var(--edge-bleed-top) + var(--edge-bleed-bottom)) !important;
     }
   }
+  // A page's height is rarely a whole number of pixels, and the browser rounds
+  // the scroll range to one. At the end of a page whose height ends in .5 or
+  // more, the scroll therefore goes up to half a pixel past the layout's box,
+  // and paper that ended with the box left a hairline of the dark artwork along
+  // the bottom edge while the page changed (CEN100, Courses and Website updates
+  // did; which pages do depends on their content that day). One more pixel of
+  // paper covers it. It stays in the page's flow, so Safari still never takes it
+  // for the colour of its bars.
+  .routePaper { bottom: -1px; }
   // Safari can clip a fixed loader at its toolbar. Keep the existing
   // document-sized paper underneath until the first page is visible.
   // No-JS and startup-failure fallbacks must still show the actual page.

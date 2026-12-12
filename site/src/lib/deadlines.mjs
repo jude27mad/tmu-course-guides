@@ -351,8 +351,8 @@ function currentTarget({ completed, now, ...rest }) {
 
 /* A course's next target once the student's own exam date is taken into account. The vendored resolvers only see
    the course data, so no resolver knows the date a student saved. An open final with that date competes with the
-   course's other work under the Desk's own ordering (overall()); once written it is what is left when nothing else
-   is. Without a saved date nothing changes: the target is the vendored one. */
+   course's other work under the Desk's own ordering (overall()); once written it is no longer next, recorded or
+   not. Without a saved date nothing changes: the target is the vendored one. */
 function courseTarget(id, target, ms, store) {
   // eslint-disable-next-line no-use-before-define
   const final = deadlineItemNow(id, finalId(id), { now: ms, storage: store });
@@ -360,7 +360,9 @@ function courseTarget(id, target, ms, store) {
   const other = target && target.precision !== 'empty' && target.id !== final.id ? target : null;
   const t = final.target;
   const written = t.precision === 'exact' ? t.end + GRACE < ms : final.passed;
-  return written ? other || t : overall([other, t].filter(Boolean), ms);
+  // Written and not yet recorded: no longer next, as an exact deadline stops being next after its grace period.
+  // (dueKey() only demotes expired exact targets, so a passed date-only exam would stay first for good.)
+  return written ? other : overall([other, t].filter(Boolean), ms);
 }
 
 /** The next deadline of one course, or across all of them (targets.mjs overall(): exact first by start, grace, ties in course order). */
@@ -392,6 +394,8 @@ function countdownNow(due, now) {
     if (t.window) result.sentence = `${t.title}: ${windowStatus(t, ms)}. ${t.when}.`;
     // An item with no date at all (CHY102 Homework 12) is not "Date pending. No date."
     else if (t.undated) result.sentence = `${t.title}: ${t.label}.`;
+    // The student's own exam once it is no longer counting down: "Exam time passed", "Time not set".
+    else if (t.own && !(t.precision === 'exact' && p.ms)) result.sentence = `${t.title}: ${compactFor(t, ms)}. ${t.when}.`;
   }
   return result;
 }
@@ -654,7 +658,9 @@ export function groupDeskWeek(weekItems, now) {
     if (!byDate.has(item.date)) byDate.set(item.date, new Map());
     const times = byDate.get(item.date);
     // sortKey uses the displayed 11:59 PM for end-of-day work; the countdown runs to midnight.
-    const at = item.precision === 'exact' ? item.sortKey : Infinity;
+    let at = item.precision === 'exact' ? item.sortKey : Infinity;
+    // The student's own exam with no time entered: its own slot, after the timed work and before "Time to confirm".
+    if (at === Infinity && item.target?.own) at = Number.MAX_VALUE;
     if (!times.has(at)) times.set(at, []);
     times.get(at).push(item);
   }
@@ -665,7 +671,7 @@ export function groupDeskWeek(weekItems, now) {
     if (date === todayDate) label = `Today · ${label}`;
     else if (date === tomorrow) label = `Tomorrow · ${label}`;
     const slots = Array.from(byDate.get(date)).sort(([a], [b]) => a - b).map(([at, items]) => ({
-      time: Number.isFinite(at) ? clock.format(at) : 'Time to confirm',
+      time: at === Number.MAX_VALUE ? 'Time not set' : Number.isFinite(at) ? clock.format(at) : 'Time to confirm',
       items,
     }));
     return { date, label, slots };

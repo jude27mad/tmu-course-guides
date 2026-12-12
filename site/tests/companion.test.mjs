@@ -119,7 +119,7 @@ test('a saved exam date turns the pending final into a dated deadline everywhere
   const agenda = deskAgenda(snapshot, { now: EXAM_WEEK, storage: store });
   assert.deepEqual([agenda.next.courseId, agenda.next.id], ['pcs211', 'final']);
   assert.deepEqual(agenda.weekItems.map((item) => `${item.courseId} ${item.dateLabel}`), ['pcs211 Fri Dec 11', 'mth140 Mon Dec 14', 'cen100 Wed Dec 16']);
-  assert.deepEqual(groupDeskWeek(agenda.weekItems, EXAM_WEEK).days.map((day) => [day.label, day.slots[0].time]), [['Tomorrow · Fri, Dec 11', 'Time to confirm'], ['Mon, Dec 14', '9:00 AM'], ['Wed, Dec 16', '2:00 PM']]);
+  assert.deepEqual(groupDeskWeek(agenda.weekItems, EXAM_WEEK).days.map((day) => [day.label, day.slots[0].time]), [['Tomorrow · Fri, Dec 11', 'Time not set'], ['Mon, Dec 14', '9:00 AM'], ['Wed, Dec 16', '2:00 PM']]);
   assert.deepEqual([nextDeadline({ now: EXAM_WEEK, storage: store }).courseId, nextDeadline({ now: EXAM_WEEK, storage: store, courseId: 'cen100' }).id], ['pcs211', 'item:y9']);
   assert.deepEqual(weeklyChecklist('mth140', { now: at('2026-12-14', '08:00'), storage: store }).map((entry) => [entry.itemId, entry.dateLabel]), [['final', 'Mon Dec 14']]);
 
@@ -128,12 +128,19 @@ test('a saved exam date turns the pending final into a dated deadline everywhere
   assert.equal(nextDeadline({ now: october, storage: store, courseId: 'mth140' }).id, 'midterm');
   assert.equal(deskSnapshot({ now: october, storage: store })[1].next.id, 'midterm');
 
-  // Once written it has its own words, stays the course's item until recorded, and then leaves.
+  // Once written it has its own words. It stays the course's next item through the two-hour grace period, as any
+  // timed deadline does, and then stops being next whether or not it has been recorded.
   const after = at('2026-12-14', '15:00');
   const written = final('mth140', store, after);
   assert.deepEqual([written.passed, written.overdue, countdown(written, after).label], [true, true, 'Exam time passed']);
+  assert.equal(countdown(written, after).sentence, 'Final Exam: Exam time passed. Mon Dec 14 · 9:00 AM Toronto.');
   assert.equal(countdown(final('pcs211', store, after), after).label, 'Exam date passed');
-  assert.equal(deskSnapshot({ now: after, storage: store })[1].next.id, 'final');
+  assert.match(countdown(final('pcs211', store, after), after).sentence, /^Final Exam: Exam date passed\. /);
+  assert.equal(deskSnapshot({ now: at('2026-12-14', '13:30'), storage: store })[1].next.id, 'final');
+  assert.equal(deskSnapshot({ now: after, storage: store })[1].next, null);
+  assert.equal(nextDeadline({ now: after, storage: store, courseId: 'mth140' }), null);
+  // It is still listed, unrecorded, until the student records it.
+  assert.deepEqual(finals({ now: after, storage: store }).filter((row) => row.passed).map((row) => row.courseId), ['pcs211', 'mth140']);
   createProgress(store).markDone('mth140', 'final');
   assert.equal(deskSnapshot({ now: after, storage: store })[1].next, null);
   assert.equal(final('mth140', store, after).done, true);
@@ -141,6 +148,27 @@ test('a saved exam date turns the pending final into a dated deadline everywhere
   // Removing the date puts the record back exactly as it was.
   setExam('cen100', null, store);
   assert.deepEqual(final('cen100'), before[0]);
+});
+
+test('an exam that has been written does not stay first: a date-only one leaves as a timed one does', () => {
+  const store = memoryStorage();
+  // MTH140's exam was two days ago and was saved without a time; CHY102's is still to come. Nothing is recorded.
+  setExam('mth140', { date: '2026-12-10' }, store);
+  setExam('chy102', { date: '2026-12-15', time: '09:00' }, store);
+  const now = at('2026-12-12', '10:00');
+  const final = (id) => deadlines(id, { now, storage: store }).find((item) => item.id === finalId(id));
+  assert.deepEqual([final('mth140').passed, final('mth140').done], [true, false]);
+  const overall = nextDeadline({ now, storage: store });
+  assert.deepEqual([overall.courseId, overall.id], ['chy102', 'final']);
+  assert.equal(nextDeadline({ now, storage: store, courseId: 'mth140' }), null);
+  const snapshot = deskSnapshot({ now, storage: store });
+  assert.deepEqual(snapshot.map((entry) => [entry.course.id, entry.next?.id ?? null, entry.isOverall]).filter((row) => row[0] === 'mth140' || row[0] === 'chy102'), [['mth140', null, false], ['chy102', 'final', true]]);
+  assert.deepEqual([deskAgenda(snapshot, { now, storage: store }).next.courseId], ['chy102']);
+  // The same exam with a time behaves the same way.
+  setExam('mth140', { date: '2026-12-10', time: '09:00' }, store);
+  assert.equal(nextDeadline({ now, storage: store }).courseId, 'chy102');
+  // The Desk's answer never leads with it either, and the Finals list still offers to record it.
+  assert.deepEqual([deskNow({ now, storage: store }).lead.courseId, finals({ now, storage: store }).find((row) => row.courseId === 'mth140').passed], ['chy102', true]);
 });
 
 test('deskNow leads with whatever ends soonest, not whatever opened first', () => {
@@ -237,6 +265,28 @@ test('gradeAnswer turns the saved marks into the mark still needed', () => {
   const done = gradeAnswer('mth140', { storage: store });
   assert.equal(done.status, 'complete');
   assert.match(done.text, /^Every mark is in: \d+(\.\d)?%, [A-F][+-]?\.$/);
+});
+
+test('a course with minimums of its own is not passed on the overall figure alone (PCS211: THEORY and LABORATORY)', () => {
+  const each = (prefix, mark) => Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`${prefix}-${n}`, mark]));
+  const answer = (marks, target = null) => {
+    const store = memoryStorage();
+    writeGrades('pcs211', store, { marks, target, variant: null });
+    const result = gradeAnswer('pcs211', { storage: store });
+    return [result.status, result.text, result.short];
+  };
+  // Overall, 10% on the final would do; THEORY ((Final × 0.40 + Midterm × 0.25 + Tutorials × 0.10) ÷ 0.75) needs 31.25%.
+  assert.deepEqual(answer({ ...each('lab', '100'), ...each('tutorial', '100'), midterm: '60' }), ['reachable', 'Need 31.3% on the final exam to pass.', '31.3% to pass']);
+  // Full marks everywhere else still leaves THEORY to be earned on the final.
+  assert.deepEqual(answer({ ...each('lab', '100'), ...each('tutorial', '100'), midterm: '100' }), ['reachable', 'Need 6.3% on the final exam to pass.', '6.3% to pass']);
+  // The labs are in and below 50%: nothing on the final changes that.
+  assert.deepEqual(answer({ ...each('lab', '0'), ...each('tutorial', '100'), midterm: '100' }), ['unreachable', 'A pass is out of reach: LABORATORY cannot reach 50%.', 'LABORATORY below 50%']);
+  assert.deepEqual(answer({ ...each('lab', '0'), ...each('tutorial', '100'), midterm: '100', final: '100' }), ['complete', 'Every mark is in: LABORATORY is below 50%.', 'LABORATORY below 50%']);
+  // One poor lab can still be made up by the other four.
+  assert.deepEqual(answer({ 'lab-1': '40', midterm: '90' }), ['reachable', 'Need 52.5% on everything left to pass.', '52.5% to pass']);
+  // A chosen grade must meet the minimums as well as its own mark.
+  assert.deepEqual(answer({ ...each('lab', '100'), ...each('tutorial', '100'), midterm: '60' }, 70), ['reachable', 'Need 54.5% on the final exam for a B-.', '54.5% for B-']);
+  assert.deepEqual(answer({ ...each('lab', '100'), ...each('tutorial', '100'), midterm: '100', final: '100' }), ['secured', 'A pass is secured.', 'Pass secured']);
 });
 
 test('exam dates travel in the full backup, and a file without them is still accepted', () => {

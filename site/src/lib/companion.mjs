@@ -9,7 +9,7 @@
 import { COURSE_IDS, getCourse } from './courses.mjs';
 import { countdown, deadlines } from './deadlines.mjs';
 import { EXAM_PERIOD, examWhen, finalId, inExamPeriod, readExams } from './exams.mjs';
-import { GRADE_SCALE, PASS_MARK, floorTenth, formatPercent, gradeNeeded, gradePlan, gradeStanding, letterFor, percentsFrom, readGrades } from './grades.mjs';
+import { GRADE_SCALE, PASS_MARK, floorTenth, formatPercent, gradeNeeded, gradePlan, gradeRequirements, gradeStanding, letterFor, percentsFrom, readGrades } from './grades.mjs';
 import { countdownStatus } from './palette.mjs';
 import { resolveStorage } from './storage.mjs';
 import { addDays, dateLabel, timestamp, today } from './vendor/schedule.mjs';
@@ -23,6 +23,73 @@ export const FINALS_LEAD_DAYS = 28;
 const article = (letter) => (/^[AEF]/.test(letter) ? 'an' : 'a');
 const named = (title) => (/^(final|midterm) (exam|test)$/i.test(title) ? `the ${title.toLowerCase()}` : title);
 const toMs = (now) => (now == null ? Date.now() : +now);
+
+/* The outcome if every item still unmarked scored `x`: the course grade and each of the course's own minimums.
+   The bonus group stays as it is (it is added on top, never owed). */
+function outcomeAt(courseId, saved, percents, x) {
+  const base = gradePlan(courseId, { variant: saved.variant ?? undefined, percents });
+  const filled = { ...percents };
+  let open = 0;
+  for (const item of base.items) {
+    if (item.groupId !== 'bonus' && filled[item.id] === undefined) {
+      filled[item.id] = x;
+      if (item.weight > 0) open += 1;
+    }
+  }
+  const plan = gradePlan(courseId, { variant: saved.variant ?? undefined, percents: filled });
+  const standing = gradeStanding(plan, filled);
+  return { grade: standing.secured, requirements: gradeRequirements(plan, standing), open };
+}
+
+/* gradeAnswer() for a course that must also meet minimums of its own. The mark needed is the lowest mark on
+   everything left that reaches the target and every minimum; if a minimum cannot be met, nothing is reachable. */
+function withRequirements(courseId, saved, percents, base) {
+  const { target, usesPass, goal } = base;
+  const result = { target, usesPass, current: base.current, letter: base.letter, average: null, item: null };
+  const meets = (x) => {
+    const outcome = outcomeAt(courseId, saved, percents, x);
+    const failed = outcome.requirements.find((requirement) => requirement.average !== null && requirement.average < requirement.min - 1e-9);
+    return { ok: outcome.grade >= target.min - 0.5 - 1e-9 && !failed, failed, grade: outcome.grade, open: outcome.open };
+  };
+  const none = meets(0);
+  const all = meets(100);
+  const what = usesPass ? 'A pass' : `${article(target.letter) === 'an' ? 'An' : 'A'} ${target.letter}`;
+  if (none.ok) {
+    return { ...result, status: 'secured', text: `${usesPass ? 'A pass' : target.letter} is secured.`, short: usesPass ? 'Pass secured' : `${target.letter} secured` };
+  }
+  if (!all.ok) {
+    // Nothing left to mark, or not enough left: say which count falls short.
+    const short = all.failed ? `${all.failed.title} below ${all.failed.min}%` : `Best possible ${formatPercent(floorTenth(all.grade))}`;
+    const why = all.failed ? `${all.failed.title} cannot reach ${all.failed.min}%` : `the most still possible is ${formatPercent(floorTenth(all.grade))}`;
+    if (!all.open) {
+      const fell = all.failed ? `${all.failed.title} is below ${all.failed.min}%` : `${formatPercent(result.current)}, ${result.letter}`;
+      return { ...result, status: 'complete', text: `Every mark is in: ${fell}.`, short: all.failed ? short : `${formatPercent(result.current)} · ${result.letter}` };
+    }
+    return { ...result, status: 'unreachable', text: `${what} is out of reach: ${why}.`, short };
+  }
+  // The lowest mark, to 0.1, that reaches everything (each count only rises with the mark).
+  let low = 0;
+  let high = 1000;
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2);
+    if (meets(mid / 10).ok) high = mid;
+    else low = mid;
+  }
+  const average = high / 10;
+  const plan = gradePlan(courseId, { variant: saved.variant ?? undefined, percents });
+  const standing = gradeStanding(plan, percents);
+  const open = standing.unmarked.map((id) => plan.items.find((item) => item.id === id)).filter((item) => item && item.weight > 0);
+  const only = open.length === 1 ? open[0] : null;
+  const mark = formatPercent(average);
+  return {
+    ...result,
+    status: 'reachable',
+    average,
+    item: only ? { id: only.id, title: only.title } : null,
+    text: `Need ${mark} ${only ? `on ${named(only.title)}` : 'on everything left'} ${goal}.`,
+    short: usesPass ? `${mark} to pass` : `${mark} for ${target.letter}`,
+  };
+}
 
 /**
  * The mark a course still needs, from the calculator's saved marks:
@@ -53,6 +120,8 @@ export function gradeAnswer(courseId, { storage } = {}) {
     item: null,
   };
   if (current === null) return { ...base, status: 'none', text: '', short: '' };
+  // A course with minimums of its own (PCS211: 50% in THEORY and in LABORATORY) is not passed on the overall figure.
+  if (plan.requirements?.length) return withRequirements(courseId, saved, percents, { ...base, goal });
   const need = gradeNeeded(plan, percents, target.min, standing);
   if (need.status === 'secured') {
     const done = usesPass ? 'A pass is secured' : `${target.letter} is secured`;

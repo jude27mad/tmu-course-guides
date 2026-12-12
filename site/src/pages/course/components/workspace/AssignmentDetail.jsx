@@ -1,6 +1,6 @@
 import { AssessmentBody, CenBody, TopicBody } from '@src/pages/course/components/cards/ItemCards';
 import { finalId, readExam, setExam } from '@src/lib';
-import ExamEditor from '@src/components/examEditor/ExamEditor';
+import ExamEditor, { useEditorFocus } from '@src/components/examEditor/ExamEditor';
 import { useState } from 'react';
 import { useCourse } from '@src/pages/course/hooks/useCourseState';
 import { isSitting, passedWord } from './sittings';
@@ -17,7 +17,10 @@ export default function AssignmentDetail({ item, kind, assignments, back, return
   const entry = assignments?.entries.find((row) => row.id === item.id);
   // The final: the student's own date, time and room are entered here (and counted down to everywhere).
   const isFinal = kind !== 'topic' && finalId(courseId) === (courseId === 'cen100' ? `item:${item.id}` : item.id);
-  const [editingExam, setEditingExam] = useState(false);
+  // Kept with the item's id (the view stays mounted from one item to the next), so it is never open on another item.
+  const [editingFor, setEditingFor] = useState(null);
+  const editingExam = isFinal && editingFor === item.id;
+  const examOpener = useEditorFocus(editingExam);
   const exam = isFinal && progress.ready ? readExam(courseId) : null;
   const returnLabel = {
     work: 'Work',
@@ -77,11 +80,11 @@ export default function AssignmentDetail({ item, kind, assignments, back, return
             <p>{item.timing || 'Date pending · check D2L'}</p>
           )}
           {isFinal && !editingExam ? (
-            <button type="button" className={styles.markRow} disabled={!progress.ready} onClick={() => setEditingExam(true)} data-exam-edit>
+            <button type="button" ref={examOpener} className={styles.markRow} disabled={!progress.ready} onClick={() => setEditingFor(item.id)} data-exam-edit>
               {exam ? 'Edit exam date' : 'Add exam date'}
             </button>
           ) : null}
-          {isFinal && editingExam ? <ExamEditor code={course.code} exam={exam} onSave={(value) => setExam(courseId, value).saved} onClose={() => setEditingExam(false)} /> : null}
+          {isFinal && editingExam ? <ExamEditor code={course.code} exam={exam} onSave={(value) => setExam(courseId, value).saved} onClose={() => setEditingFor(null)} /> : null}
           <p className={styles.meta} role="status">
             {recorded.id === item.id ? recorded.text : ''}
           </p>

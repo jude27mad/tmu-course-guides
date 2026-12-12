@@ -104,7 +104,8 @@ function calendarEventsNow(courseId, items = []) {
       start = row.date;
       end = row.date;
       style = 'day';
-      qualifier = 'Time not posted';
+      // The student's own exam date with no time entered is not a time the course has yet to post.
+      qualifier = target.own ? 'Time not set' : 'Time not posted';
     } else if (row.precision === 'week' && target.window) {
       // CHY102 / PCS211: the published window, whose exact day is on D2L.
       allDay = true;

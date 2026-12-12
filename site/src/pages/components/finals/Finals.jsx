@@ -1,5 +1,5 @@
 import { EXAM_PERIOD, EXAM_SCHEDULE, setExam } from '@src/lib';
-import ExamEditor from '@src/components/examEditor/ExamEditor';
+import ExamEditor, { useEditorFocus } from '@src/components/examEditor/ExamEditor';
 import Link from 'next/link';
 import styles from '@src/pages/components/finals/finals.module.scss';
 import { useState } from 'react';
@@ -19,6 +19,7 @@ function Need({ row }) {
 
 function FinalRow({ row, progress }) {
   const [editing, setEditing] = useState(false);
+  const opener = useEditorFocus(editing);
   const save = (value) => setExam(row.courseId, value).saved;
   const weight = row.weight == null ? '' : `${row.weight}%`;
   return (
@@ -46,6 +47,7 @@ function FinalRow({ row, progress }) {
           {!editing && (
             <button
               type="button"
+              ref={opener}
               className={row.exam ? styles.plain : styles.primary}
               onClick={() => setEditing(true)}
               aria-label={`${row.exam ? 'Change' : 'Add'} the ${row.code} exam date`}

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useCourse } from '@src/pages/course/hooks/useCourseState';
 import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
@@ -35,6 +35,19 @@ export default function Work({ assignments, filter, navigate }) {
   const reveal = useRef(false);
   const [visibleFilter, setVisibleFilter] = useState(filter);
   const [confirmAll, setConfirmAll] = useState(false);
+  // The confirmation replaces the button that opened it. Focus goes to "Yes", back to the button on Cancel, and to
+  // the chosen filter once the rows have been recorded and the group has gone.
+  const confirmId = useId();
+  const markAllRef = useRef(null);
+  const confirmYesRef = useRef(null);
+  const confirmState = useRef({ was: false, recorded: false });
+  useEffect(() => {
+    const state = confirmState.current;
+    if (confirmAll) confirmYesRef.current?.focus({ preventScroll: true });
+    else if (state.was) (state.recorded ? filtersRef.current?.querySelector('[aria-pressed="true"]') : markAllRef.current)?.focus({ preventScroll: true });
+    state.was = confirmAll;
+    state.recorded = false;
+  }, [confirmAll]);
   const requestedRows = resultKey(assignments, filter);
   const visibleRows = resultKey(assignments, visibleFilter);
   useSelectionMotion(filtersRef, selectionRef, filter, '[aria-pressed="true"]');
@@ -129,18 +142,21 @@ export default function Work({ assignments, filter, navigate }) {
                     {heading} <span>{rows.length}</span>
                   </h3>
                   {key === 'pastDue' && rows.length > 1 && !confirmAll ? (
-                    <button type="button" className={styles.groupAction} onClick={() => setConfirmAll(true)} data-mark-all-past>
+                    <button type="button" ref={markAllRef} className={styles.groupAction} onClick={() => setConfirmAll(true)} data-mark-all-past>
                       Mark all {rows.length} done
                     </button>
                   ) : null}
                   {key === 'pastDue' && rows.length > 1 && confirmAll ? (
-                    <p className={styles.groupConfirm} data-mark-all-confirm>
-                      <span>Mark all {rows.length} as done?</span>
+                    <p className={styles.groupConfirm} role="group" aria-labelledby={confirmId} data-mark-all-confirm>
+                      <span id={confirmId}>Mark all {rows.length} as done?</span>
                       <button
                         type="button"
+                        ref={confirmYesRef}
                         className={styles.groupAction}
+                        aria-describedby={confirmId}
                         onClick={() => {
                           markAll(rows);
+                          confirmState.current.recorded = true;
                           setConfirmAll(false);
                         }}
                         data-mark-all-yes
