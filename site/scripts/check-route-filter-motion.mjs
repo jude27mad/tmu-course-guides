@@ -219,6 +219,53 @@ const ready = async (page) => {
   });
   await page.evaluate(() => document.fonts.ready);
 };
+
+// Playwright cannot pull WebKit beyond its native scroll limits. Recreate the
+// relative positions from the iPhone recording by moving the document over
+// its fixed artwork, then check the pixels in the exposed area at both ends.
+async function checkBounce(page) {
+  await page.goto(`${base}mth140/`);
+  await ready(page);
+  const samples = {};
+  for (const [edge, shift] of [['top', 96], ['bottom', -144]]) {
+    await page.evaluate((bottom) => window.scrollTo(0, bottom ? document.scrollingElement.scrollHeight : 0), shift < 0);
+    await page.waitForFunction((bottom) => bottom
+      ? Math.abs(document.querySelector('main').getBoundingClientRect().bottom - innerHeight) < 1
+      : scrollY === 0, shift < 0);
+    const gap = await page.evaluate((dy) => {
+      const main = document.querySelector('main');
+      main.style.top = dy + 'px';
+      const rect = main.getBoundingClientRect();
+      return dy > 0 ? rect.top : innerHeight - rect.bottom;
+    }, shift);
+    assert.ok(Math.abs(gap - Math.abs(shift)) < 1, `the ${edge} edge moved by ${gap}px`);
+    // The left margin is clear of the header, the pass and the scroll indicator.
+    const png = await page.screenshot({ path: path.join(report, `bounce-${edge}.png`), scale: 'css' });
+    samples[edge] = await page.evaluate(async ({ encoded, offset }) => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + encoded;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = 10;
+      canvas.height = Math.abs(offset) - 8;
+      const ctx = canvas.getContext('2d');
+      const y = offset > 0 ? 4 : img.height + offset + 4;
+      ctx.drawImage(img, -4, -y);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let light = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 200) light++;
+      }
+      return light / (pixels.length / 4);
+    }, { encoded: png.toString('base64'), offset: shift });
+    await page.evaluate(() => document.querySelector('main').style.removeProperty('top'));
+  }
+  for (const [edge, fraction] of Object.entries(samples)) {
+    assert.ok(fraction > 0.99, `the page covers the ${edge} bounce area: ${JSON.stringify(samples)}`);
+  }
+  return samples;
+}
+
 const settled = (page) => page.waitForFunction(() => {
   const content = document.querySelector('#course-content');
   const results = document.querySelector('[data-work-results]');
@@ -515,6 +562,7 @@ try {
     // Fail fast on this drawing regression; avoid spending the entire browser
     // run checking physics poses when the viewport is visibly empty.
     assert.ok(results.at(-1).pass, 'the badge must draw on its first returning frame');
+    await check(safari, { ...devices['iPhone 13'], colorScheme: 'light', reducedMotion: 'reduce' }, 'iphone-course-bounce', checkBounce);
     for (const reducedMotion of ['no-preference', 'reduce']) {
       await check(safari, { ...devices['iPhone 13'], reducedMotion }, `iphone-desk-menu-${reducedMotion}`, async (page) => {
         await page.goto(base);
