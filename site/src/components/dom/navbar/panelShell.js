@@ -82,19 +82,19 @@ export function buildShellTimeline({ isMobile }) {
     onReverseComplete: () => {
       gsap.set(moving, { willChange: 'auto' });
       if (ios) {
-        gsap.set(main, { clearProps: 'transform,transformOrigin,border,borderRadius' });
+        gsap.set(main, { clearProps: 'transform,transformOrigin,outline,outlineOffset,borderRadius' });
         markPageShrunk(false);
       }
     },
   });
 
   if (fluidCanvas) tl.to(fluidCanvas, { duration: 0, opacity: 0 }, 0);
-  // A border changes the content width as it animates, and the phone's
-  // light edge flashed against dark pages before the page had dimmed.
-  // Leave the dark page borderless throughout, including a reversed opening.
+  // The inset light outline takes no space. Animating a border instead
+  // narrowed the sheet and made Chromium anchor the scroll a pixel lower.
+  // Dark pages have no edge, including during a reversed opening.
   tl.to(main, { scale: 0.9, x: '-40vw', pointerEvents: 'none' }, 0);
   if (!ios) tl.to(main, { borderRadius: PAGE_RADIUS }, 0);
-  if (!prefersDark()) tl.to(main, { border: `2px solid ${pageEdgeColor()}` }, 0);
+  if (!prefersDark()) tl.to(main, { outline: `2px solid ${pageEdgeColor()}`, outlineOffset: '-2px' }, 0);
   // How far the page has shrunk, on the page's own ease (0 at the tap, 1 open).
   // Safari shows the page under its bars and, past the page's ends, one flat
   // colour; both follow it (global.scss): the card's reach under the bars
@@ -200,7 +200,7 @@ export function growPageBack({ main, layout, header, scene }) {
 
   // What the animations end on, underneath them. The card's light edge goes at
   // once (it is dim here); its corners round off as it grows.
-  gsap.set(main, { clearProps: 'border,borderRadius', opacity: 1, pointerEvents: 'auto', willChange: 'opacity, transform' });
+  gsap.set(main, { clearProps: 'outline,outlineOffset,borderRadius', opacity: 1, pointerEvents: 'auto', willChange: 'opacity, transform' });
   gsap.set(layout, { opacity: 1 });
   gsap.set(header, { x: 0, y: 0, scale: 1, autoAlpha: 1 });
 

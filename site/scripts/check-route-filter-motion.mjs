@@ -333,7 +333,7 @@ async function checkMobileMenu(page, name) {
       const menu = panel.getBoundingClientRect();
       window.menuFrames.push({
         time: performance.now(), phase: window.menuPhase,
-        page: { left: page.left, top: page.top, width: page.width },
+        page: { left: page.left, top: page.top, width: page.width, clientWidth: main.clientWidth },
         menu: { left: menu.left, top: menu.top, width: menu.width, height: menu.height },
         viewport: { width: innerWidth, height: innerHeight },
         opacity: Number(getComputedStyle(panel).opacity), scrollY, scrollTop: main.scrollTop,
@@ -447,9 +447,9 @@ async function checkMobileMenu(page, name) {
   const stray = frames.filter((frame) => frame.page.width > before.page.width + 2 || frame.page.left > before.page.left + 2);
   assert.deepEqual(stray.slice(0, 4), [], 'the shrinking page never grows or moves right');
   assert.ok(frames.every((frame) => frame.scrollY === before.scrollY && frame.scrollTop === before.scrollTop), 'the phone menu preserves the page scroll throughout both open/close cycles');
-  // The shell scales the page behind the menu and edges it, which resizes the Desk's sheet, so its heading is
-  // measured again while scaled. The drawing must stay on its words: it once moved up off them (about 19 px on an
-  // iPhone) until the menu had closed.
+  assert.ok(frames.every((frame) => frame.page.clientWidth === before.page.clientWidth), 'the menu never changes the page layout width');
+  // The drawing must stay on its words even if measured during the scale.
+  // It once moved about 19 px on an iPhone until the menu had closed.
   const drawn = frames.filter((frame) => frame.drawing.length);
   const lifted = drawn.filter((frame) => frame.drawing.join() !== drawn[0].drawing.join());
   assert.deepEqual(lifted.slice(0, 2).map((frame) => `${frame.phase}: ${frame.drawing.join(', ')}`), [], `the Desk's drawn heading stays on its words while the menu opens and closes (at rest: ${drawn[0]?.drawing.join(', ')})`);
@@ -666,8 +666,7 @@ try {
       const course = await cycle('course-end-search', () => page.keyboard.press('Control+k'), () => page.keyboard.press('Escape'));
       // The Desk ends in the dark footer: at its end, and short of it while the
       // footer is under the toolbar, the colour past the end is the ink before the
-      // tap and must stay so. (The shell's page border lengthens the document by a
-      // few pixels, so "at the end" alone cannot decide it.)
+      // tap and must stay so, including when just short of the document end.
       const darkEnds = {};
       for (const [label, short] of [['desk-end-search', 0], ['desk-near-end-search', 40]]) {
         await page.goto(base);

@@ -433,7 +433,7 @@ function Layout({ children, layoutRef, mainRef, router }) {
     const fading = [main, viewCanvas()].filter(Boolean);
     gsap.set('#loader', { autoAlpha: 0, display: 'none' });
     gsap.set(layoutRef.current, { height: '100%', opacity: 1 });
-    gsap.set(main, { clearProps: 'transform,transformOrigin,left,border,borderRadius', opacity: 1, pointerEvents: 'auto', willChange: 'opacity, transform' });
+    gsap.set(main, { clearProps: 'transform,transformOrigin,left,border,borderRadius,outline,outlineOffset', opacity: 1, pointerEvents: 'auto', willChange: 'opacity, transform' });
     markPageShrunk(false);
     gsap.set(paper, { display: 'block', autoAlpha: 1 });
     if (!run.steady) gsap.set(header, { x: 0, y: 0, scale: 1, autoAlpha: 1 });

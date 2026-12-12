@@ -18,7 +18,7 @@ test('preparing the menu during a page transition preserves the navbar reveal', 
     .replace("'@src/utils/scrollRoot'", `'${new URL('../src/utils/scrollRoot.js', import.meta.url).href}'`);
   const { buildShellTimeline } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
   const header = { autoAlpha: 0, x: 0, y: 0, scale: 1, willChange: 'auto' };
-  const main = { borderRadius: 0, border: 'none', scale: 1, pointerEvents: 'auto', x: 0, willChange: 'auto' };
+  const main = { borderRadius: 0, outline: 'none', outlineOffset: 0, scale: 1, pointerEvents: 'auto', x: 0, willChange: 'auto' };
   const layout = { opacity: 1, height: '100%' };
   const previousDocument = globalThis.document;
   globalThis.document = {

@@ -449,10 +449,11 @@ test('colours written from scripts follow the stylesheet in both schemes', async
   assert.doesNotMatch(calendar, /TOKENS\./);
   assert.match(calendar, /lightColors: \{ main: 'var\(--accent\)', container: 'var\(--card\)', onContainer: 'var\(--text\)' \}/);
   assert.doesNotMatch(calendar, /isDark\s*:/);
-  // Menu and Search only draw the page border in light mode. A desktop route
+  // Menu and Search only draw an inset outline in light mode. A desktop route
   // transition keeps its own edge in both schemes.
   const shell = await read('../src/components/dom/navbar/panelShell.js');
-  assert.match(shell, /if \(!prefersDark\(\)\) tl\.to\(main, \{ border: `2px solid \$\{pageEdgeColor\(\)\}`/);
+  assert.doesNotMatch(shell, /\bborder:/);
+  assert.match(shell, /if \(!prefersDark\(\)\) tl\.to\(main, \{ outline: `2px solid \$\{pageEdgeColor\(\)\}`, outlineOffset: '-2px'/);
   assert.match(await read('../src/components/dom/Layout.jsx'), /border: `2px solid \$\{pageEdgeColor\(\)\}`/);
   for (const path of ['../src/components/dom/navbar/panelShell.js', '../src/components/dom/Layout.jsx']) assert.doesNotMatch(await read(path), /TOKENS\.page/, path);
   // Light mode dims the shrunk page to 30%; dark mode keeps it an opaque ink card on wide screens.
