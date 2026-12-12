@@ -179,6 +179,11 @@
   &:global(.js) :global(#loader[aria-hidden='false']) ~ .layout .routePaper {
     display: block;
   }
+  // WebKit scrolls to a whole CSS pixel even when the last course row ends
+  // on a fraction. Match scrollHeight during a fade without adding scroll.
+  .routePaper {
+    height: round(nearest, 100%, 1px);
+  }
   // The artwork reaches under Safari's bars (--edge-bleed-* in global.scss), and
   // the paper caps that cover that reach belong to `main`, which fades during a
   // page change. The page's paper covers the reach meanwhile: two strips outside
