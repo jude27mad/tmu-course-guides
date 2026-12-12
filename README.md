@@ -10,19 +10,20 @@ No account, installation or download is needed.
 
 ## Getting started
 
-1. **Start at the Desk.** **This week** shows open coursework for the next seven days across all five courses. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
-2. **Open a guide.** Tap the front card of the course deck on the Desk to open its guide; flick it away, or use the left and right arrow keys, to bring another course to the front. You can also choose it on **Courses** (turn the sphere to it, or use the list under it) or from the **Menu**.
-3. **Find your lab details.** MTH140 and MTH141 show the published quiz weeks. Check D2L for your lab date and room. In CEN100, you can select your Innovation Challenge group for group-specific submission instructions.
-4. **Open your work.** Each guide starts with a compact **Work** list. Use **Open**, **All** or **Done**, then open an assignment for its dates, requirements, checklist and notes. **Back** restores your filter and place in the list. Past-due and undated work stay visible.
-5. **Check the schedule.** **Schedule** has an agenda for phones and a calendar on wider screens. Both open the same assignment details. **All dates** includes earlier deadlines. Times are in Toronto; a quiz week or unconfirmed date is labelled as such.
-6. **Record progress in the details.** Tick preparation steps as you finish them, and mark each submission separately under **My plan & completion**. Math guides also have **Study** for topic material; **Course info** holds grading, contacts and policies.
-7. **Calculate your grade.** Open **Grades** to see your weighted average and how much of the course is still open. Tap an assessment to enter a mark, move the slider to try a future score, or choose a target letter to see what you need.
+1. **Start at the Desk.** It opens on the next thing due across your courses, with the time left and **Done**. **This week** shows open coursework for the next seven days. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
+2. **Add your exam dates.** The University gives each student their own final-exam schedule in MyServiceHub (Manage Classes, then View My Exam Schedule), so the guides cannot know it. From four weeks before exams the Desk lists your **Finals**: add each date, start time and room once, and the Desk, the course cards, the guide and its Schedule count down to it. You can also add it in a guide’s **Next deadline** box.
+3. **Open a guide.** Tap the front card of the course deck on the Desk to open its guide; flick it away, or use the left and right arrow keys, to bring another course to the front. You can also choose it on **Courses** (turn the sphere to it, or use the list under it) or from the **Menu**.
+4. **Find your lab details.** MTH140 and MTH141 show the published quiz weeks. Check D2L for your lab date and room. In CEN100, you can select your Innovation Challenge group for group-specific submission instructions.
+5. **Open your work.** Each guide starts with a compact **Work** list. Use **Open**, **All** or **Done**, then open an assignment for its dates, requirements, checklist and notes. **Back** restores your filter and place in the list. Past-due and undated work stay visible.
+6. **Check the schedule.** **Schedule** has an agenda for phones and a calendar on wider screens. Both open the same assignment details. **All dates** includes earlier deadlines. Times are in Toronto; a quiz week or unconfirmed date is labelled as such.
+7. **Record progress in the details.** Tick preparation steps as you finish them, and mark each submission separately under **My plan & completion**. The tick box in a guide’s **Next deadline** box records the next item in one tap. Math and science guides also have **Study** for topic material, with a **Self-check** that goes through the skills one at a time; **Course info** holds grading, contacts and policies.
+8. **Calculate your grade.** Open **Grades** to see your weighted average and how much of the course is still open. Tap an assessment to enter a mark, move the slider to try a future score, or choose a target letter to see what you need. Once marks are in, the guide’s **Next deadline** box and the Desk’s **Finals** list say what you need on the final.
 
 ## Pages
 
 | Page | What it shows |
 |---|---|
-| **Desk** | A deck of cards for the five course guides, the next seven days and your next deadline. All courses appear by default, with an optional course filter saved in this browser. |
+| **Desk** | The next thing due, a deck of cards for the five course guides with the time left on each, your finals near exams, the next seven days and your next deadline. All courses appear by default, with an optional course filter saved in this browser. |
 | **Courses** | A sphere of record sleeves, one for each of the degree's 45 courses, each appearing several times over: the five guides so far print their code, name and next deadline, and the other 40 are numbered test pressings still to come. Turn it to a guide and open it with its button or Enter. The same guides are listed underneath. |
 | **CEN100, MTH140, MTH141** | Work, Schedule, Grades and Course info, with Study in the math courses. Each assignment has its own detail view. |
 | **CHY102, PCS211** | The same views as the math guides, written from the Fall 2026 outlines: CHY102's Mastering Chemistry homework, both midterms and exam wrappers; PCS211's labs and tutorials in their two-week windows and the midterm. Course info lists the class times. |
@@ -69,7 +70,7 @@ Use **Guide tools** beside D2L at the top of each guide:
 
 On the Desk, open **Back up or restore** and choose **Download full backup**. Transfer the JSON file to your other device, open the same menu there, and choose **Import a backup**. You can also use **Guide tools** in any course.
 
-The file includes all five courses’ checklists, completion records, study progress, notes, target dates, calculator marks and grade targets, along with your CHY102 grading scheme, CEN100 group and Desk course selection. Import combines progress and keeps existing marks, notes and preferences when they conflict. Keep your file private because it can contain grades and personal notes.
+The file includes all five courses’ checklists, completion records, study progress, notes, target dates, calculator marks and grade targets, along with your exam dates, CHY102 grading scheme, CEN100 group and Desk course selection. Import combines progress and keeps existing marks, notes and preferences when they conflict. Keep your file private because it can contain grades and personal notes.
 
 Progress saved by earlier versions of the website carries over automatically.
 

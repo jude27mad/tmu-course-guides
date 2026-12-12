@@ -153,6 +153,18 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-12-what-to-do-next",
+  "date": "December 12, 2026",
+  "title": "What to do next, without the reading",
+  "text": "The Desk now opens on one answer: the next thing due, how long is left and a Done button. Add each final from your own exam schedule (MyServiceHub, Manage Classes, View My Exam Schedule) and it counts down on the Desk, the course cards, the course page and the calendar. Each course page says what you need on the final for your target grade, and Study has a self-check that goes through one skill at a time.",
+  "items": [
+   "Desk: the introduction is replaced by the next item across your courses. From four weeks before exams, a Finals list shows each final, its date once you add it, the time left and the mark you need.",
+   "Course pages: the Next deadline box has Done, Add exam date and the mark you need. Past-due work that was never marked can be marked done in one tap.",
+   "Study: Self-check shows one skill at a time with Can do and Not yet, then lists the topics to review.",
+   "Exam dates stay in this browser and are included in a full backup."
+  ]
+ },
+ {
   "id": "2026-12-10-desk-heading-stays-put",
   "date": "December 10, 2026",
   "title": "The Desk's heading stays put",

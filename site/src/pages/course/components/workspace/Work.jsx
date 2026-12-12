@@ -34,6 +34,7 @@ export default function Work({ assignments, filter, navigate }) {
   const resultsRef = useRef(null);
   const reveal = useRef(false);
   const [visibleFilter, setVisibleFilter] = useState(filter);
+  const [confirmAll, setConfirmAll] = useState(false);
   const requestedRows = resultKey(assignments, filter);
   const visibleRows = resultKey(assignments, visibleFilter);
   useSelectionMotion(filtersRef, selectionRef, filter, '[aria-pressed="true"]');
@@ -76,6 +77,8 @@ export default function Work({ assignments, filter, navigate }) {
     return () => gsap.killTweensOf(results);
   }, [filter, visibleFilter, requestedRows, visibleRows, still]);
 
+  // A student who never kept the records has a term of them under "Past due": one press records every passed part.
+  const markAll = (rows) => rows.forEach((entry) => entry.rows.forEach((row) => row.markable && !row.done && row.passed && progress.setDone(courseId, row.id, true)));
   const content = info.items || info.assessments;
   const count = assignments?.entries.length || content.length;
   const done = assignments?.done.length || 0;
@@ -125,6 +128,30 @@ export default function Work({ assignments, filter, navigate }) {
                   <h3 className={styles.groupTitle}>
                     {heading} <span>{rows.length}</span>
                   </h3>
+                  {key === 'pastDue' && rows.length > 1 && !confirmAll ? (
+                    <button type="button" className={styles.groupAction} onClick={() => setConfirmAll(true)} data-mark-all-past>
+                      Mark all {rows.length} done
+                    </button>
+                  ) : null}
+                  {key === 'pastDue' && rows.length > 1 && confirmAll ? (
+                    <p className={styles.groupConfirm} data-mark-all-confirm>
+                      <span>Mark all {rows.length} as done?</span>
+                      <button
+                        type="button"
+                        className={styles.groupAction}
+                        onClick={() => {
+                          markAll(rows);
+                          setConfirmAll(false);
+                        }}
+                        data-mark-all-yes
+                      >
+                        Yes, mark done
+                      </button>
+                      <button type="button" className={styles.groupAction} onClick={() => setConfirmAll(false)}>
+                        Cancel
+                      </button>
+                    </p>
+                  ) : null}
                   <ul className={styles.workList}>
                     {rows.map((entry) => {
                       const item = content.find((candidate) => candidate.id === entry.id);

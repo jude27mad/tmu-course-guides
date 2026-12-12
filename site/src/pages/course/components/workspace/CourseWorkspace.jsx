@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { assignmentList, countdown, countdownStatus, currentTermWeek, groups } from '@src/lib';
+import { EXAM_PERIOD, assignmentList, countdown, countdownStatus, currentTermWeek, finalId, groups } from '@src/lib';
+import { useCourseCompanion } from '@src/lib/react';
 import CourseBadge from '@src/components/courseBadge/CourseBadge';
+import ExamEditor from '@src/components/examEditor/ExamEditor';
 import GuideTools from '@src/pages/course/components/tools/GuideTools';
 // eslint-disable-next-line import/extensions
 import { openGuideTools } from '@src/pages/course/components/tools/dialog.mjs';
@@ -44,6 +46,17 @@ export default function CourseWorkspace() {
   // has no date in the course data), not "No upcoming deadlines".
   const next = live?.next || live?.items.find((item) => item.kind === 'final' && item.precision === 'pending' && !item.done) || null;
   const left = timeLeft(next, live?.now);
+  // What the box under the tabs can do about the next item: record it, take the student's own exam date for a
+  // final, and say the mark the course still needs from the calculator's saved marks.
+  const companion = useCourseCompanion(courseId);
+  const [editingExam, setEditingExam] = useState(false);
+  const nextIsFinal = !!next && next.id === finalId(courseId);
+  const need = companion.need && companion.need.status !== 'none' ? companion.need : null;
+  // A final is recorded once it has been written, not before.
+  const canMark = !!live && !!next && next.markable && !next.done && (!nextIsFinal || next.passed);
+  let nextWhen = next ? [next.dateLabel, next.timeLabel || next.cta].filter(Boolean).join(' · ') : '';
+  // A final with no saved date: when finals are, not a sentence about what is still to be announced.
+  if (nextIsFinal && next.precision === 'pending') nextWhen = `Exam period ${EXAM_PERIOD.label}`;
   const completed = live?.progress?.completed || 0;
   const total = live?.progress?.total || 0;
   // This term week ("Week 8 · Oct 26–Nov 1"), after mount only; nothing outside the term.
@@ -62,7 +75,6 @@ export default function CourseWorkspace() {
             ) : null}
           </p>
           <h1>{course.name}</h1>
-          <p className={styles.headerNote}>Your course, at a glance.</p>
         </div>
         <div className={styles.artwork}>
           <CourseBadge instanceId={`header-${courseId}`} courseId={courseId} next={next} ready={!!live} />
@@ -113,13 +125,51 @@ export default function CourseWorkspace() {
               ) : null}
             </span>
             {next ? (
-              <Link id="course-next-link" href={`/${courseId}/#${next.anchor}`} scroll={false}>
-                <strong>{next.title} ↗</strong>
-                <span>{[next.dateLabel, next.timeLabel || next.cta].filter(Boolean).join(' · ')}</span>
-              </Link>
+              <div className={styles.nextItem}>
+                {/* A box to tick, as on a to-do list: it sits beside the two lines, so the card keeps its height. */}
+                {canMark ? (
+                  <button
+                    type="button"
+                    className={styles.nextCheck}
+                    onClick={() => progress.markDone(courseId, next.id)}
+                    aria-label={`Mark ${next.title} done`}
+                    title="Mark done"
+                    data-course-next-done
+                  >
+                    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+                      <circle cx="12" cy="12" r="10" />
+                      <path d="M7.5 12.4l3 3 6-6.6" />
+                    </svg>
+                  </button>
+                ) : null}
+                <Link id="course-next-link" href={`/${courseId}/#${next.anchor}`} scroll={false}>
+                  <strong>{next.title} ↗</strong>
+                  <span>{nextWhen}</span>
+                </Link>
+              </div>
             ) : (
               <span>{live ? 'No upcoming deadlines' : 'Loading deadlines…'}</span>
             )}
+            {live && next && (nextIsFinal || need || progress.canUndo()) ? (
+              <div className={styles.nextActions} data-course-next-actions>
+                {nextIsFinal && !editingExam ? (
+                  <button type="button" className={next.exam ? styles.nextPlain : styles.nextPrimary} onClick={() => setEditingExam(true)} data-course-exam-edit>
+                    {next.exam ? 'Edit exam date' : 'Add exam date'}
+                  </button>
+                ) : null}
+                {progress.canUndo() ? (
+                  <button type="button" className={styles.nextPlain} onClick={() => progress.undo()}>
+                    Undo
+                  </button>
+                ) : null}
+                {need || nextIsFinal ? (
+                  <Link href={`/${courseId}/#grades`} scroll={false} className={styles.nextNeed} data-course-need={need ? need.status : 'none'}>
+                    {need ? need.text : 'What do I need?'}
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
+            {editingExam && nextIsFinal ? <ExamEditor code={course.code} exam={companion.exam} onSave={companion.saveExam} onClose={() => setEditingExam(false)} /> : null}
           </div>
           <div className={styles.progress}>
             <span>

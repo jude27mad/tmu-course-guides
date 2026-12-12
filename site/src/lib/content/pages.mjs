@@ -551,7 +551,7 @@ export const PRIVACY={
    "text": "No site analytics, tracking cookies or session recording. Fonts, scripts and artwork load from this site."
   },
   {
-   "text": "This browser stores your course progress, calculator marks, CEN100 group and Desk course selection. Downloading a full backup copies those records, including grades and private notes, into a file you control. Imports are read on your device. Clearing browser data can erase records you have not backed up."
+   "text": "This browser stores your course progress, calculator marks, the exam dates you add, CEN100 group and Desk course selection. Downloading a full backup copies those records, including grades and private notes, into a file you control. Imports are read on your device. Clearing browser data can erase records you have not backed up."
   },
   {
    "text": "Staff names and contact details from course-only documents are omitted. Check D2L for current contacts."
@@ -565,5 +565,5 @@ export const PRIVACY={
    "after": "."
   }
  ],
- "updated": "Updated December 1, 2026."
+ "updated": "Updated December 12, 2026."
 };

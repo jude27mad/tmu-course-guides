@@ -13,12 +13,14 @@ The data layer every page uses. Pages import from `@src/lib` (plain functions) a
 | Path | What |
 |---|---|
 | `index.js` | The public API (re-exports). |
-| `react.js` | Hooks: `useNow`, `useProgress`, `useSection`, `useMotionPaused`, `useGrades`. |
+| `react.js` | Hooks: `useNow`, `useProgress`, `useSection`, `useMotionPaused`, `useGrades`, `useSaved`, `useDeskNow`, `useCourseCompanion`. |
 | `courses.mjs` | `COURSES`, `DEGREE_COURSES`, palettes, links and the saved CEN100 project group. |
 | `courseInks.mjs` | The course inks: each department's ink and tint, and each guide's record-sleeve inks (ground, type, second ink). The Courses sphere's sleeves and the lanyard passes (`badgeLook` in `palette.mjs`) both read it. |
 | `data.mjs` | `DATA`: the vendored math records plus CHY102 and PCS211; `isScience(id)`. Lib modules read course records from here. |
 | `science.mjs` | CHY102 / PCS211 deadline rules in the vendored target shape: due vs starts, week windows, their calendar file. |
 | `deadlines.mjs` | `deadlines`, `buckets`, `nextDeadline`, `countdown`, `weeklyChecklist`, `assessments`, `deskSnapshot`, `workList`. |
+| `exams.mjs` | The student's own final-exam dates (`tmu-exams-v1`): `readExams`, `setExam`, `examWhen`, `finalId`, `EXAM_PERIOD`, and where the University posts each student's schedule (`EXAM_SCHEDULE`). `deadlines.mjs` reads them, so a saved date turns that course's pending final into a dated item everywhere; with none saved every result is unchanged. |
+| `companion.mjs` | The answers the pages lead with: `deskNow` (the one next item across the chosen courses, then up to three more, and the finals), `finals` (each open final with its date, time left and the mark needed) and `gradeAnswer` (one sentence from the typed marks and target: "Need 72.7% on the final exam for a B-."). |
 | `assignments.mjs` | `assignmentList`, `calendarEvents`: one entry per content item and one event per dated deadline row. |
 | `weeks.mjs` | `currentTermWeek`: this Toronto day's term week and its label, or null outside the term. `TERM_WEEKS`: how many weeks the term has. |
 | `info.mjs` | `courseInfo`. |
@@ -49,6 +51,7 @@ The data layer every page uses. Pages import from `@src/lib` (plain functions) a
 | `guide-motion-paused` | raw `true` / `false` | `setMotionPaused` |
 | `tmu-desk-courses-v1` | Selected course IDs. A missing key shows all courses, and an empty list shows none. | Desk course picker, `importGuideBackup` |
 | `cen100-grades-v1`, `mth140-grades-v1`, `mth141-grades-v1`, `chy102-grades-v1`, `pcs211-grades-v1` | `{"marks":{"quiz-1":"17/20","midterm":"74.5"},"target":80}` (CHY102 adds `"variant":"scheme-2"` once a scheme is chosen). Full backups include the typed marks, grade target and grading scheme. | `writeGrades`, `importGuideBackup` |
+| `tmu-exams-v1` | `{"mth140":{"date":"2026-12-14","time":"09:00","room":"KHE 127"}}`: the student's own final-exam dates, one per course; `time` and `room` are optional (the editor offers the exam period's dates). A course with no date is absent. Full backups include it when any are saved. | `setExam`, `writeExams`, `importGuideBackup` |
 | `tmu-guides-storage-check` | `"1"`, written and removed at once to learn whether saving works | `gradesSavable` (when Grades opens) |
 | `guide-motion-level` | legacy; removed on load | `useMotionPaused` |
 

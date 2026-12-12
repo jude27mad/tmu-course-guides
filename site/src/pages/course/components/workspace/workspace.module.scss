@@ -113,10 +113,6 @@
   text-transform: uppercase;
   display: block;
 }
-.headerNote {
-  margin-top: 12px;
-  font-size: 16px;
-}
 .artwork {
   width: clamp(156px, 26vw, 336px);
   height: clamp(126px, 13.5vw, 190px);
@@ -319,6 +315,92 @@
     }
   }
 }
+// The next item with its tick box. The box is as tall as the two lines beside it, so recording costs no height.
+.nextItem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  a {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+.nextCheck {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 4px 0 0 -9px;
+  border-radius: 50%;
+  color: var(--accent);
+  cursor: pointer;
+  touch-action: manipulation;
+  svg {
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  path {
+    opacity: 0.3;
+    transition: opacity 120ms ease;
+  }
+  &:hover path,
+  &:focus-visible path,
+  &:active path {
+    opacity: 1;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  @media (forced-colors: active) {
+    color: ButtonText;
+  }
+}
+// What else can be done about the next item, under it: the exam date, Undo, and the mark the course still needs.
+.nextActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  margin-top: 6px;
+  button,
+  a {
+    @include type.role(label);
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.nextPrimary {
+  padding: 0 18px;
+  border-radius: 22px;
+  color: var(--onAccentFill, var(--onAccent));
+  background: var(--accentFill, var(--accent));
+}
+.nextPlain,
+.next a.nextNeed {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.next a.nextNeed {
+  @include type.role(meta);
+  display: inline-flex;
+}
 // The label row: "Next deadline" with the time left beside it, in the Desk's status
 // colours (lib/palette.mjs). Same line height as the label, so the card keeps its size.
 .nextHeading {
@@ -497,6 +579,112 @@
   span {
     font-size: 14px;
     font-weight: 400;
+  }
+}
+// Study's self-check (Study.jsx): one skill, two answers.
+.selfCheck {
+  padding: 16px 20px 12px;
+  border-radius: 12px;
+  background: var(--fillColor);
+  box-shadow: inset 0 0 0 1px var(--border);
+  margin: 4px 0 24px;
+  progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 4px;
+    margin: 8px 0 12px;
+    border: none;
+    background: var(--border);
+  }
+  progress::-webkit-progress-bar {
+    background: var(--border);
+  }
+  progress::-webkit-progress-value {
+    background: var(--accent);
+  }
+  progress::-moz-progress-bar {
+    background: var(--accent);
+  }
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.selfCheckCount {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.selfCheckSkill {
+  @include type.role(title);
+  margin-top: 2px;
+  min-height: 2.7em;
+}
+.selfCheckActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 8px;
+  button {
+    @include type.role(label);
+    min-height: 44px;
+    cursor: pointer;
+    touch-action: manipulation;
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+}
+.selfCheckLater {
+  padding: 0 6px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.selfCheckReview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  a {
+    @include type.role(label);
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--accent);
+  }
+}
+// One action for a whole group (Work's "Mark all done" under Past due).
+.groupAction {
+  @include type.role(label);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -8px 0 6px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.groupConfirm {
+  @include type.role(label);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+  margin: -8px 0 6px;
+  .groupAction {
+    margin: 0;
   }
 }
 .workList {
@@ -817,9 +1005,6 @@
     width: 112px;
     height: 112px;
     border-radius: 10px;
-  }
-  .headerNote {
-    display: none;
   }
   .navigation {
     a {
