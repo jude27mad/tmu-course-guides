@@ -2,6 +2,7 @@
 // Only the records explicitly named here can be read from or written to storage.
 import { COURSE_IDS, getGroup, normalizeDeskCourses, setGroup } from './courses.mjs';
 import { DATA } from './data.mjs';
+import { cleanExams, readExams, writeExams } from './exams.mjs';
 import { cleanGradeRecord, readGrades, writeGrades } from './grades.mjs';
 import * as CEN from './content/cen.mjs';
 import * as MATH from './content/math.mjs';
@@ -45,6 +46,9 @@ export function exportFullBackup({ now = new Date(), storage } = {}) {
     }),
   );
   const data = { format: FORMAT, version: VERSION, exportedAt: date.toISOString(), courses, deskCourses: readDeskCourses(store) };
+  // The student's own exam dates: left out when none are saved, so a file without them is what it always was.
+  const exams = readExams(store);
+  if (Object.keys(exams).length) data.exams = exams;
   return {
     name: `tmu-course-guides-backup-${today(date)}.json`,
     type: 'application/json',
@@ -66,9 +70,11 @@ function validCourse(id, record) {
 }
 
 function validFullBackup(data) {
-  const { version, courses, deskCourses, exportedAt } = data;
+  const { version, courses, deskCourses, exportedAt, exams } = data;
   return (
     version === VERSION &&
+    // Optional: files made before exam dates were saved have no `exams`.
+    (exams === undefined || (isRecord(exams) && sameRecord(exams, cleanExams(exams)))) &&
     isRecord(courses) &&
     Object.keys(courses).length === COURSE_IDS.length &&
     typeof exportedAt === 'string' &&
@@ -112,6 +118,12 @@ function mergeFullBackup(data, stage) {
     const mergedGrades = { ...fillMissing(grades, incoming.grades), marks: fillMissing(grades.marks, incoming.grades.marks) };
     if (!sameRecord(grades, mergedGrades)) writeGrades(id, stage, mergedGrades);
   });
+  if (data.exams) {
+    // An exam already saved here is kept whole; the file only adds courses that have none.
+    const exams = readExams(stage);
+    const merged = { ...data.exams, ...exams };
+    if (!sameRecord(exams, merged)) writeExams(stage, merged);
+  }
   if (data.deskCourses !== null && readDeskCourses(stage) === null) {
     const ids = normalizeDeskCourses(data.deskCourses);
     if (ids !== COURSE_IDS) writeJSON(stage, KEYS.deskCourses, ids);

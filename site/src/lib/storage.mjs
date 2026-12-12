@@ -25,6 +25,8 @@ export const KEYS = {
   legacyMotion: 'guide-motion-level',
   theme: 'tmu-guide-theme-v1',
   deskCourses: 'tmu-desk-courses-v1',
+  // The student's own final-exam date, time and room for each course (lib/exams.mjs).
+  exams: 'tmu-exams-v1',
   sound: 'tmu-guide-sound-v1',
 };
 
@@ -32,7 +34,7 @@ const COURSE_OF_KEY = new Map();
 for (const course of ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211']) for (const key of Object.values(KEYS[course])) COURSE_OF_KEY.set(key, course);
 /** The course a storage key belongs to, or null (motion, theme, unknown keys). */
 export const courseOfKey = (key) => COURSE_OF_KEY.get(key) ?? null;
-export const KNOWN_KEYS = new Set([...COURSE_OF_KEY.keys(), KEYS.motion, KEYS.deskCourses]);
+export const KNOWN_KEYS = new Set([...COURSE_OF_KEY.keys(), KEYS.motion, KEYS.deskCourses, KEYS.exams]);
 
 /** The browser's localStorage, or null when it is missing or its getter throws (blocked cookies, sandboxed frames). */
 export function defaultStorage() {

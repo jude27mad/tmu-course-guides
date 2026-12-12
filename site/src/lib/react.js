@@ -7,7 +7,7 @@
  */
 import React from 'react';
 
-import { STORAGE_KEYS, gradesSavable, motionPaused, readGrades, setMotionPaused, setSection, sharedProgress, subscribeGrades, writeGrades } from './index.js';
+import { COURSE_IDS, STORAGE_KEYS, deskNow, finals, gradeAnswer, gradesSavable, motionPaused, readExams, readGrades, setExam, setMotionPaused, setSection, sharedProgress, subscribeGrades, writeGrades } from './index.js';
 
 const { useCallback, useEffect, useMemo, useState } = React;
 
@@ -83,6 +83,57 @@ export const useProgress = () => {
   }, []);
 
   return useMemo(() => ({ ...(api || PRE_MOUNT), version, ready: !!api }), [api, version]);
+};
+
+/**
+ * A number that changes after any saved change to the guides' records (done marks, grades, exam dates, selected
+ * courses), from this page or another tab. Null until mounted. Use it as a dependency for values read from storage.
+ */
+export const useSaved = () => {
+  const [version, setVersion] = useState(null);
+  useEffect(() => {
+    setVersion(0);
+    return sharedProgress().subscribe(() => setVersion((value) => value + 1));
+  }, []);
+  return version;
+};
+
+/**
+ * The Desk's first answer (deskNow) for the selected courses: { ready, lead, then, finals, missing, examPeriod }.
+ * Recomputed each minute and after any saved change. `ready` is false until mounted.
+ */
+export const useDeskNow = (courseIds = COURSE_IDS) => {
+  const now = useNow(60000);
+  const saved = useSaved();
+  return useMemo(() => {
+    const empty = { ready: false, now: null, lead: null, then: [], finals: [], missing: 0, examPeriod: false };
+    if (!now || saved === null) return empty;
+    try {
+      return { ready: true, now, ...deskNow({ now, courseIds }) };
+    } catch {
+      return { ...empty, ready: true, now };
+    }
+  }, [now, saved, courseIds]);
+};
+
+/**
+ * One course's companion facts: { ready, final, need, exam, saveExam }.
+ * - `final`: its finals() row (null once the exam is recorded as written), `need`: gradeAnswer() for the course.
+ * - `saveExam({ date, time, room } | null)` stores the student's own exam details and returns whether storage kept
+ *   them.
+ */
+export const useCourseCompanion = (courseId) => {
+  const now = useNow(60000);
+  const saved = useSaved();
+  const saveExam = useCallback((value) => setExam(courseId, value).saved, [courseId]);
+  return useMemo(() => {
+    if (!now || saved === null) return { ready: false, now: null, final: null, need: null, exam: null, saveExam };
+    try {
+      return { ready: true, now, final: finals({ now, courseIds: [courseId] })[0] || null, need: gradeAnswer(courseId), exam: readExams()[courseId] || null, saveExam };
+    } catch {
+      return { ready: true, now, final: null, need: null, exam: null, saveExam };
+    }
+  }, [now, saved, courseId, saveExam]);
 };
 
 /** Compatibility with the retired section picker. */
