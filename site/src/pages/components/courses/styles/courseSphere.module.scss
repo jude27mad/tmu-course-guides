@@ -114,6 +114,24 @@
         0 -10px 14px 6px var(--black),
         0 -10px 14px 6px var(--black);
     }
+    // The code fades into the ink towards its foot. The line's ground once did this by reaching over it, unevenly
+    // from one stage to another; the fade was liked, so it is drawn here on purpose, the same at every size.
+    :global(.infinite-menu__title)::after {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(
+        to bottom,
+        transparent 22%,
+        rgba(var(--inkRgb), 0.07) 40%,
+        rgba(var(--inkRgb), 0.19) 53%,
+        rgba(var(--inkRgb), 0.38) 66%,
+        rgba(var(--inkRgb), 0.6) 79%,
+        rgba(var(--inkRgb), 0.75) 100%
+      );
+      content: '';
+      pointer-events: none;
+    }
     :global(.infinite-menu__description) {
       bottom: 22px;
       max-width: min(36ch, calc(100% - 108px));

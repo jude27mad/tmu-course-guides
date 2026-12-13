@@ -677,7 +677,7 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
     /:global\(\.infinite-menu__title\),\s*:global\(\.infinite-menu__description\) \{\s*top: auto;\s*right: auto;\s*left: 20px;\s*border-radius: 4px;\s*background-color: var\(--black\);\s*box-shadow: 0 0 14px 12px var\(--black\);\s*text-align: left;\s*transform: none;\s*\}/,
   );
   // The code is painted over the line's ground, and its own ground (laid twice) stops at its foot, so neither shades
-  // the other's words (the line's ground reaching up used to grey the foot of the code). The line's ground has a second
+  // the other's words. The line's ground has a second
   // layer reaching up under the code, so there is no seam between the two, set 16px to the right so it stays off the
   // stage's left edge, where the menu draws its keyboard focus ring. The code's foot is set 4px above the line's own
   // height (the menu's line size, clamp(0.85rem, 1.5cqw, 1.05rem), at line-height 1.55) and never lower than 52px, so
@@ -685,6 +685,11 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
   assert.match(
     side,
     /:global\(\.infinite-menu__title\) \{\s*z-index: 1;\s*bottom: max\(52px, calc\(22px \+ 1\.55 \* clamp\(0\.85rem, calc\(var\(--layout-width\) \* 0\.015\), 1\.05rem\) \+ 4px\)\);\s*bottom: max\(52px, calc\(22px \+ 1\.55 \* clamp\(0\.85rem, 1\.5cqw, 1\.05rem\) \+ 4px\)\);\s*max-width: calc\(100% - 108px\);\s*font-size: clamp\(1\.3rem, calc\(var\(--layout-width\) \* 0\.06\), 1\.8rem\);\s*box-shadow:\s*0 -10px 14px 6px var\(--black\),\s*0 -10px 14px 6px var\(--black\);\s*\}/,
+  );
+  // The code fades into the ink towards its foot: drawn on purpose, as the line's ground once did it by reaching over.
+  assert.match(
+    side,
+    /:global\(\.infinite-menu__title\)::after \{\s*position: absolute;\s*inset: 0;\s*border-radius: inherit;\s*background: linear-gradient\(\s*to bottom,\s*transparent 22%,\s*rgba\(var\(--inkRgb\), 0\.07\) 40%,\s*rgba\(var\(--inkRgb\), 0\.19\) 53%,\s*rgba\(var\(--inkRgb\), 0\.38\) 66%,\s*rgba\(var\(--inkRgb\), 0\.6\) 79%,\s*rgba\(var\(--inkRgb\), 0\.75\) 100%\s*\);\s*content: '';\s*pointer-events: none;\s*\}/,
   );
   assert.match(
     side,
