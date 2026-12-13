@@ -65,13 +65,13 @@ export function tileOrder(count, front = 1) {
 // courses: COURSES. dates: each course's nextDate, in course order. images: one picture per course of the degree,
 // the guides' sleeves in course order and then the test pressings (sleeves.mjs, degreeSleeves). first: the id of the
 // course to face the front first (a guide's id, or course-<n> for one to come); any other id leaves the first guide
-// there. lead: the guide that leads the others when first is a course to come (the guide the sphere opened on).
-// total: how many courses the degree has.
+// there. lead: the guide the sphere opened on, which leads the others (when not given, first). total: how many
+// courses the degree has.
 // Returns the items, one to a tile, and beside them which course each one is (a course's id, or course-<n> for one
-// to come). The guides sit together at the front, the one to face the front on tile 0 and the others in course order
-// round it, and the courses to come follow in number order, each next to the one before (tileOrder). A course to
-// come that is to face the front changes places with the guide on tile 0, and every other card stays where it was.
-export function sphereItems({ courses, dates = [], images = [], first = null, lead = null, basePath = '', total = courses.length }) {
+// to come). The guides sit together at the front, the lead on tile 0 and the others in course order round it, and the
+// courses to come follow in number order, each next to the one before (tileOrder). Any other course that is to face
+// the front changes places with the card on tile 0, and every other card stays where it was.
+export function sphereItems({ courses, dates = [], images = [], first = null, lead = first, basePath = '', total = courses.length }) {
   const guides = courses.map((course, index) => ({
     id: course.id,
     item: {
@@ -86,7 +86,7 @@ export function sphereItems({ courses, dates = [], images = [], first = null, le
     toCome.push({ id: `course-${n}`, item: { image: images[n - 1], title: `Course ${n}`, description: TO_COME_LINE } });
   }
   const place = (id) => guides.findIndex((each) => each.id === id);
-  const led = place(first) >= 0 ? place(first) : place(lead);
+  const led = place(lead);
   const cards = [...(led > 0 ? [guides[led], ...guides.slice(0, led), ...guides.slice(led + 1)] : guides), ...toCome];
   const order = tileOrder(cards.length, guides.length);
   const shown = new Array(cards.length);

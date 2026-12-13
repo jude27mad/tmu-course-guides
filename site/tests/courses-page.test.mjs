@@ -488,8 +488,23 @@ test('the items: the first course at the front, each guide linked under the base
   keptLed.ids.forEach((id, tile) => {
     if (tile !== 0 && tile !== wasLed) assert.equal(id, led.ids[tile]);
   });
-  // A guide to face the front is its own lead, whatever lead is given.
-  assert.deepEqual(sphereItems({ courses: COURSES, images, first: lead.id, lead: COURSES[1].id, total: DEGREE_COURSES }), led);
+  // And for a guide kept on a new canvas: it changes places with the guide that led, and the other guides stay put.
+  COURSES.filter((course) => course.id !== lead.id).forEach((course) => {
+    const keptGuide = sphereItems({ courses: COURSES, images, first: course.id, lead: lead.id, total: DEGREE_COURSES });
+    const wasGuide = led.ids.indexOf(course.id);
+    assert.equal(keptGuide.ids[0], course.id);
+    assert.equal(keptGuide.ids[wasGuide], lead.id);
+    keptGuide.ids.forEach((id, tile) => {
+      if (tile !== 0 && tile !== wasGuide) assert.equal(id, led.ids[tile]);
+    });
+  });
+  // With no lead (the Desk has nothing next), a kept guide changes places with the first guide.
+  const keptFirst = sphereItems({ courses: COURSES, images, first: lead.id, lead: null, total: DEGREE_COURSES });
+  assert.equal(keptFirst.ids[0], lead.id);
+  assert.equal(keptFirst.ids[plainOrder.ids.indexOf(lead.id)], COURSES[0].id);
+  keptFirst.ids.forEach((id, tile) => {
+    if (tile !== 0 && tile !== plainOrder.ids.indexOf(lead.id)) assert.equal(id, plainOrder.ids[tile]);
+  });
   // Without a basePath the links are the routes; no first course, or one that is not on the sphere, leaves the order.
   [null, 'nope', COURSES[0].id].forEach((first) => {
     const plain = sphereItems({ courses: COURSES, first });
@@ -661,7 +676,12 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
     side,
     /:global\(\.infinite-menu__title\),\s*:global\(\.infinite-menu__description\) \{\s*top: auto;\s*right: auto;\s*left: 20px;\s*border-radius: 4px;\s*background-color: var\(--black\);\s*box-shadow: 0 0 14px 12px var\(--black\);\s*text-align: left;\s*transform: none;\s*\}/,
   );
-  assert.match(side, /:global\(\.infinite-menu__title\) \{\s*bottom: 52px;\s*max-width: calc\(100% - 108px\);\s*font-size: clamp\(1\.3rem, calc\(var\(--layout-width\) \* 0\.06\), 1\.8rem\);\s*\}/);
+  // The code is painted over the line's ground, and its own ground stops at its foot, so neither shades the other's
+  // words (the line's ground reaching up used to grey the foot of the code).
+  assert.match(
+    side,
+    /:global\(\.infinite-menu__title\) \{\s*z-index: 1;\s*bottom: 52px;\s*max-width: calc\(100% - 108px\);\s*font-size: clamp\(1\.3rem, calc\(var\(--layout-width\) \* 0\.06\), 1\.8rem\);\s*box-shadow: 0 -10px 14px 6px var\(--black\);\s*\}/,
+  );
   assert.match(
     side,
     /:global\(\.infinite-menu__description\) \{\s*bottom: 22px;\s*max-width: min\(36ch, calc\(100% - 108px\)\);\s*overflow: hidden;\s*white-space: nowrap;\s*text-overflow: ellipsis;\s*color: var\(--mutedOnDark\);\s*\}/,

@@ -95,10 +95,15 @@
       text-align: left;
       transform: none;
     }
+    // The code sits just above its line, so it is painted over the line's ground, and its own ground reaches up and
+    // to the sides but stops at its foot, where the line's ground takes over; one ground can then never shade the
+    // other's words.
     :global(.infinite-menu__title) {
+      z-index: 1;
       bottom: 52px;
       max-width: calc(100% - 108px);
       font-size: clamp(1.3rem, calc(var(--layout-width) * 0.06), 1.8rem);
+      box-shadow: 0 -10px 14px 6px var(--black);
     }
     :global(.infinite-menu__description) {
       bottom: 22px;
