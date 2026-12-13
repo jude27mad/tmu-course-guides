@@ -118,8 +118,8 @@ function CourseSphere({ desk, onPresence }) {
   }, [show, ready, printable, print, dates, faces]);
 
   // The course with the next deadline faces the front first, as it leads the Desk; on a new canvas, the course that
-  // was facing, with every other card where it was. The menu turns its first item to the front, so that course goes
-  // first (sphereItems.mjs).
+  // was facing, which changes places with the card that led while every other card stays where it was. The menu
+  // turns its first item to the front, so that course goes first (sphereItems.mjs).
   const lead = desk?.next?.courseId || null;
   const first = (attempt > 0 && kept) || lead;
   const sphere = useMemo(

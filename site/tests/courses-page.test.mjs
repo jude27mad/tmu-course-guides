@@ -488,8 +488,23 @@ test('the items: the first course at the front, each guide linked under the base
   keptLed.ids.forEach((id, tile) => {
     if (tile !== 0 && tile !== wasLed) assert.equal(id, led.ids[tile]);
   });
-  // A guide to face the front is its own lead, whatever lead is given.
-  assert.deepEqual(sphereItems({ courses: COURSES, images, first: lead.id, lead: COURSES[1].id, total: DEGREE_COURSES }), led);
+  // And for a guide kept on a new canvas: it changes places with the guide that led, and the other guides stay put.
+  COURSES.filter((course) => course.id !== lead.id).forEach((course) => {
+    const keptGuide = sphereItems({ courses: COURSES, images, first: course.id, lead: lead.id, total: DEGREE_COURSES });
+    const wasGuide = led.ids.indexOf(course.id);
+    assert.equal(keptGuide.ids[0], course.id);
+    assert.equal(keptGuide.ids[wasGuide], lead.id);
+    keptGuide.ids.forEach((id, tile) => {
+      if (tile !== 0 && tile !== wasGuide) assert.equal(id, led.ids[tile]);
+    });
+  });
+  // With no lead (the Desk has nothing next), a kept guide changes places with the first guide.
+  const keptFirst = sphereItems({ courses: COURSES, images, first: lead.id, lead: null, total: DEGREE_COURSES });
+  assert.equal(keptFirst.ids[0], lead.id);
+  assert.equal(keptFirst.ids[plainOrder.ids.indexOf(lead.id)], COURSES[0].id);
+  keptFirst.ids.forEach((id, tile) => {
+    if (tile !== 0 && tile !== plainOrder.ids.indexOf(lead.id)) assert.equal(id, plainOrder.ids[tile]);
+  });
   // Without a basePath the links are the routes; no first course, or one that is not on the sphere, leaves the order.
   [null, 'nope', COURSES[0].id].forEach((first) => {
     const plain = sphereItems({ courses: COURSES, first });
@@ -661,10 +676,24 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
     side,
     /:global\(\.infinite-menu__title\),\s*:global\(\.infinite-menu__description\) \{\s*top: auto;\s*right: auto;\s*left: 20px;\s*border-radius: 4px;\s*background-color: var\(--black\);\s*box-shadow: 0 0 14px 12px var\(--black\);\s*text-align: left;\s*transform: none;\s*\}/,
   );
-  assert.match(side, /:global\(\.infinite-menu__title\) \{\s*bottom: 52px;\s*max-width: calc\(100% - 108px\);\s*font-size: clamp\(1\.3rem, calc\(var\(--layout-width\) \* 0\.06\), 1\.8rem\);\s*\}/);
+  // The code is painted over the line's ground, and its own ground (laid twice) stops at its foot, so neither shades
+  // the other's words. The line's ground has a second
+  // layer reaching up under the code, so there is no seam between the two, set 16px to the right so it stays off the
+  // stage's left edge, where the menu draws its keyboard focus ring. The code's foot is set 4px above the line's own
+  // height (the menu's line size, clamp(0.85rem, 1.5cqw, 1.05rem), at line-height 1.55) and never lower than 52px, so
+  // the two never overlap with a large default font, and a narrow stage keeps room for a minimum font size.
   assert.match(
     side,
-    /:global\(\.infinite-menu__description\) \{\s*bottom: 22px;\s*max-width: min\(36ch, calc\(100% - 108px\)\);\s*overflow: hidden;\s*white-space: nowrap;\s*text-overflow: ellipsis;\s*color: var\(--mutedOnDark\);\s*\}/,
+    /:global\(\.infinite-menu__title\) \{\s*z-index: 1;\s*bottom: max\(52px, calc\(22px \+ 1\.55 \* clamp\(0\.85rem, calc\(var\(--layout-width\) \* 0\.015\), 1\.05rem\) \+ 4px\)\);\s*bottom: max\(52px, calc\(22px \+ 1\.55 \* clamp\(0\.85rem, 1\.5cqw, 1\.05rem\) \+ 4px\)\);\s*max-width: calc\(100% - 108px\);\s*font-size: clamp\(1\.3rem, calc\(var\(--layout-width\) \* 0\.06\), 1\.8rem\);\s*box-shadow:\s*0 -10px 14px 6px var\(--black\),\s*0 -10px 14px 6px var\(--black\);\s*\}/,
+  );
+  // The code fades into the ink towards its foot: drawn on purpose, as the line's ground once did it by reaching over.
+  assert.match(
+    side,
+    /:global\(\.infinite-menu__title\)::after \{\s*position: absolute;\s*inset: 0;\s*border-radius: inherit;\s*background: linear-gradient\(\s*to bottom,\s*transparent 22%,\s*rgba\(var\(--inkRgb\), 0\.07\) 40%,\s*rgba\(var\(--inkRgb\), 0\.19\) 53%,\s*rgba\(var\(--inkRgb\), 0\.38\) 66%,\s*rgba\(var\(--inkRgb\), 0\.6\) 79%,\s*rgba\(var\(--inkRgb\), 0\.75\) 100%\s*\);\s*content: '';\s*pointer-events: none;\s*\}/,
+  );
+  assert.match(
+    side,
+    /:global\(\.infinite-menu__description\) \{\s*bottom: 22px;\s*max-width: min\(36ch, calc\(100% - 108px\)\);\s*overflow: hidden;\s*white-space: nowrap;\s*text-overflow: ellipsis;\s*color: var\(--mutedOnDark\);\s*box-shadow:\s*0 0 14px 12px var\(--black\),\s*16px -12px 14px 24px var\(--black\);\s*\}/,
   );
   // The line is muted by its colour, so its ground is solid; while the sphere turns the menu's own fade still hides it.
   assert.match(side, /&:not\(\[data-moving='true'\]\) :global\(\.infinite-menu__description\) \{\s*opacity: 1;\s*\}/);

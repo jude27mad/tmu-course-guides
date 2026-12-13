@@ -95,10 +95,42 @@
       text-align: left;
       transform: none;
     }
+    // The code sits just above its line, so neither ground may shade the other's words. The code is painted over the
+    // line's ground, and its own ground (laid twice, to be solid at its sides) reaches up and to the sides but stops
+    // at its foot. The line's ground has a second layer that reaches up under the code, past its foot and its far
+    // end, so the two make one patch with no seam, whichever is the wider; that layer is set 16px to the right, so
+    // it stops short of the stage's left edge, where the menu draws its keyboard focus ring. The code stands at least
+    // 4px clear of its line: its foot is set by the line's height (the menu's line size at line-height 1.55) and never
+    // lower than 52px, which leaves room on a narrow stage for a line enlarged by a browser's minimum font size. The
+    // height is measured first on the stage's width for Safari 15, which has no container units, then on the menu's
+    // width as the menu sizes the line.
     :global(.infinite-menu__title) {
-      bottom: 52px;
+      z-index: 1;
+      bottom: max(52px, calc(22px + 1.55 * clamp(0.85rem, calc(var(--layout-width) * 0.015), 1.05rem) + 4px));
+      bottom: max(52px, calc(22px + 1.55 * clamp(0.85rem, 1.5cqw, 1.05rem) + 4px));
       max-width: calc(100% - 108px);
       font-size: clamp(1.3rem, calc(var(--layout-width) * 0.06), 1.8rem);
+      box-shadow:
+        0 -10px 14px 6px var(--black),
+        0 -10px 14px 6px var(--black);
+    }
+    // The code fades into the ink towards its foot. The line's ground once did this by reaching over it, unevenly
+    // from one stage to another; the fade was liked, so it is drawn here on purpose, the same at every size.
+    :global(.infinite-menu__title)::after {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(
+        to bottom,
+        transparent 22%,
+        rgba(var(--inkRgb), 0.07) 40%,
+        rgba(var(--inkRgb), 0.19) 53%,
+        rgba(var(--inkRgb), 0.38) 66%,
+        rgba(var(--inkRgb), 0.6) 79%,
+        rgba(var(--inkRgb), 0.75) 100%
+      );
+      content: '';
+      pointer-events: none;
     }
     :global(.infinite-menu__description) {
       bottom: 22px;
@@ -107,6 +139,9 @@
       white-space: nowrap;
       text-overflow: ellipsis;
       color: var(--mutedOnDark);
+      box-shadow:
+        0 0 14px 12px var(--black),
+        16px -12px 14px 24px var(--black);
     }
     &:not([data-moving='true']) :global(.infinite-menu__description) {
       opacity: 1;
