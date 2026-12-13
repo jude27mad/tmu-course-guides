@@ -4,8 +4,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { blockAutoscroll, blockWheel, canScroll, lockKey } from '../src/utils/scrollTrialGuards.mjs';
 
-// The browser-scrolled page is an opt-in trial (?scroll=fast). Without the link nothing changes; with it,
-// input that scrolls nothing today must still scroll nothing.
+// Touch input always uses a native scroller. Mouse-only desktops retain the opt-in trial.
 const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
 
 function boot({ search = '', stored = null, userAgent = 'Mozilla/5.0 (Linux; Android 15; Pixel 9)', platform = 'Linux armv8l', touch = 5 } = {}) {
@@ -62,19 +61,29 @@ test('the trial cannot break the motion setting or the layout choice before it',
   assert.ok(!/\\/.test(script), 'BOOT is a template literal: no backslashes');
 });
 
-test('only the opted-in, motion-on, contained page becomes a scroller, and never while Lenis is stopped', () => {
+test('touch screens use a native scroller even with the desktop trial off', () => {
+  for (const search of ['', '?scroll=classic', '?scroll=fast']) {
+    assert.equal(boot({ search }).attributes['data-touch-scroll'], '');
+    assert.equal(boot({ search, touch: 10, platform: 'Win32' }).attributes['data-touch-scroll'], '', 'hybrid laptop');
+    assert.equal(boot({ search, touch: 0 }).attributes['data-touch-scroll'], undefined);
+    assert.equal(boot({ search, userAgent: 'iPhone' }).attributes['data-touch-scroll'], undefined, 'document scroll');
+  }
+});
+
+test('touch and opt-in contained scrollers share keyboard, pinch and menu locks', () => {
   const css = read('../src/pages/app.module.scss');
-  // today's page is untouched
+  // Mouse-only desktop without the trial.
   assert.match(css.slice(css.indexOf('.layout {'), css.indexOf('.mainContainer {')), /\.main \{[\s\S]*?overflow: hidden;/);
   const start = css.indexOf(":global(html[data-scroll-trial='fast'][data-motion='on']:not([data-scroll-mode='document'])) .layout .main {");
   assert.notEqual(start, -1, 'the trial rule is scoped to the opt-in, motion on and the contained layout');
   const block = css.slice(start, css.indexOf('\n}\n', start));
-  assert.match(block, /touch-action: pinch-zoom;/, 'a pan never becomes native panning');
+  assert.ok(css.slice(0, start).trimEnd().endsWith(":global(html[data-touch-scroll][data-motion='on']:not([data-scroll-mode='document'])) .layout .main,"));
+  assert.doesNotMatch(block, /touch-action:\s*(?:none|pinch-zoom);/, 'single-finger panning stays native');
   assert.match(block, /&:not\(:global\(\.lenis-stopped\)\):not\(\[data-multitouch\]\):not\(\[data-keylock\]\) \{\s*overflow-y: auto;\s*overscroll-behavior-y: contain;\s*\}/, 'locked while Lenis is stopped, during a two-finger gesture and for a key Lenis does not take');
   assert.doesNotMatch(block, /overscroll-behavior: contain|overscroll-behavior-x/, 'horizontal overscroll still reaches the back gesture');
   assert.match(block, /:global\(\[data-lenis-prevent\] \*\) \{\s*overscroll-behavior-y: contain;/, 'calendar scrollers keep their overscroll');
   const source = read('../src/utils/scrollRoot.js');
-  assert.match(source, /dataset\.scrollTrial === 'fast' && dataset\.motion === 'on' && dataset\.scrollMode !== 'document'/);
+  assert.match(source, /\(dataset\.touchScroll !== undefined \|\| dataset\.scrollTrial === 'fast'\) && dataset\.motion === 'on' && dataset\.scrollMode !== 'document'/);
 });
 
 // A tiny DOM: enough for closest/contains/parentElement and computed overflow.

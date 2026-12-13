@@ -1,184 +1,106 @@
-@import '@src/styles/functions';
+@use '@src/styles/typography' as type;
 
-.root {
-  position: relative;
-  padding-top: calc(var(--layout-columns-gap) * 6);
-  // Paper everywhere but the window: the original section was solid paper around a
-  // photo; the photo is now a window onto the dark shader, so the paper comes
-  // from the window's own spread (clipped to the section).
-  background-color: transparent;
-  overflow: hidden;
-  box-shadow: 0 0 0 calc(var(--layout-columns-gap) * 0.5) var(--white);
-  @include mobile {
-    padding-top: calc(var(--layout-columns-gap) * 4);
+.container {
+  @include type.role(body);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 16px;
+  margin: 4px 0 16px;
+  padding: clamp(12px, 2vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: none;
+  @media (max-width: 812px) {
+    grid-template-columns: minmax(0, 1fr);
   }
-  &.empty {
-    background-color: var(--white);
+  :global(.p-l) {
+    @include type.role(title);
   }
-  .nameContainer {
-    position: relative;
-    z-index: 1;
-    display: flex;
-
-    flex-direction: column;
-
-    > span {
-      color: var(--panelText);
-    }
-    .itemTitle {
-      max-width: 85%;
-      @include mobile {
-        max-width: 100%;
-      }
-    }
-  }
-  .container {
-    margin-top: calc(var(--layout-columns-gap) * 2);
-
-    align-items: center;
-
-    .descWrapperBottom {
-      position: relative;
-      z-index: 1;
-      min-width: 0;
-      grid-column: 1 / 8;
-      grid-row: 1;
-      @include mobile {
-        grid-column: 1 / 7;
-        grid-row: auto;
-      }
-
-      .progress {
-        padding-top: var(--layout-columns-gap);
-      }
-
-      .buttonContainer {
-        margin-top: var(--layout-columns-gap);
-        display: flex;
-        flex-wrap: wrap;
-        gap: calc(var(--layout-columns-gap) * 0.5);
-        @include mobile {
-          gap: calc(var(--layout-columns-gap) * 0.5);
-        }
-      }
-
-      .note {
-        margin-top: calc(var(--layout-columns-gap) * 0.5);
-        &:empty {
-          margin-top: 0;
-        }
-      }
-    }
-
-    .deadlineHeading {
-      padding-bottom: var(--layout-columns-gap);
-      .cutoff {
-        white-space: nowrap;
-      }
-    }
-
-    // The old countdown face (d/h/m/s) in the original loader-counter type.
-    .countdown {
-      display: flex;
-      gap: var(--layout-columns-gap);
-      padding-bottom: var(--layout-columns-gap);
-      &:empty {
-        padding-bottom: 0;
-      }
-      .unit {
-        display: flex;
-        flex-direction: column;
-        > i {
-          font-style: normal;
-          opacity: 0.6;
-        }
-      }
-      .digits,
-      .word {
-        font-variant-numeric: tabular-nums;
-        line-height: 100%;
-        color: var(--status, inherit);
-      }
-    }
-
-    // Status colours, from the time left: only the countdown and its badge use them.
-    [data-status='onTrack'] {
-      --status: var(--statusOnTrack);
-    }
-    [data-status='soon'] {
-      --status: var(--statusSoon);
-    }
-    [data-status='urgent'] {
-      --status: var(--statusUrgent);
-    }
-    [data-status='done'] {
-      --status: var(--statusDone);
-    }
-    .statusBadge {
-      width: fit-content;
-      margin-top: calc(var(--layout-columns-gap) * -0.5);
-      margin-bottom: var(--layout-columns-gap);
-      padding: 0.3em 0.8em;
-      border-radius: 999px;
-      color: var(--status);
-      background-color: var(--card);
-      box-shadow: inset 0 0 0 1px var(--border);
-      &[data-status='onTrack'] {
-        background-color: var(--accentTint);
-        box-shadow: none;
-      }
-      // Dark mode: an ink pill, edged like the other pills.
-      @media screen and (prefers-color-scheme: dark) {
-        &:not([data-status='onTrack']) {
-          box-shadow: inset 0 0 0 1px var(--borderStrong);
-        }
-      }
-    }
-
-    // One linked window onto the existing physics badge, in a stable DOM slot.
-    .imageContainer {
-      display: block;
-      overflow: hidden;
-      height: 53vw;
-      position: relative;
-      grid-column: 9 / 17;
-      grid-row: 1;
-      border-radius: calc(var(--layout-columns-gap) * 1);
-      box-shadow: 0 0 0 300vw var(--white);
-      // Dark mode: the window onto the artwork is edged.
-      @media screen and (prefers-color-scheme: dark) {
-        box-shadow:
-          inset 0 0 0 1px var(--windowEdge),
-          0 0 0 300vw var(--white);
-      }
-      &:focus-visible {
-        outline: 3px solid var(--accent);
-        outline-offset: 4px;
-      }
-      .cardArrow {
-        position: absolute;
-        right: calc(var(--layout-columns-gap) * 0.5);
-        bottom: calc(var(--layout-columns-gap) * 0.5);
-        width: 1.25rem;
-        height: 1.25rem;
-        fill: var(--panelText);
-        transform: rotate(-135deg);
-        pointer-events: none;
-      }
-      @include mobile {
-        height: 100vw;
-        grid-column: 1 / 7;
-        grid-row: auto;
-        border-radius: calc(var(--layout-columns-gap) * 0.5);
-      }
-    }
+  p + p:not(:empty) {
+    margin-top: 6px;
   }
 }
 
-// "Also due then": records due at the same instant as Next up, each a link to its assignment.
-.alsoDue a {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0 4px;
+}
+
+.receipt {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.courseLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+  color: var(--accent);
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// Only the clock ticks each second. Its label remains readable at all widths.
+.countdown {
+  display: flex;
+  gap: clamp(10px, 2vw, 24px);
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--status, inherit);
+  &:empty {
+    margin: 0;
+  }
+}
+.unit {
+  display: flex;
+  flex-direction: column;
+  > i {
+    @include type.role(meta);
+    color: var(--text);
+    font-style: normal;
+  }
+}
+.digits,
+.word {
+  @include type.role(section);
+  line-height: 1.05;
+  color: inherit;
+}
+
+.countdown,
+.statusBadge {
+  &[data-status='onTrack'] { --status: var(--statusOnTrack); }
+  &[data-status='soon'] { --status: var(--statusSoon); }
+  &[data-status='urgent'] { --status: var(--statusUrgent); }
+  &[data-status='done'] { --status: var(--statusDone); }
+}
+.statusBadge {
+  @include type.role(meta);
+  width: fit-content;
+  margin-top: 8px;
+  padding: 0.25em 0.75em;
+  border-radius: 999px;
+  color: var(--status);
+  background-color: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border);
+  &[data-status='onTrack'] {
+    background-color: var(--accentTint);
+    box-shadow: none;
+  }
+  @media screen and (prefers-color-scheme: dark) {
+    &:not([data-status='onTrack']) {
+      box-shadow: inset 0 0 0 1px var(--borderStrong);
+    }
+  }
 }
 
 .detailsToggle {
@@ -202,52 +124,5 @@
 
   &[aria-expanded='true']::after {
     transform: translateY(2px) rotate(225deg);
-  }
-}
-
-.root.embedded {
-  overflow: visible;
-  margin: 0.25rem 0 1rem;
-  padding: clamp(12px, 2vw, 24px);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: none;
-
-  .container {
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
-    gap: var(--layout-columns-gap);
-
-    .descWrapperBottom {
-      grid-column: 1;
-    }
-
-    .imageContainer {
-      grid-column: 2;
-      height: clamp(15rem, 32vw, 26rem);
-      overflow: visible;
-      box-shadow: none;
-
-      &::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-        border-radius: inherit;
-        box-shadow: 0 0 0 300vmax var(--white);
-        pointer-events: none;
-      }
-    }
-
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr);
-
-      .imageContainer {
-        grid-column: 1;
-        height: clamp(12rem, 55vw, 21rem);
-      }
-    }
   }
 }

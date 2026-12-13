@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { pagesServer, BASE } from './pages-server.mjs';
-import { openDeskDetails } from './desk-details.mjs';
+import { checkDeskDeckLinks } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -79,6 +79,7 @@ await check('offline: each course opens with its work list', async () => {
   ]) {
     await page.goto(`${site}${route}`, { waitUntil: 'load' });
     assert.equal(await heading(), title);
+    await page.locator(`[data-course-overview] [data-course-badge="${route.slice(0, -1)}"]`).waitFor({ timeout: 15000 });
     await page.locator('[data-assignment-link]').first().waitFor({ timeout: 15000 });
   }
 });
@@ -97,8 +98,12 @@ await check('offline: a link to another course opens it', async () => {
 
 await check('offline: the Desk and a folder address without its slash open', async () => {
   await page.goto(site, { waitUntil: 'load' });
-  await openDeskDetails(page);
-  await page.locator('#desk-next-heading, [data-desk-deadline]').first().waitFor({ timeout: 15000 });
+  await checkDeskDeckLinks(page, site);
+  await page.waitForFunction(() => {
+    const ribbon = document.querySelector('[data-desk-ribbon]');
+    const front = document.querySelector('[data-desk-deck] [data-front] [data-desk-card]');
+    return front && ribbon?.dataset.courseId === front.dataset.deskCard && ribbon.querySelector('textPath')?.textContent;
+  }, null, { timeout: 15000 });
   await page.goto(`${site}privacy`, { waitUntil: 'load' });
   assert.equal(await heading(), 'Privacy');
 });

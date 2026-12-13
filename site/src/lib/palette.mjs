@@ -43,7 +43,7 @@ export const DARK = Object.freeze({
   mutedOnArtwork: '#B4B4BB', // secondary text over the moving artwork (Menu, Search, the footer)
   border: '#3F3F46', // dividers and cards
   borderStrong: '#52525B', // pills, the tab bar and the glass controls
-  windowEdge: '#63636B', // the edge of every window onto the artwork, and of the page shrunk beside Menu
+  windowEdge: '#63636B', // the edge of every window onto the artwork
   fieldEdge: '#71717A', // text inputs and the calendar's controls
   accent: '#85C0FF', // TMU Blue's hue on the ink: links, selected tabs and filters
   accentTint: '#1C3754', // TMU Blue as a tint: the fill of a selected tab or filter
@@ -54,7 +54,7 @@ export const DARK = Object.freeze({
   soon: '#FBBF24',
   urgent: '#FCA5A5',
   done: '#4ADE80',
-  pageEdge: '#63636B', // the shrunk page's edge beside Menu and Search, and on a sliding page (the window edge)
+  pageEdge: '#63636B', // the desktop page transition's edge (the window edge)
 });
 /* The brightest band of the background artwork (components/canvas/background/Background.jsx, SWEEP.glow and its
    noise): text over the artwork (Menu, Search, the footer, the windows) must read over it as well as over the ink. */
@@ -65,10 +65,9 @@ export const ARTWORK_GLOW = '#444444';
 export const DARK_QUERY = 'screen and (prefers-color-scheme: dark)';
 /* Whether the device asks for dark mode on screen now (false outside a browser, and while printing). */
 export const prefersDark = () => typeof matchMedia === 'function' && matchMedia(DARK_QUERY).matches;
-/* The edge drawn round the page while Menu or Search shrinks it, or while a page change slides it. The dark page is
-   the same ink as the artwork's floor, so it takes the windows' edge. Behind a panel on a phone the shrunk page dims
-   to 5%, where only the paper's light edge still shows, so `dimmed` keeps that. */
-export const pageEdgeColor = (dimmed = false) => (prefersDark() && !dimmed ? DARK.pageEdge : TOKENS.page);
+/* The edge around a sliding page during a desktop route change. Menu and Search
+   only add the paper edge in light mode. */
+export const pageEdgeColor = () => (prefersDark() ? DARK.pageEdge : TOKENS.page);
 
 /* "r, g, b" for canvases and translucent CSS (rgba(var(--inkRgb), 0.2)). */
 export function rgbOf(hex) {

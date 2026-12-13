@@ -126,3 +126,15 @@ test('setDone drives the per-item completion checkboxes, including undated items
   assert.equal(progress.setDone('cen100', 'item:y7', false).changed, true);
   assert.equal(storage.data.get('cen100-personal-plan-v1'), '{"completed":{},"notes":{},"targets":{}}');
 });
+
+test('Mark done can name the control that marked it; pendingUndo gives it back and nothing else changes', () => {
+  const storage = memoryStorage();
+  const progress = createProgress(storage, { events: null });
+  progress.markDone('mth140', 'final', 'finals-written');
+  assert.deepEqual(progress.pendingUndo(), { courseId: 'mth140', itemId: 'final', from: 'finals-written' });
+  const record = storage.data.get('mth140-progress-v1');
+  progress.undo();
+  progress.markDone('mth140', 'final');
+  assert.deepEqual(progress.pendingUndo(), { courseId: 'mth140', itemId: 'final' }, 'without it the pending mark is as before');
+  assert.equal(storage.data.get('mth140-progress-v1'), record, 'the saved record is the same either way');
+});

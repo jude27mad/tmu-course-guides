@@ -112,7 +112,7 @@ async function check(name, run, options = {}) {
   } finally { await context.close(); }
 }
 try {
-  await check('Desk linked physics window supports touch and keyboard with one integrated deadline', async (page) => {
+  await check('The weekly details link opens one course pass with the same deadline by touch or keyboard', async (page) => {
     await page.clock.setFixedTime(new Date('2026-10-25T16:00:00Z'));
     // FMEA Part 2 shares Oct 28 and sorts before Reflection 1, and CHY102 Homework 6
     // is due Oct 26. Record both complete so this reflection-specific UI check still
@@ -131,15 +131,20 @@ try {
     const section = page.locator('[aria-labelledby="desk-next-heading"]');
     const deadline = section.locator('[data-desk-deadline="reflection-1"]');
     const link = section.getByRole('link', { name: 'Open CEN100 course guide', exact: true });
-    const settleBadge = async () => {
+    const checkPass = async () => {
+      const overview = page.locator('[data-course-overview]');
+      await overview.locator('[data-badge-instance="header-cen100"]').waitFor();
+      assert.equal(await page.locator('main [data-course-badge]').count(), 1);
+      assert.match(await overview.locator('#course-next-link').innerText(), /Reflection 1/i);
+      assert.match(await overview.innerText(), /Email Reflection 1 directly/);
       // An instant test scroll can fling the original lanyard outside its window.
       // Capture its settled pose, not two frames of that deliberately preserved swing.
       await page.waitForFunction(() => {
-        const element = document.querySelector('[data-badge-instance="desk-next"]');
+        const element = document.querySelector('[data-badge-instance="header-cen100"]');
         if (element?.dataset.badgeRendered !== 'true') return false;
         let fiber = element[Object.keys(element).find(key => key.startsWith('__reactFiber$'))];
         while (fiber && !fiber.memoizedProps?.value?.register) fiber = fiber.return;
-        const entry = fiber?.memoizedProps.value.getState().entries.find(item => item.id === 'desk-next');
+        const entry = fiber?.memoizedProps.value.getState().entries.find(item => item.id === 'header-cen100');
         const card = entry?.body.card.current;
         const anchor = entry?.body.fixed.current;
         if (!card || !anchor) return false;
@@ -154,17 +159,14 @@ try {
     assert.match(await deadline.innerText(), /Wed Oct 28[\s\S]*Due by end of day.*11:59 PM Toronto/);
     assert.doesNotMatch(await section.innerText(), /No section saved|Two individual reflections/);
     assert.match(await section.innerText(), /Email Reflection 1 directly/);
-    await link.scrollIntoViewIfNeeded();
-    await settleBadge();
+    assert.equal(await page.locator('main [data-course-badge]').count(), 0);
     await deadline.scrollIntoViewIfNeeded();
-    await settleBadge();
     await page.screenshot({ path: path.join(report, 'desk-integrated-timer-390.png') });
-    await link.scrollIntoViewIfNeeded();
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    // Tap the box's corner, outside the moving badge mesh: the whole window links.
-    await link.tap({ position: { x: 12, y: 12 } });
+    await link.tap();
     await page.waitForURL(url + 'cen100/');
     await ready(page);
+    await checkPass();
+    await page.screenshot({ path: path.join(report, 'course-pass-390.png') });
     await page.goto(url);
     await ready(page);
     await openDeskDetails(page);
@@ -175,11 +177,11 @@ try {
     assert.equal(await link.evaluate(element => document.activeElement === element), true);
     assert.equal(await link.evaluate(element => element.matches(':focus-visible')), true);
     assert.notEqual(await link.evaluate(element => getComputedStyle(element).outlineStyle), 'none');
-    await settleBadge();
-    await page.screenshot({ path: path.join(report, 'desk-card-keyboard-focus.png') });
+    await page.screenshot({ path: path.join(report, 'desk-link-keyboard-focus.png') });
     await page.keyboard.press('Enter');
     await page.waitForURL(url + 'cen100/');
     await ready(page);
+    await checkPass();
   });
   await check('long course pages retain paper behind the final work rows', async (page) => {
     await page.goto(url + 'cen100/');
@@ -215,6 +217,8 @@ try {
         await page.goto(url + course + '/');
         await ready(page);
         await aligned(page);
+        assert.equal(await page.locator('main [data-course-badge]').count(), 1);
+        assert.equal(await page.locator(`[data-course-overview] [data-badge-instance="header-${course}"]`).count(), 1);
         const headerGeometry = await page.evaluate(() => {
           const box = (selector) => document.querySelector(selector).getBoundingClientRect();
           const title = box('[class*="workspace_headingCopy"]');
@@ -222,8 +226,10 @@ try {
           const navigation = box('nav[aria-label="Course views"]');
           const selectors = document.querySelector('[class*="workspace_sectionControls"]')?.getBoundingClientRect() ?? null;
           const actions = box('[class*="workspace_actions"]');
-          return { titleLeft: title.left, navCenter: (navigation.left + navigation.right) / 2, viewportCenter: innerWidth / 2, selectorsLeft: selectors?.left ?? null, badgeRight: badge.right, actionsRight: actions.right };
+          return { titleLeft: title.left, badgeHeight: badge.height, badgeWidth: badge.width, overviewBottom: box('[data-course-overview]').bottom, navTop: navigation.top, navCenter: (navigation.left + navigation.right) / 2, viewportCenter: innerWidth / 2, selectorsLeft: selectors?.left ?? null, badgeRight: badge.right, actionsRight: actions.right };
         });
+        assert.ok(headerGeometry.badgeHeight > 200 && headerGeometry.badgeWidth > width / 3, 'the course pass has room to read at ' + width);
+        assert.ok(headerGeometry.navTop >= headerGeometry.overviewBottom - 1, 'course navigation follows the complete overview');
         assert.ok(Math.abs(headerGeometry.navCenter - headerGeometry.viewportCenter) < 1, JSON.stringify(headerGeometry));
         assert.equal(headerGeometry.selectorsLeft === null, course !== 'cen100', `${course}: group selection is available for the Innovation Challenge`);
         assert.equal(await page.locator('#course-section').count(), 0);
@@ -336,7 +342,7 @@ try {
       const a = boxes[i], b = boxes[j];
       assert.ok(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1, JSON.stringify(boxes));
     }
-    await page.waitForFunction(() => document.querySelector('main h1').getBoundingClientRect().top >= document.querySelector('header').getBoundingClientRect().bottom);
+    await page.waitForFunction(() => document.querySelector('[data-course-overview]').getBoundingClientRect().top >= document.querySelector('header').getBoundingClientRect().bottom);
     await page.screenshot({ path: path.join(report, 'navigation-320-double-text.png') });
     await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     await page.locator('#menu').waitFor();
@@ -354,6 +360,7 @@ try {
   await check('selection follows rapid taps and history without moving the page', async (page) => {
     await page.goto(url + 'mth140/');
     await ready(page);
+    await page.locator(nav).scrollIntoViewIfNeeded();
     const before = await page.locator(nav).boundingBox();
     await page.evaluate(() => {
       for (const hash of ['schedule', 'study', 'course-info']) document.querySelector('nav[aria-label="Course views"] a[href$="#' + hash + '"]').click();
@@ -454,6 +461,8 @@ try {
     await page.screenshot({ path: path.join(report, 'reduced-motion.png') });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => document.documentElement.dataset.motion === 'on');
+    // A large course overview can put the tabs below the fold on shorter phones.
+    await page.evaluate(() => (document.documentElement.dataset.scrollMode === 'document' ? window : document.querySelector('main')).scrollTo(0, 0));
     await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     await page.getByRole('button', { name: 'Pause motion', exact: false }).click();
     await page.waitForFunction(() => document.documentElement.dataset.motion === 'off');

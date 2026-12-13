@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 
-import { DESK_TEXT, EXAM_PERIOD, TERM_WEEKS, countdown, currentTermWeek, deskAgenda, finals } from '@src/lib';
+import { DESK_TEXT, EXAM_PERIOD, TERM_WEEKS, countdown, currentTermWeek } from '@src/lib';
 import CardSwap, { Card } from '@src/components/deskSheet/CardSwap';
 import DeskNow from '@src/pages/components/now/DeskNow';
 import Link from 'next/link';
@@ -23,14 +23,9 @@ const SWEEP_SPEED = [2, 1.5, 1.2];
 const SIDE_QUERY = '(min-width: 813px) and (min-aspect-ratio: 1/1)';
 const FAMILY = "'Inter Display', system-ui, sans-serif";
 
-// The ribbon's text, as Text Loop sets it: capitals, with its separator after it. The separator is a diamond that
-// Inter has (Text Loop's own star is not in the site's Inter files, so a device's fallback font would draw it).
+// The diamond is in the site's Inter files, unlike Text Loop's default star.
 const MARK = '\u25C6';
-const GAP = '\u00A0';
-const RIBBON_TEXT = DESK_TEXT.courses.map((course) => `${course.code} ${course.name}`).join(` ${MARK} `);
-const RIBBON_UNIT = `${RIBBON_TEXT.toUpperCase()}${GAP}${MARK}${GAP}`;
-const RIBBON_FONT = '600 100px Inter, system-ui, sans-serif';
-// In CSS pixels: the ribbon's type, its band, how far a wave rises and how fast the names pass.
+// In CSS pixels: the ribbon's type, its band, how far a wave rises and how fast the reminders pass.
 const TAPE = { text: 12.5, band: 30, wave: 18, speed: 26 };
 const TAPE_WIDE = { text: 15, band: 40, wave: 30, speed: 34 };
 // The deck's card and the step from each card to the one behind it.
@@ -41,35 +36,6 @@ const STACK_LARGE = { width: 440, height: 284, cardDistance: 46, verticalDistanc
 const LARGE_ROOM = { width: 520, height: 440 };
 
 const two = (value) => String(value).padStart(2, '0');
-
-// The length of one half-wave: a quadratic curve `width` long that rises `height` at its middle control point.
-const halfWave = (width, height) => {
-  let length = 0;
-  let fromX = 0;
-  let fromY = 0;
-  for (let step = 1; step <= 24; step += 1) {
-    const t = step / 24;
-    const x = width * t;
-    const y = 2 * (1 - t) * t * height;
-    length += Math.hypot(x - fromX, y - fromY);
-    fromX = x;
-    fromY = y;
-  }
-  return length;
-};
-
-// Text Loop spaces its text to fill its path exactly, so the path is cut to a whole number of text lengths:
-// otherwise a long line of names is squeezed into a short path, or a short one stretched along a long path.
-// Drawn in Text Loop's 1200 x 520 box, running past both of its edges.
-const wavePath = (textLength, height) => {
-  const total = Math.max(1, Math.ceil(1960 / textLength)) * textLength;
-  const count = Math.max(2, Math.round(total / 330));
-  let width = total / count;
-  for (let pass = 0; pass < 6; pass += 1) width *= total / (count * halfWave(width, height));
-  let d = `M -320 260 Q ${(-320 + width / 2).toFixed(1)} ${(260 - height).toFixed(1)} ${(-320 + width).toFixed(1)} 260`;
-  for (let index = 2; index <= count; index += 1) d += ` T ${(-320 + width * index).toFixed(1)} 260`;
-  return d;
-};
 
 // How much an element is drawn scaled by its own and its ancestors' transforms. The page is scaled down behind the
 // open menu or a panel (the iPhone and iPad shell), and a box read then is scaled with it.
@@ -94,8 +60,7 @@ const drawnScale = (element) => {
 };
 const hundredth = (value) => Math.round(value * 100) / 100;
 
-// Where the page's own heading words sit inside the hero (and how wide the ribbon's text runs at 100px), so the
-// drawing lands exactly on the words and the ribbon's path is cut to its text; and the room the deck has. Null
+// Where the page's own heading words sit inside the hero and the room the deck has. Null
 // until measured on the device. The places are in the hero's own layout pixels, whatever scale the page is drawn at
 // when they are read: measured behind the open menu, the drawing otherwise moved up off its words until it closed.
 function useSheet(rootRef, titleRef, roomRef) {
@@ -119,12 +84,9 @@ function useSheet(rootRef, titleRef, roomRef) {
           size: parseFloat(getComputedStyle(element).fontSize),
         };
       });
-      const probe = document.createElement('canvas').getContext('2d');
-      if (probe) probe.font = RIBBON_FONT;
       const next = {
         width: hundredth(frame.width / scale.x),
         words,
-        tape: probe ? Math.round(probe.measureText(RIBBON_UNIT).width) : 0,
         room: { width: Math.round(room.clientWidth), height: Math.round(room.clientHeight) },
       };
       setSheet((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
@@ -143,17 +105,25 @@ function useSheet(rootRef, titleRef, roomRef) {
 }
 
 // What a card says about its course's next item: when (top right) and what (bottom right). A date carries the time
-// left; a final with no date yet says when finals are; a course whose only open item is its final says so.
-function dueLine(item, now, final) {
-  if (!item) return final ? { when: EXAM_PERIOD.label, what: final.title } : { when: 'Nothing due', what: 'All clear' };
+// left; a final with no date yet (the course's next once nothing dated is left, guideOverview) says when finals are.
+function dueLine(item, now) {
+  if (!item) return { when: 'Nothing due', what: 'All clear' };
   if (item.precision === 'pending') return { when: item.kind === 'final' ? EXAM_PERIOD.label : item.dateLabel || 'Date pending', what: item.title };
   const left = now && !item.passed && (item.precision === 'exact' || item.precision === 'day') ? countdown(item, now)?.label : '';
   return { when: left ? `${item.dateLabel} · ${left}` : item.dateLabel || 'Date pending', what: item.title };
 }
 
+// The slot at the front is the only source for the ribbon, even when This week is filtered.
+// Keep the course code in the loop so switching between two pending finals is visible.
+function reminder({ course, next, pending }) {
+  if (pending) return '';
+  if (!next) return `${course.code} · Next up · Nothing due`;
+  return [course.code, 'Next up', next.title, next.dateLabel].filter(Boolean).join(' · ');
+}
+
 // The Desk's first screen: the companion's name set as a drafting sheet, with the term's five course cards dealt
 // under it (beside it on a wide screen that is not taller than it is wide). The heading is real text; React Bits' Tech Text draws over it, word for
-// word, so a letter can be outlined, measured and moved. A ribbon of the course names (React Bits' Text Loop)
+// word, so a letter can be outlined, measured and moved. A ribbon of the front card's next item (React Bits' Text Loop)
 // joins the heading to the deck (React Bits' Card Swap), whose front card is the course with the next deadline.
 // Each card is printed in its course's inks, as its record sleeve on the Courses sphere and its pass are.
 // Under the heading is the Desk's first answer (DeskNow): what is next and how long is left.
@@ -172,6 +142,7 @@ function Home({ desk, answer, selected }) {
   const [drawn, setDrawn] = useState(0);
   const [turn, setTurn] = useState(0);
   const [over, setOver] = useState(false);
+  const [frontIndex, setFrontIndex] = useState(0);
 
   const ready = Boolean(desk?.ready);
   // The large deck: beside the sheet, and in one column where there is room for it.
@@ -183,30 +154,9 @@ function Home({ desk, answer, selected }) {
   // course, so its lead is the next deadline across all of them, whichever courses the week below is filtered to.
   const cards = useMemo(() => {
     const list = ready && desk.courses.length ? desk.courses : DESK_TEXT.courses.map((course) => ({ course, next: null, pending: true }));
-    let next = null;
-    if (ready && desk.courses.length) {
-      try {
-        next = deskAgenda(desk.courses, { now: desk.now }).next;
-      } catch (error) {
-        next = null;
-      }
-    }
-    const lead = next ? list.findIndex((entry) => entry.course.id === next.courseId) : -1;
-    const ordered = lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
-    // A course with nothing dated left may still have its final to write (CEN100's has no row in its schedule).
-    let open = [];
-    if (ready) {
-      try {
-        open = finals({ now: desk.now });
-      } catch (error) {
-        open = [];
-      }
-    }
-    // A final still to be written; one already written is not what the course has next.
-    return ordered.map((entry) => ({ ...entry, final: open.find((row) => row.courseId === entry.course.id && !row.passed) || null }));
-    // progress.version: a saved exam date or a Done changes what a card says.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, desk?.courses, desk?.now, desk?.progress?.version]);
+    const lead = list.findIndex((entry) => entry.isOverall);
+    return lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
+  }, [ready, desk?.courses]);
 
   const allDrawn = drawn >= WORDS.length;
   const onReady = useCallback(() => setDrawn((count) => count + 1), []);
@@ -231,11 +181,8 @@ function Home({ desk, answer, selected }) {
   // Text Loop draws in a 1200-unit-wide box scaled to the hero's width: this many of its units make a CSS pixel.
   const unit = sheet ? 1200 / sheet.width : 3;
   const tape = side ? TAPE_WIDE : TAPE;
-  const ribbonPath = useMemo(() => {
-    if (!sheet) return '';
-    const textLength = ((sheet.tape * tape.text) / 100 + Array.from(RIBBON_UNIT).length) * unit;
-    return wavePath(textLength, tape.wave * unit);
-  }, [sheet, tape, unit]);
+  const front = cards[frontIndex] ?? cards[0];
+  const ribbon = reminder(front);
   const accent = dark ? DARK.accent : TOKENS.accent;
 
   return (
@@ -294,23 +241,26 @@ function Home({ desk, answer, selected }) {
         </div>
       )}
 
-      {/* The answer comes before the deck in the page, as it is drawn on a phone: it is read, and reached with Tab,
-          before the five course cards. */}
+      {/* The answer comes before the ribbon and the deck in the page, as it is drawn on a phone: it is read, and
+          reached with Tab, before the five course cards. */}
       <div className={styles.answer}>
         <DeskNow answer={answer} count={selected} />
       </div>
 
-      <div className={styles.ribbon} aria-hidden="true" data-desk-ribbon>
-        {sheet && ribbonPath && (
+      <div className={styles.ribbon} data-desk-ribbon data-course-id={front.course.id}>
+        <span className="sr-only">{ribbon}</span>
+        {sheet && ribbon && (
           <TextLoop
-            text={RIBBON_TEXT}
+            text={ribbon}
             separator={MARK}
-            path={ribbonPath}
+            curviness={(tape.wave * unit) / 2.2}
+            startInset={12 * unit}
+            direction="reverse"
             ribbonColor={TOKENS.accent}
             color={TOKENS.onAccent}
             fontSize={tape.text * unit}
             fontWeight={600}
-            letterSpacing={unit}
+            letterSpacing={0.7 * unit}
             ribbonWidth={tape.band * unit}
             speed={tape.speed * unit}
             pauseOnHover={false}
@@ -337,10 +287,12 @@ function Home({ desk, answer, selected }) {
           intro={large}
           still={still}
           label="Your five courses"
+          initialIndex={frontIndex}
+          onChange={setFrontIndex}
           onOpen={onOpen}
         >
-          {cards.map(({ course, next, pending, final }, index) => {
-            const due = pending ? { when: '', what: '' } : dueLine(next, desk.now, final);
+          {cards.map(({ course, next, pending }, index) => {
+            const due = pending ? { when: '', what: '' } : dueLine(next, desk.now);
             // The course's inks, as its pass prints them: its sleeve's ground, the code in the sleeve's type, and
             // the small lines in the first of its inks that reads at their size (badgeLook in lib/palette.mjs). The
             // rim is the pass's too, for dark mode (the stylesheet draws it there).
@@ -369,7 +321,7 @@ function Home({ desk, answer, selected }) {
                   </span>
                   <span className={styles.cardCode}>{course.code}</span>
                   <span className={`${styles.cardRow} ${styles.cardFoot}`}>
-                    <span className={styles.cardName}>{course.name}</span>
+                    <span>{course.name}</span>
                     <span className={styles.cardItem}>{due.what}</span>
                   </span>
                 </Link>

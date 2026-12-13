@@ -6,7 +6,7 @@
 //      light ones), the page, its cards and the MENU pill are the ink, text and theme-color are the dark ones, no
 //      light block is left on the page, and visible text meets AA against what is behind it. Selected tabs and
 //      filters are TMU Blue; the windows on Courses show the artwork, floored at the ink, with an edge.
-//   2. Menu (the shrunk page is an opaque ink card with an edge), Search, Guide tools, an assignment and the
+//   2. Menu (the shrunk page stays borderless through opening and closing), Search, Guide tools, an assignment and the
 //      footer's end, with screenshots. The Desk's primary action (MARK DONE) is TMU Blue with a white label.
 //   3. An iPhone (Safari's document layout): the colour past the page's ends is the ink, and theme-color says
 //      the same.
@@ -88,6 +88,10 @@ function readState() {
   };
 }
 const RESTORED = { main: 'none', layout: '1', header: '1', headerVisibility: 'visible' };
+
+function readPanelCard() {
+  return { layout: getComputedStyle(document.querySelector('#layout')).opacity, border: getComputedStyle(document.querySelector('main')).borderWidth };
+}
 
 // Visible text against the colour behind it: the nearest painted ancestor, composited down to the page's ink. Text
 // over the artwork (in a window, Menu, the footer) is measured against the ink; tests/dark-mode.test.mjs checks
@@ -361,9 +365,8 @@ async function main() {
       const state = await page.evaluate(readState);
       assert.equal(state.surface, 'dark', 'the menu turns the bars dark');
       darkState(state, 'menu');
-      // Wide screens keep the shrunk page an opaque ink card, edged like a window; phones hide it behind the panel.
-      const card = await page.evaluate(() => ({ layout: getComputedStyle(document.querySelector('#layout')).opacity, edge: getComputedStyle(document.querySelector('main')).borderTopColor }));
-      assert.deepEqual(card, label === 'phone' ? { layout: '0.05', edge: rgb(TOKENS.page) } : { layout: '1', edge: rgb(DARK.pageEdge) }, 'the shrunk page');
+      // Phones dim the page behind the menu. Neither layout draws a border in dark mode.
+      assert.deepEqual(await page.evaluate(readPanelCard), { layout: label === 'phone' ? '0.05' : '1', border: '0px' }, 'the shrunk page');
       await page.screenshot({ path: join(reports, `${label}-menu.png`) });
       await page.keyboard.press('Escape');
       await page.waitForTimeout(1500);
@@ -464,6 +467,34 @@ async function main() {
     assert.equal(end.html, rgb(TOKENS.ink), 'past a dark end: the ink');
     await phone.screenshot({ path: join(reports, 'iphone-desk-end.png') });
   });
+  // Sampling just the open menu misses the bright early frames, when the
+  // page has barely started to dim, and the corresponding frames on return.
+  await check('iphone: no border or reflow while Menu opens and closes', async () => {
+    const page = await open({ ...devices['iPhone 13'], colorScheme: 'dark', reducedMotion: 'no-preference' });
+    await visit(page, '');
+    await page.evaluate(() => {
+      const main = document.querySelector('main');
+      const width = main.clientWidth;
+      window.menuEdges = [];
+      const sample = () => {
+        const border = getComputedStyle(main).borderWidth;
+        if (border !== '0px' || width !== main.clientWidth) window.menuEdges.push({ border, width: main.clientWidth });
+        window.menuFrame = requestAnimationFrame(sample);
+      };
+      sample();
+    });
+    await page.click('#menu-button');
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#layout')).opacity === '0.05');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-page-shrunk') && getComputedStyle(document.querySelector('#layout')).opacity === '1');
+    const edges = await page.evaluate(() => {
+      cancelAnimationFrame(window.menuFrame);
+      return window.menuEdges;
+    });
+    assert.deepEqual(edges.slice(0, 4), [], 'the dark page keeps its full content width and has no border on every frame');
+    assert.deepEqual((await page.evaluate(readState)).shell, RESTORED, 'the page returns to its original position');
+    await page.close();
+  });
   await check('iphone cen100: the colour past a light end', async () => {
     await visit(phone, 'cen100/');
     await toEnd(phone);
@@ -509,9 +540,7 @@ async function main() {
       await page.waitForTimeout(1500);
       await page.emulateMedia({ colorScheme: 'dark' });
       await page.waitForTimeout(800);
-      const card = await page.evaluate(() => ({ edge: getComputedStyle(document.querySelector('main')).borderTopColor, layout: getComputedStyle(document.querySelector('#layout')).opacity }));
-      // In the new scheme: wide screens keep the shrunk page an opaque ink card with the window edge.
-      assert.deepEqual(card, label === 'phone' ? { edge: rgb(TOKENS.page), layout: '0.05' } : { edge: rgb(DARK.pageEdge), layout: '1' }, 'the shrunk page in the new scheme');
+      assert.deepEqual(await page.evaluate(readPanelCard), { layout: label === 'phone' ? '0.05' : '1', border: '0px' }, 'the light edge is gone in the new scheme');
       await page.screenshot({ path: join(reports, `switch-${label}-menu-open.png`) });
       await page.keyboard.press('Escape');
       await page.waitForTimeout(1800);

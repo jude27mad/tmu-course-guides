@@ -31,7 +31,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
-import { checkDeskDeckLinks, openDeskDetails } from './desk-details.mjs';
+import { checkDeskDeckLinks } from './desk-details.mjs';
 
 const require = createRequire(import.meta.url);
 const engine = process.env.QA_BROWSER || 'chromium';
@@ -130,7 +130,13 @@ const coursesState = (page) =>
       stage: !!stage && stage.getClientRects().length > 0,
       drawn: !!document.querySelector('[data-courses-window][data-drawn]'),
       sphere: !!document.querySelector('[data-courses-sphere] canvas'),
-      links: [...document.querySelectorAll('[data-courses-list] a')].filter((link) => link.getClientRects().length > 0).map((link) => new URL(link.href).pathname).sort(),
+      // The list's links that are shown: with the sphere on the page the list is kept out of sight (a 1 px box).
+      links: [...document.querySelectorAll('[data-courses-list] a')]
+        .filter((link) => link.getClientRects().length > 0 && link.closest('section').getBoundingClientRect().height > 1)
+        .map((link) => new URL(link.href).pathname)
+        .sort(),
+      // Every guide's link is in the page either way, for screen readers and a keyboard.
+      listed: [...document.querySelectorAll('[data-courses-list] a')].map((link) => new URL(link.href).pathname).sort(),
     };
   });
 const waitForSphere = (page) => page.locator('[data-courses-window][data-drawn]').waitFor({ timeout: 15000 });
@@ -154,8 +160,23 @@ async function inspect(page, route, scenario, tracker, motion) {
   if (where === '/') {
     // The Desk's sheet and deck need no WebGL: every course's card links to its guide in every scenario.
     await checkDeskDeckLinks(page, url('/'));
-    await openDeskDetails(page);
-    await page.locator('[data-desk-course-link]').scrollIntoViewIfNeeded();
+    // On wide screens the wrapper is a zero-height anchor. Its SVG is the
+    // visible ribbon. Check its text against the front card in the same frame.
+    const ribbon = page.locator('[data-desk-ribbon][data-course-id]');
+    await ribbon.locator('svg').waitFor();
+    await page.waitForFunction(() => {
+      const band = document.querySelector('[data-desk-ribbon]');
+      const card = document.querySelector('[data-front] [data-desk-card]');
+      const code = card?.dataset.deskCard;
+      const line = band?.querySelector('textPath')?.textContent;
+      return code && band?.dataset.courseId === code && line?.includes(code.toUpperCase()) && line.includes('NEXT UP');
+    });
+    assert.equal(await page.locator('[data-course-badge]').count(), 0, 'the Desk has no standalone pass');
+  }
+  if (COURSE_ROUTES.includes(where)) {
+    const badge = page.locator('[data-course-overview] [data-course-badge]');
+    await badge.scrollIntoViewIfNeeded();
+    assert.equal(await badge.getAttribute('data-course-badge'), where.split('/')[1]);
   }
   // the three.js layer mounts right after hydration; give a failing canvas time to fail
   await page.waitForTimeout(1500);
@@ -168,7 +189,7 @@ async function inspect(page, route, scenario, tracker, motion) {
     // reduced motion draws the shared and background canvases and leaves the pointer fluid out
     assert.ok(state.threeCanvases >= (reduced ? 2 : 3), `${label}: the three.js canvases are drawn (${state.threeCanvases})`);
     assert.equal(state.fluid, !reduced, `${label}: the pointer fluid is ${reduced ? 'left out' : 'there'}`);
-    if (where === '/') {
+    if (COURSE_ROUTES.includes(where)) {
       // a badge on screen draws its 3D card and hides its HTML card
       await waitForDrawnBadge(page);
       const now = await pageState(page);
@@ -176,18 +197,19 @@ async function inspect(page, route, scenario, tracker, motion) {
     }
     if (where === '/courses/') {
       // the sphere draws its cards, and nothing hangs beside it (its cards are the passes); the list of guides is
-      // under it
+      // not shown a second time under it, and every guide is still linked in the page
       await waitForSphere(page);
       const courses = await coursesState(page);
       assert.ok(courses.stage && courses.sphere, `${label}: the sphere's window is drawn (${JSON.stringify(courses)})`);
       assert.equal(state.badges.length, 0, `${label}: no pass hangs on the Courses page (${JSON.stringify(state.badges)})`);
-      assert.deepEqual(courses.links, GUIDE_LINKS, `${label}: the list of guides is under the sphere`);
+      assert.deepEqual(courses.links, [], `${label}: the list of guides is not shown under the sphere`);
+      assert.deepEqual(courses.listed, GUIDE_LINKS, `${label}: every guide is still linked in the page`);
     }
   } else {
     assert.equal(state.threeCanvases, 0, `${label}: no three.js canvas without WebGL`);
     assert.ok(!state.fluid, `${label}: no pointer fluid without WebGL`);
     assert.ok(allCards(state), `${label}: every course badge shows its HTML card (${JSON.stringify(state.badges)})`);
-    if (where === '/') assert.ok(state.badges.length >= 1, `${label}: the Desk shows its next course's badge card`);
+    if (COURSE_ROUTES.includes(where)) assert.equal(state.badges.length, 1, `${label}: the course overview keeps its single pass`);
     if (where === '/courses/') {
       const courses = await coursesState(page);
       assert.ok(!courses.stage && !courses.sphere, `${label}: no sphere and no room kept for it (${JSON.stringify(courses)})`);
@@ -230,12 +252,11 @@ async function inspect(page, route, scenario, tracker, motion) {
 
 // WebGL goes away after the page has loaded. `restore`: the contexts come back (a GPU reset) instead of staying lost.
 async function inspectGpuLoss(page, tracker, { restore }) {
-  const label = restore ? 'gpu-reset /' : 'gpu-lost /';
+  const label = restore ? 'gpu-reset /mth140/' : 'gpu-lost /mth140/';
   await page.clock.setFixedTime(new Date('2026-10-20T16:00:00Z'));
-  await page.goto(url('/'), { waitUntil: 'load' });
+  await page.goto(url('/mth140/'), { waitUntil: 'load' });
   await ready(page);
-  await openDeskDetails(page);
-  await page.locator('[data-desk-course-link]').scrollIntoViewIfNeeded();
+  await page.locator('[data-course-badge="mth140"]').scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelectorAll('canvas[data-engine]').length >= 3, null, { timeout: 15000 });
   await waitForDrawnBadge(page);
   const before = await pageState(page);
@@ -336,7 +357,7 @@ try {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: motion });
       if (scenario.init) await context.addInitScript(scenario.init, scenario.initArg);
       try {
-        for (const route of motion === 'reduce' ? ['/'] : ROUTES) {
+        for (const route of motion === 'reduce' ? ['/', '/mth140/'] : ROUTES) {
           const page = await context.newPage();
           const tracker = track(page);
           const name = `${scenario.name}-${motion === 'reduce' ? 'reduced-' : ''}${route === '/' ? 'desk' : route.replaceAll('/', '').replace('.html', '')}`;
@@ -373,7 +394,7 @@ try {
               null,
               { polling: 300, timeout: 10000 },
             );
-            await page.locator(`main a[href="${basePath}/cen100/"]`).first().click();
+            await page.locator('[data-desk-deck] [data-front] a[data-desk-card]').click();
             await page.waitForURL(/\/(cen100|mth140|mth141|chy102|pcs211)\/$/);
             await ready(page);
             await page.waitForSelector('main h1');

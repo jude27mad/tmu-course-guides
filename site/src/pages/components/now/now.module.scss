@@ -69,7 +69,15 @@
 .when {
   @include type.role(meta);
   font-variant-numeric: tabular-nums;
+  text-underline-offset: 0.2em;
   @media screen and (prefers-color-scheme: dark) {
     color: var(--muted);
+  }
+}
+// The date is part of the link too: under a pointer both lines are underlined.
+@media (hover: hover) {
+  .link:hover .when {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
   }
 }

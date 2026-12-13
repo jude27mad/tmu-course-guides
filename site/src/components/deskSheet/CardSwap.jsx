@@ -85,6 +85,7 @@ const CardSwap = forwardRef(
       dim = 0.5,
       cardRadius = 18,
       intro = true,
+      initialIndex = 0,
       onCardClick,
       onChange,
       onOpen,
@@ -143,6 +144,7 @@ const CardSwap = forwardRef(
       hoverSpread: Math.max(0, hoverSpread),
       dim: clamp(dim, 0, 1),
       bounds,
+      initialIndex,
       onCardClick,
       onChange
     };
@@ -165,13 +167,15 @@ const CardSwap = forwardRef(
       const reduce = still || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
       const now = performance.now();
       const s0 = settingsRef.current;
+      // Keep the chosen card when the Desk is re-dealt at a new size or Pause motion changes.
+      const first = clamp(s0.initialIndex, 0, count - 1);
 
       const deck = Array.from({ length: count }, (_, index) => ({
         el: slotRefs.current[index],
         shade: shadeRefs.current[index],
         index,
-        pos: index,
-        from: index,
+        pos: (index - first + count) % count,
+        from: (index - first + count) % count,
         hold: 0,
         nudge: 0,
         phase: 'rest',
@@ -187,7 +191,7 @@ const CardSwap = forwardRef(
         v: { x: 0, y: 0, z: 0, r: 0, p: 0 }
       }));
       const state = {
-        order: deck.map(card => card.index),
+        order: deck.map(card => (first + card.index) % count),
         raf: 0,
         last: 0,
         timer: 0,
@@ -482,6 +486,13 @@ const CardSwap = forwardRef(
         const dy = (event.clientY - drag.startY) / state.scale;
         if (!drag.active) {
           if (Math.hypot(dx, dy) < 5) return;
+          // Let a vertical swipe move the page without tugging the card
+          // during the frame before the browser sends pointercancel.
+          if (event.pointerType === 'touch' && Math.abs(dy) >= Math.abs(dx)) {
+            state.drag = null;
+            schedule();
+            return;
+          }
           drag.active = true;
           state.dragged = true;
           const card = deck[drag.index];
@@ -678,12 +689,13 @@ const CardSwap = forwardRef(
     // The site's: only the sideways arrows deal the stack. Up and down stay the page's, which scrolls with them
     // from any focused link (upstream takes all four).
     const onKeyDown = event => {
-      if (event.key === 'ArrowRight') {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
-        apiRef.current?.next();
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        apiRef.current?.prev();
+        // An arrow changes the selection. Move focus off the old card's link so
+        // Enter opens the course now shown by the deck and its ribbon.
+        if (event.target !== event.currentTarget) event.currentTarget.focus({ preventScroll: true });
+        if (event.key === 'ArrowRight') apiRef.current?.next();
+        else apiRef.current?.prev();
       } else if (event.key === 'Enter' && event.target === event.currentTarget && onOpen) {
         // The site's: Enter on the stack opens its front card.
         event.preventDefault();

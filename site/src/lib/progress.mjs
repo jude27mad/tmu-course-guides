@@ -49,7 +49,7 @@ const bareItem = (itemId) => (itemId ? String(itemId).replace(/^assessment-|^top
  */
 export function createProgress(storage, { events } = {}) {
   const store = resolveStorage(storage);
-  let pending = null; // the last Mark done that Undo can revert: { courseId, itemId }
+  let pending = null; // the last Mark done that Undo can revert: { courseId, itemId } (+ `from`, when given)
 
   function writeCompletion(courseId, itemId, done) {
     if (courseId === 'cen100') {
@@ -75,11 +75,13 @@ export function createProgress(storage, { events } = {}) {
     /**
      * Mark a deadline done (the old next-card button). No-op when it is already done or unknown.
      * Returns { changed, saved, message }; `saved` false means storage refused the write (kept for this page view).
+     * `from` (optional) names the control that marked it and comes back with pendingUndo(), so a control can tell
+     * its own mark from one made elsewhere on the page (the Desk's Finals "Written").
      */
-    markDone(courseId, itemId) {
+    markDone(courseId, itemId, from) {
       if (!validCompletion(courseId, itemId) || api.isDone(courseId, itemId)) return { changed: false, saved: validCompletion(courseId, itemId), message: '' };
       const saved = writeCompletion(courseId, itemId, true);
-      pending = { courseId, itemId };
+      pending = from ? { courseId, itemId, from } : { courseId, itemId };
       return { changed: true, saved, message: doneMessage(courseId, itemId, saved) };
     },
     /** Revert the last markDone() if nothing changed it since. Returns { courseId, itemId, saved } or null. */

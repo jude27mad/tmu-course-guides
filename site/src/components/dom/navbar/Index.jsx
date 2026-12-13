@@ -142,7 +142,7 @@ function Navbar() {
       setBrowserSurfaces(overlay ? 'dark' : 'light', overlay || darkFooter ? 'dark' : 'light');
       // The colour Safari shows past the page's ends before a panel opens: the
       // footer's ink or the paper. A panel shell mixes from it (global.scss). Its
-      // border and transform move the footer, so it is kept from before the tap
+      // transform moves the footer, so it is kept from before the tap
       // until the page is restored.
       const root = document.documentElement;
       const footerBottom = darkFooter ? 'dark' : 'light';
@@ -245,6 +245,11 @@ function Navbar() {
     } else if (isOpen) {
       tl.play();
     } else {
+      // The clip and colour blend still cover the page during this reverse.
+      // Restore the surface underneath now, so a slow frame cannot expose
+      // the panel colour for one more paint when the clip is removed.
+      const root = document.documentElement;
+      if (nativeIOSScroll() && 'pageShrunk' in root.dataset) setBrowserSurfaces('light', root.dataset.footerBottom || 'light');
       tl.reverse();
     }
 

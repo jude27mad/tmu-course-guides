@@ -159,10 +159,31 @@ export const WEBSITE_UPDATES = [
   "text": "The Desk now opens on one answer: the next thing due and how long is left. Tap it to open that item. Add each final from your own exam schedule (MyServiceHub, Manage Classes, View My Exam Schedule) and it counts down on the Desk, the course cards, the course page and the calendar. Each course page says what you need on the final for your target grade, and Study has a self-check that goes through one skill at a time.",
   "items": [
    "Desk: the introduction is replaced by the next item across your courses. From four weeks before exams, a Finals list shows each final, its date once you add it, the time left and the mark you need.",
-   "Course pages: the Next deadline box adds Add exam date and the mark you need. Past-due work that was never marked can be marked done in one tap.",
+   "Course pages: Next up at the top of each guide adds Add exam date and the mark you need. Past-due work that was never marked can be marked done in one tap.",
    "Study: Self-check shows one skill at a time with Can do and Not yet, then lists the topics to review.",
    "Exam dates stay in this browser and are included in a full backup."
   ]
+ },
+ {
+  "id": "2026-12-12-touch-scrolling",
+  "date": "December 12, 2026",
+  "title": "Touch scrolling and the dark menu",
+  "text": "Swipes now use your browser’s own scrolling and momentum. The scroll indicator follows the page directly, and the white border is gone when you open or close Menu and Search in dark mode.",
+  "items": []
+ },
+ {
+  "id": "2026-12-12-course-next-up",
+  "date": "December 12, 2026",
+  "title": "Next up follows the front card",
+  "text": "The blue ribbon on the Desk shows what’s next for the course at the front. Open the guide to see the full pass, deadline details and your progress together. Tap the assignment name to see requirements or mark it done from the card.",
+  "items": []
+ },
+ {
+  "id": "2026-12-10-courses-sphere-each-course-once",
+  "date": "December 10, 2026",
+  "title": "A tidier Courses page",
+  "text": "The Courses sphere now shows each course once. The five guides sit together at the front in their own colours, all in view when the page opens, and you can tap any of them to bring it forward. The courses still to come follow in number order in grey. The sphere stays on the course you are looking at instead of turning by itself, and the list under it no longer repeats the same courses.",
+  "items": []
  },
  {
   "id": "2026-12-10-desk-heading-stays-put",

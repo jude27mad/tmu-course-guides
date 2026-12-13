@@ -1,6 +1,5 @@
-// The opt-in browser-scrolled page (?scroll=fast) makes main a real scroller. Lenis still takes every
-// wheel and touch it handles today; these decide the input it leaves alone, which today goes nowhere
-// because main is not user-scrollable, so that it still goes nowhere instead of moving main natively.
+// On touch screens and in the desktop trial, main can pan natively. Keep
+// keyboard and wheel behaviour consistent with the desktop scroller.
 
 // Keys whose default action can scroll the nearest user-scrollable box.
 const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End']);

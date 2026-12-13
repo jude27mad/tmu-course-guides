@@ -43,7 +43,7 @@ function withDocument({ ios, edges }, run) {
     style: { setProperty: (name, value) => { properties[name] = value; }, removeProperty: (name) => { delete properties[name]; }, getPropertyValue: (name) => properties[name] ?? '' },
   };
   // The shell left the page as a card: shifted 40vw left of a 390px screen, scaled 0.9, with rounded corners.
-  const main = element({ left: '-156px', borderTopLeftRadius: '5.4px' }, { scaleX: 0.9, offsetTop: 0, offsetHeight: 2400, offsetParent: null, style: {} });
+  const main = element({ transform: 'matrix(0.9, 0, 0, 0.9, -156, 0)', borderTopLeftRadius: '5.4px' }, { offsetTop: 0, offsetHeight: 2400, offsetParent: null, style: {} });
   const layout = element({ opacity: '0.05' });
   const header = element({});
   const scene = element({});
@@ -71,7 +71,7 @@ test('a page chosen in the menu grows back from the card the panel made, as the 
     assert.equal(edges, null, "Safari's edges are only on iPhone and iPad");
     // The card: from where the shell left it to full size, its corners rounding off.
     const card = find(main, 'transform');
-    assert.deepEqual(card.keyframes.transform, ['translate(-156px, 0px) scale(0.9)', 'none']);
+    assert.deepEqual(card.keyframes.transform, ['matrix(0.9, 0, 0, 0.9, -156, 0)', 'none']);
     assert.equal(card.timing.duration, HANDOFF.grow);
     assert.deepEqual(find(main, 'borderRadius').keyframes.borderRadius, ['5.4px', '0px']);
     // The new page is lit before it has moved much, and the dark recedes from the
@@ -91,7 +91,8 @@ test('a page chosen in the menu grows back from the card the panel made, as the 
     assert.equal(Number(layout.opacity), 1);
     assert.equal(Number(main.opacity), 1);
     assert.equal(main.pointerEvents, 'auto');
-    assert.equal(Number(header.left), 0);
+    assert.equal(Number(header.x), 0);
+    assert.equal(Number(header.y), 0);
     assert.equal(Number(header.scale), 1);
   });
 });

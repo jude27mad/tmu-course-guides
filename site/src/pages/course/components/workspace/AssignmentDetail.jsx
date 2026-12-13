@@ -8,8 +8,8 @@ import styles from './workspace.module.scss';
 
 export default function AssignmentDetail({ item, kind, assignments, back, returnView }) {
   const { info, course, courseId, progress, live } = useCourse();
-  // A record is marked here, beside its date (the Next deadline box only names it and links here); the completion
-  // boxes further down stay in step.
+  // A record is marked here, beside its date (or with Mark done in the guide's Next up, for the course's next); the
+  // completion boxes further down stay in step.
   // Both ways are confirmed in the status line under the dates, as the old sentence does for Mark done.
   const [recorded, setRecorded] = useState({ id: null, text: '' });
   const record = (row) => {
@@ -20,7 +20,7 @@ export default function AssignmentDetail({ item, kind, assignments, back, return
   };
   const entry = assignments?.entries.find((row) => row.id === item.id);
   // Where an item has several dates, the one that comes next is marked "Next": the course's next deadline when it is
-  // one of them (as the Next deadline box names it), otherwise the item's first date that is neither done nor past
+  // one of them (as the guide's Next up names it), otherwise the item's first date that is neither done nor past
   // (as the Desk's first answer names it).
   const nextRow = entry?.rows.length > 1 ? entry.rows.find((row) => row.id === live?.next?.id) || entry.rows.find((row) => !row.done && !row.passed) : null;
   // The final: the student's own date, time and room are entered here (and counted down to everywhere).

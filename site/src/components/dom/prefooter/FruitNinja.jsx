@@ -156,7 +156,8 @@ function FruitNinja({ active = true, eventSource, scoreRef, ceilingAnchorRef, st
   }, [active, setEvents]);
 
   useEffect(() => {
-    const element = eventSource.current?.closest('main');
+    // Only this section needs a cancellable move to distinguish a slice from a scroll.
+    const element = eventSource.current?.closest('[data-companion-statement]');
     if (!element || !active) return undefined;
     const sample = (touches) => {
       getCeiling();

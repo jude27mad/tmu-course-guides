@@ -27,7 +27,14 @@ async function ready(page, route) {
     const main = document.querySelector('main');
     return getComputedStyle(main).pointerEvents === 'auto' && !main.classList.contains('lenis-stopped');
   });
-  if (route) await page.locator('nav[data-selection-ready="true"]').waitFor();
+  if (route) {
+    await page.locator('nav[data-selection-ready="true"]').waitFor();
+    await page.locator('[data-course-overview] [data-course-title]').waitFor();
+    const name = await page.locator('main h1.sr-only').textContent();
+    assert.ok(name && (await page.locator('[data-course-badge]').textContent()).includes(name), 'the pass prints the accessible course name');
+    const extraTitle = page.locator('[data-course-overview] [class*="workspace_headingCopy"]').getByText(name, { exact: true }).and(page.locator(':not(.sr-only)'));
+    assert.equal(await extraTitle.count(), 0, 'no course title repeated beside the pass');
+  }
   if (route.includes('#assignment')) await page.locator('[data-assignment-detail]').waitFor();
   await page.evaluate(() => document.fonts.ready);
   // Course input becomes ready before the shell's entrance has finished.
@@ -59,7 +66,9 @@ try {
                 const metrics = await page.evaluate(() => {
                   const main = document.querySelector('main');
                   const heading = main.querySelector('h1');
-                  const title = heading.querySelector('[class*="deskTitle"]') || heading;
+                  // The pass prints the course name. Its accessible h1 is clipped,
+                  // so measure the visible next-item headline alongside the pass.
+                  const title = main.querySelector('[data-course-title]') || heading;
                   const read = (e) => {
                     const s = getComputedStyle(e);
                     return { size: parseFloat(s.fontSize), leading: parseFloat(s.lineHeight), wordSpacing: s.wordSpacing, family: s.fontFamily };
@@ -79,7 +88,7 @@ try {
                   };
                 });
                 assert.equal(metrics.overflow, false, 'no horizontal page overflow');
-                assert.ok(metrics.heading.size >= 32, 'course titles retain a readable display size');
+                assert.ok(metrics.heading.size >= 32, 'visible titles retain a readable display size');
                 assert.ok(metrics.heading.leading >= metrics.heading.size, 'heading line boxes allow ascenders and descenders');
                 for (const link of metrics.nav) {
                   assert.ok(link.size >= 16 && link.width >= 44 && link.height >= 44, `readable touch tab: ${link.text}`);
@@ -121,6 +130,7 @@ try {
         await page.route('**/fonts/**', (route) => route.abort());
         await ready(page, 'cen100/');
         assert.ok(await page.locator('main h1').isVisible());
+        assert.ok(await page.locator('[data-course-title]').isVisible());
         assert.equal(await page.locator('main').evaluate((e) => e.scrollWidth > e.clientWidth + 1), false);
         await page.screenshot({ path: path.join(report, `${engine}-font-fallback.png`) });
         results.push({ label: `${engine}-font-fallback`, pass: true });

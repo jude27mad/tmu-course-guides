@@ -13,9 +13,7 @@ import { BadgeProvider } from '@src/components/courseBadge/BadgeProvider';
 // eslint-disable-next-line import/extensions
 import { createBadgeRegistry } from '@src/components/courseBadge/badgeRegistry.mjs';
 // eslint-disable-next-line import/extensions
-import { createTouchScrollFilter } from '@src/utils/touch-scroll.mjs';
-// eslint-disable-next-line import/extensions
-import { frameShare } from '@src/utils/frameStep.mjs';
+import { interruptOnTouch, wheelEvents } from '@src/utils/touch-scroll.mjs';
 
 import Head from 'next/head';
 import Layout from '@src/components/dom/Layout';
@@ -38,7 +36,7 @@ import { useMotionPaused } from '@src/lib/react';
 import useScroll from '@src/hooks/useScroll';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@src/store';
-import { nativeIOSScroll, scrollTrial } from '@src/utils/scrollRoot';
+import { nativeIOSScroll, usesMainGuards } from '@src/utils/scrollRoot';
 import { watchColorScheme } from '@src/utils/theme';
 // eslint-disable-next-line import/extensions
 import { blockAutoscroll, blockWheel, lockKey } from '@src/utils/scrollTrialGuards.mjs';
@@ -91,13 +89,6 @@ const MAX_DPR_TOUCH = 1.25;
 const DPR_FLIPFLOPS = 3;
 const dprBounds = (refreshrate) => (refreshrate > 100 ? [90, 110] : [40, 60]);
 
-// Lenis turns a touch release into inertia: its last per-frame velocity times
-// this multiplier, if the last touchmove travelled more than 5 px. Both are per
-// frame, so at 120 Hz flings went half as far and slow ones did not start.
-// Each frame records its share of a 60 Hz frame to rescale both.
-const TOUCH_INERTIA = 35;
-const touchFrame = { share: 1 };
-
 // Skip link copy from docs/copy/interface-copy.md.
 const skipLabel = (pathname) => (pathname === '/' ? 'Skip to courses' : 'Skip to coursework');
 
@@ -144,11 +135,10 @@ function useBodyKeyScroll() {
       const focused = active && active !== document.body && active !== document.documentElement ? active : null;
       const main = document.querySelector('main');
       if (focused?.closest(OWNS_KEYS) || (event.key === ' ' && focused?.closest(ACTIVATED_BY_SPACE))) return;
-      // A main that scrolls natively (Pause motion, reduced motion) is scrolled by the browser from focus inside
-      // it. Focus anywhere else (a button in the overflow:hidden main, the header after a panel closes) has
-      // nothing the browser can scroll, so those keys did nothing. The opt-in browser-scrolled page
-      // (?scroll=fast) is a real scroller that Lenis still scrolls, so its keys stay Lenis's.
-      if (focused && main?.contains(focused) && getComputedStyle(main).overflowY !== 'hidden' && !scrollTrial()) return;
+      // On an unlocked native scroller the browser handles keys from inside
+      // main. Touch devices with a contained scroller and desktop fast mode
+      // keep Lenis keyboard easing and the same protections for form fields.
+      if (focused && main?.contains(focused) && getComputedStyle(main).overflowY !== 'hidden' && !usesMainGuards()) return;
       const { lenis, isLoading, isMenuOpen, isSearchOpen, still } = useStore.getState();
       if (!lenis || isLoading || isMenuOpen || isSearchOpen) return;
       if (event.key === ' ' && event.shiftKey) step = -2;
@@ -164,16 +154,13 @@ function useBodyKeyScroll() {
   }, []);
 }
 
-// With the opt-in browser-scrolled page (?scroll=fast), keep input that scrolls nothing today (main is
-// not user-scrollable) from scrolling main natively past Lenis. A scroll key Lenis does not take and a
-// two-finger gesture lock main while they last (data-keylock, data-multitouch), so the focused field or
-// a pinch keeps its own behaviour; a wheel in the Schedule calendar that it cannot scroll and
-// middle-click autoscroll are cancelled. While main is locked nothing can scroll it anyway.
-function useScrollTrialGuards(mainRef) {
+// The contained layout can scroll natively on touch screens and in the desktop
+// trial. Preserve key, calendar and pinch behaviour when main is unlocked.
+function useMainScrollGuards(mainRef) {
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return undefined;
-    const open = () => scrollTrial() && getComputedStyle(main).overflowY !== 'hidden';
+    const open = () => usesMainGuards() && getComputedStyle(main).overflowY !== 'hidden';
     // The key's default action (and the browser's choice of what to scroll) runs right after keydown, so
     // the lock lasts two frames: a held key locks again on each repeat, and a key whose keyup goes
     // elsewhere (Alt+Down opens a date picker) leaves nothing behind.
@@ -198,7 +185,7 @@ function useScrollTrialGuards(mainRef) {
     };
     // Every finger, wherever it landed (the header is outside main); a one-finger start means the others lifted.
     const onTouch = (event) => {
-      if (event.touches.length > 1 && scrollTrial()) main.setAttribute('data-multitouch', '');
+      if (event.touches.length > 1 && usesMainGuards()) main.setAttribute('data-multitouch', '');
       else if (event.touches.length === 0 || (event.type === 'touchstart' && event.touches.length === 1)) main.removeAttribute('data-multitouch');
     };
     const touch = { capture: true, passive: true };
@@ -230,41 +217,37 @@ function MyApp({ Component, pageProps, router }) {
 
   useFoucFix();
   useBodyKeyScroll();
-  useScrollTrialGuards(mainRef);
-  useScroll(() => ScrollTrigger.update());
+  useMainScrollGuards(mainRef);
+  useScroll(({ isScrolling }) => {
+    // ScrollTrigger already observes the native scroller directly.
+    if (isScrolling !== 'native') ScrollTrigger.update();
+  });
 
   useIsomorphicLayoutEffect(() => {
-    // Safari needs the document layout for content to continue behind its bars.
-    // Keep Giats's synchronized touch input in that layout: Lenis handles the
-    // gesture and the unchanged fluid hook still listens to pointermove on main.
-    // Document layout must not switch syncTouch off and hand the swipe to Safari.
+    // Safari scrolls the document so the page reaches under its toolbars.
+    // Everywhere else the browser pans main. Keep both off the JS frame loop.
     const ios = nativeIOSScroll();
+    const wrapper = ios ? window : mainRef.current;
     // eslint-disable-next-line no-shadow
     const lenis = new Lenis({
+      wrapper,
+      content: ios ? document.documentElement : mainContainerRef.current,
+      eventsTarget: wheelEvents(wrapper),
       smoothWheel: true,
-      smoothTouch: true,
-      syncTouch: true,
-      touchInertiaMultiplier: TOUCH_INERTIA,
-      virtualScroll: createTouchScrollFilter(() => touchFrame.share),
-      wrapper: ios ? window : mainRef.current || undefined,
-      content: ios ? document.documentElement : mainContainerRef.current || undefined,
+      syncTouch: false,
     });
+    const detachTouch = interruptOnTouch(wrapper, lenis);
 
     setLenis(lenis);
     lenis.stop();
     lenis.scrollTo(0, { immediate: true, force: true });
 
     return () => {
+      detachTouch();
       lenis.destroy();
       setLenis(null);
     };
   }, []);
-
-  useEffect(() => {
-    // Pause Motion and reduced motion restore native touch scrolling without
-    // recreating Lenis or resetting the reader's position.
-    if (lenis) lenis.options.syncTouch = !still;
-  }, [lenis, still]);
 
   useIsomorphicLayoutEffect(() => {
     if (lenis) {
@@ -272,12 +255,8 @@ function MyApp({ Component, pageProps, router }) {
     }
   }, [lenis]);
 
-  useFrame((time, deltaTime) => {
-    if (lenis) {
-      lenis.raf(time);
-      touchFrame.share = frameShare(deltaTime / 1000);
-      lenis.options.touchInertiaMultiplier = TOUCH_INERTIA / touchFrame.share;
-    }
+  useFrame((time) => {
+    lenis?.raf(time);
   }, 0);
 
   const dprRef = useRef(null);

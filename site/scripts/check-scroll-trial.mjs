@@ -1,9 +1,9 @@
 // Browser check for the opt-in browser-scrolled page (?scroll=fast; see src/pages/_document.page.jsx).
-// Without the link the page is exactly today's (main overflow:hidden). With it, main is a real scroller that
-// Lenis still drives: keys on a focused button, in a note or a date field move the page exactly as today,
+// The link enables an overflow scroller on desktop. On touchscreens, the browser already scrolls.
+// Lenis still drives wheel and keyboard input. Keys on a focused button, in a note or a date field work,
 // and input that scrolls nothing today still scrolls nothing: Ctrl+Home and Alt+Page Up with main focused,
 // a wheel over the Schedule calendar, middle-click autoscroll, two-finger pans; the menu still locks the page;
-// touch swipes still go to Lenis (no native pan, no pointercancel for the fluid trail).
+// ordinary touch swipes stay native.
 //
 // Usage, after the production export in site/out:
 //   PLAYWRIGHT_PATH=/path/to/node_modules/playwright QA_REPORT_DIR=<dir> node scripts/check-scroll-trial.mjs
@@ -92,7 +92,7 @@ async function settled(page) {
   throw new Error(`Scroll did not settle; last position was ${last}`);
 }
 
-await check('without the link the page is today\'s: main is not user-scrollable', async () => {
+await check('without the link desktop main keeps overflow hidden', async () => {
   const { context, page, errors } = await open();
   try {
     await ready(page, '');
@@ -114,7 +114,7 @@ await check('?scroll=fast makes main a real scroller, remembered, with its scrol
     assert.equal(now.trial, 'fast');
     assert.equal(now.stored, 'fast');
     assert.equal(now.overflowY, 'auto');
-    assert.equal(now.touchAction, 'pinch-zoom');
+    assert.equal(now.touchAction, 'auto');
     assert.equal(now.width, now.viewport, 'no scrollbar narrows the page');
     await ready(page, 'courses/');
     assert.equal((await state(page)).trial, 'fast', 'a later page without the link');
@@ -412,14 +412,14 @@ await check('with the trial on, a wheel over the Schedule calendar does not scro
   }
 });
 
-await check('with the trial on, a phone swipe still goes to Lenis: no native pan and no pointercancel', async () => {
+await check('with the trial on, a phone swipe still scrolls natively during the drag', async () => {
   const { context, page, errors } = await open({ mobile: true });
   try {
     await ready(page, '?scroll=fast');
     await page.evaluate(() => {
       window.__swipe = { moves: 0, cancels: 0 };
       const main = document.querySelector('main');
-      main.addEventListener('pointermove', () => { window.__swipe.moves += 1; });
+      main.addEventListener('touchmove', () => { window.__swipe.moves += 1; }, { passive: true });
       main.addEventListener('pointercancel', () => { window.__swipe.cancels += 1; });
     });
     const cdp = await context.newCDPSession(page);
@@ -430,15 +430,22 @@ await check('with the trial on, a phone swipe still goes to Lenis: no native pan
       await touch('touchMove', 700 - k * 40);
       await page.waitForTimeout(16);
     }
+    const during = await top(page);
     await touch('touchEnd');
     const after = await settled(page);
     const swipe = await page.evaluate(() => window.__swipe);
+    assert.ok(during > before + 300, `dragged ${before} -> ${during}`);
     assert.ok(after > before + 300, `swiped ${before} -> ${after}`);
-    assert.equal(swipe.cancels, 0, 'the browser never took the gesture');
-    assert.ok(swipe.moves >= 10, `the fluid trail saw the moves (${swipe.moves})`);
-    assert.equal((await state(page)).touchAction, 'pinch-zoom');
+    assert.equal(swipe.cancels, 1, 'the browser takes over the pan');
+    assert.ok(swipe.moves > 1, 'touch samples continue after pointer cancellation');
+    assert.equal((await state(page)).touchAction, 'auto');
+    await ready(page, '?scroll=classic');
+    const off = await state(page);
+    assert.equal(off.trial, null);
+    assert.equal(off.overflowY, 'auto', 'ending the desktop trial must leave touch panning enabled');
+    assert.equal(off.touchAction, 'auto');
     assert.deepEqual(errors, []);
-    return { before, after, swipe };
+    return { before, during, after, swipe, off };
   } finally {
     await context.close();
   }

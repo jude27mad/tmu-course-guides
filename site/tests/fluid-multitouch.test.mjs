@@ -66,3 +66,29 @@ test('the hidden trail tracks the pointer over the sphere without starting GPU w
     assert.equal(wakes, 1);
   } finally { trail.cleanup(); }
 });
+
+test('a native pan keeps the trail after pointercancel without drawing twice or following a pinch', () => {
+  const h = mount();
+  try {
+    const point = finger(1, 100, 200);
+    touch(h, 'touchstart', [point]);
+    h.emit('pointermove', { ...point, pointerType: 'touch' });
+    h.emit('pointercancel', { pointerType: 'touch' });
+    touch(h, 'touchmove', [point]);
+    assert.deepEqual(h.take(), [], 'the last pointer position may be the first touch sample');
+    touch(h, 'touchmove', [finger(1, 100, 180)]);
+    assert.deepEqual(h.take(), [{ mouseX: 0.25, mouseY: 1 - 180 / 800, velocityX: 0, velocityY: 40 }]);
+    touch(h, 'touchstart', [point, finger(2, 240, 310)]);
+    touch(h, 'touchmove', [point, finger(2, 300, 325)]);
+    touch(h, 'touchend', [point]);
+    touch(h, 'touchmove', [finger(1, 100, 160)]);
+    assert.deepEqual(h.take(), []);
+    for (const end of ['touchcancel', 'touchend']) {
+      h.emit('pointercancel', { pointerType: 'touch' });
+      touch(h, end, []);
+      touch(h, 'touchmove', [finger(1, 100, 140)]);
+      assert.deepEqual(h.take(), []);
+    }
+    assert.ok(h.options.every(option => option.passive));
+  } finally { h.cleanup(); }
+});

@@ -58,17 +58,12 @@ try {
         assert.ok(actions.length >= 2);
         assert.deepEqual(actions.filter((e) => e.height < 43.5 || e.size < 16), [], 'readable action labels and 44px touch targets');
         assert.equal(await page.locator('main').evaluate((e) => e.scrollWidth > e.clientWidth + 1), false);
-        const card = page.locator('[data-desk-course-link]');
-        await card.scrollIntoViewIfNeeded();
-        await page.waitForTimeout(250);
-        await page.screenshot({ path: path.join(report, `desk-card-${width}.png`) });
+        const guide = page.locator('[data-desk-course-link]');
+        assert.ok((await guide.boundingBox()).height >= 43.5, 'weekly course link has a 44px target');
+        assert.equal(await page.locator('[data-course-badge]').count(), 0, 'no separate pass in the weekly details');
         await deadline.scrollIntoViewIfNeeded();
-        const cardBox = await card.boundingBox();
         const timerBox = await deadline.boundingBox();
-        assert.ok(cardBox && timerBox);
         assert.ok(timerBox.x >= 0 && timerBox.x + timerBox.width <= width + 1, 'timer stays inside the viewport');
-        if (width <= 812) assert.ok(timerBox.y >= cardBox.y + cardBox.height, 'mobile timer follows the linked badge');
-        else assert.ok(timerBox.x + timerBox.width <= cardBox.x, 'desktop timer sits beside the badge');
         await page.screenshot({ path: path.join(report, `desk-timer-${width}.png`) });
         return { textCount: text.length, actions };
       } finally { await context.close(); }
@@ -79,7 +74,19 @@ try {
       const { context, page } = await open(width);
       try {
         await ready(page, 'mth140/');
+        const overview = page.locator('[data-course-overview]');
+        const badge = overview.locator('[data-course-badge="mth140"]');
+        const timing = overview.locator('[data-course-timing]');
+        await timing.waitFor();
+        const badgeBox = await badge.boundingBox();
+        const timingBox = await timing.boundingBox();
+        assert.ok(timingBox.x >= 0 && timingBox.x + timingBox.width <= width + 1, 'course timing is inside the viewport');
+        if (width <= 700) assert.ok(timingBox.y >= badgeBox.y + badgeBox.height - 1, 'mobile timing follows the pass');
+        else assert.ok(timingBox.x + timingBox.width <= badgeBox.x + 1, 'desktop timing sits beside the pass');
+        assert.ok((await overview.locator('[data-course-mark]').boundingBox()).height >= 43.5, 'Mark done has a 44px target');
+        await page.screenshot({ path: path.join(report, `course-overview-${width}.png`) });
         const nav = page.getByRole('navigation', { name: 'Course views' });
+        await nav.scrollIntoViewIfNeeded();
         await nav.getByRole('link', { name: 'Study', exact: true }).click();
         await page.getByRole('heading', { name: 'Study', exact: true }).waitFor();
         await page.waitForTimeout(180);

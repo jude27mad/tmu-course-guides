@@ -40,7 +40,7 @@ function FinalRow({ row, onWritten }) {
             </span>
           )}
           {row.passed && (
-            <button type="button" className={styles.primary} onClick={() => onWritten(row)} aria-label={`Mark the ${row.code} final done`} data-final-written>
+            <button type="button" className={styles.primary} onClick={() => onWritten(row)} aria-label={`Written: ${row.code} final`} data-final-written>
               Written
             </button>
           )}
@@ -50,7 +50,7 @@ function FinalRow({ row, onWritten }) {
               ref={opener}
               className={row.exam ? styles.plain : styles.primary}
               onClick={() => setEditing(true)}
-              aria-label={`${row.exam ? 'Change' : 'Add'} the ${row.code} exam date`}
+              aria-label={row.exam ? `Edit ${row.code} exam date` : `Add date: ${row.code} exam`}
               data-final-edit
             >
               {row.exam ? 'Edit' : 'Add date'}
@@ -63,10 +63,16 @@ function FinalRow({ row, onWritten }) {
   );
 }
 
-/** The final that "Written" has just recorded and Undo can still take back: { courseId, itemId } or null. */
-export function writtenFinal(progress) {
+// Passed to markDone() by "Written", so its own mark can be told from one made elsewhere.
+const WRITTEN = 'finals-written';
+
+/** The final that "Written" has just recorded and Undo can still take back: { courseId, itemId } or null. A final
+ * marked done anywhere else (the guide's course pass) is not one: that control says so and has its own Undo. With
+ * `courseIds` (the Desk's chosen courses), only one of those, as the rest of the list. */
+export function writtenFinal(progress, courseIds) {
   const pending = progress?.ready ? progress.pendingUndo?.() : null;
-  return pending && pending.itemId === finalId(pending.courseId) ? pending : null;
+  if (!pending || pending.from !== WRITTEN || pending.itemId !== finalId(pending.courseId)) return null;
+  return !courseIds || courseIds.includes(pending.courseId) ? pending : null;
 }
 
 // The Desk's finals: one line a course. The course data only knows the examination period, so each line takes the
@@ -74,33 +80,44 @@ export function writtenFinal(progress) {
 // "Written" records a final once its date has passed and takes its line away; a line in its place says so, with
 // Undo, until something else is recorded (the page keeps the list while that line is there, even with no final
 // left). Focus moves to that Undo, as the pressed button has gone, and back to "Written" after an Undo.
-export default function Finals({ answer, progress }) {
+export default function Finals({ answer, progress, courseIds }) {
   const { ready, finals, missing } = answer;
-  const written = writtenFinal(progress);
+  const written = writtenFinal(progress, courseIds);
   const undoRef = useRef(null);
+  const headingRef = useRef(null);
   const focus = useRef(null);
-  // After the render that shows the Undo, or the final's line again.
+  // Once the press has shown (the Undo is there, or the line has gone again): to the Undo, or back to that final's
+  // "Written". When that button is not there (the course is no longer chosen, or the final can no longer be written)
+  // focus goes to the list's heading, and nothing is left waiting to take focus later. It is scrolled into view: the
+  // Undo is under the whole list, below the screen on a phone or at a high zoom.
   useEffect(() => {
-    if (!focus.current) return;
-    const target = focus.current === 'undo' ? undoRef.current : document.querySelector(`[data-desk-final="${focus.current}"] [data-final-written]`);
-    if (!target) return;
+    const want = focus.current;
+    if (!want || (want === 'undo') !== !!written) return;
     focus.current = null;
-    target.focus({ preventScroll: true });
+    let target = want === 'undo' ? undoRef.current : document.querySelector(`[data-desk-final="${want}"] [data-final-written]`);
+    if (!target && headingRef.current) {
+      target = headingRef.current;
+      target.tabIndex = -1;
+      target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+    }
+    target?.focus();
   });
   const onWritten = (row) => {
     focus.current = 'undo';
-    progress.markDone(row.courseId, row.id);
+    if (!progress.markDone(row.courseId, row.id, WRITTEN).changed) focus.current = null;
   };
   const onUndo = () => {
     focus.current = written?.courseId || null;
-    progress.undo();
+    if (!progress.undo()) focus.current = null;
   };
   if (!ready || (!finals.length && !written)) return null;
   return (
     <section className={styles.finals} id="desk-finals" aria-labelledby="desk-finals-heading" data-desk-finals>
       <div className={styles.inner}>
         <div className={styles.header}>
-          <h2 id="desk-finals-heading">Finals</h2>
+          <h2 id="desk-finals-heading" ref={headingRef}>
+            Finals
+          </h2>
           <p className={styles.scope}>{EXAM_PERIOD.label}</p>
         </div>
         <ul className={styles.list}>
@@ -109,9 +126,9 @@ export default function Finals({ answer, progress }) {
           ))}
         </ul>
         <p className={styles.written} role="status" data-final-recorded={written ? written.courseId : undefined}>
-          {written ? `${getCourse(written.courseId).code} final recorded as written.` : ''}
+          {written ? <span id="desk-final-recorded">{`${getCourse(written.courseId).code} final recorded as written.`}</span> : ''}
           {written ? (
-            <button type="button" ref={undoRef} className={styles.plain} onClick={onUndo} data-final-undo>
+            <button type="button" ref={undoRef} className={styles.plain} onClick={onUndo} aria-describedby="desk-final-recorded" data-final-undo>
               Undo
             </button>
           ) : null}

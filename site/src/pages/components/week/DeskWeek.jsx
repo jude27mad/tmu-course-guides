@@ -65,7 +65,7 @@ function DeadlineRows({ items, next, nextDetails, describedBy }) {
 }
 
 // `finalsAbove`: the Finals panel is over this list (the examination period), so the finals are not listed twice.
-export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, nextDetails, finalsAbove = false }) {
+export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, nextDetails, receipt, finalsAbove = false }) {
   const [editing, setEditing] = useState(false);
   const filterButton = useRef(null);
   const showAll = () => {
@@ -163,6 +163,7 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, n
             <DeadlineRows items={windows} next={next} nextDetails={nextDetails} />
           </section>
         )}
+        {!weekItems.some((item) => item.courseId === next?.courseId && item.id === next.id) && receipt}
         {ready && (
           <details className={styles.backup}>
             <summary>Back up or restore</summary>

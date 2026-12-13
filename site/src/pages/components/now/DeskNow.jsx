@@ -4,7 +4,7 @@ import styles from '@src/pages/components/now/now.module.scss';
 
 // The Desk's first answer, under the name: the one thing to deal with next across the student's courses, how long
 // is left and when it is due. Where a paragraph introducing the site used to be. It is an answer, not a control:
-// one link, the title with its date under it (as the course page's Next deadline box), opens the item, and the
+// one link, the title with its date under it (as the guide's Next up), opens the item, and the
 // answer moves on by itself once the deadline has passed. In the exported page and before the clock is read there
 // is nothing to say yet: the block keeps its room, and without the script the old introduction is shown.
 export default function DeskNow({ answer, count }) {
@@ -33,6 +33,8 @@ export default function DeskNow({ answer, count }) {
             )}
           </p>
           <Link href={lead.href} scroll={false} className={styles.link} data-desk-now-link>
+            {/* Every final is "Final Exam": the link's name says which course on its own, in a list of links too. */}
+            <span className="sr-only">{lead.code} </span>
             <span className={styles.title}>{lead.title}</span>
             <span className={styles.when}>{lead.when}</span>
           </Link>

@@ -192,8 +192,9 @@ async function checkBrowser(site) {
     assert.ok(pillFits(state), `MENU pill on light: ${JSON.stringify(state)}`);
   };
 
-  // The Courses page: the sphere's stage (the ink, as is the menu in it), with nothing hanging beside it, and under it
-  // the five guides as cards that differ only in their text.
+  // The Courses page: the sphere's stage (the ink, as is the menu in it), with nothing hanging beside it. The plain
+  // list of the five guides is out of sight while the sphere is on the page, and comes into view for a keyboard that
+  // tabs into it: cards that differ only in their text.
   const coursesPage = async () => {
     await page.locator('[data-courses-window][data-drawn]').waitFor();
     const found = await page.evaluate(() => {
@@ -207,6 +208,7 @@ async function checkBrowser(site) {
         panel: getComputedStyle(document.querySelector('[data-courses-window]')).backgroundColor,
         menu: getComputedStyle(document.querySelector('[data-courses-window] .infinite-menu')).backgroundColor,
         count: document.querySelector('[data-courses-window] > p')?.textContent,
+        list: document.querySelector('[data-courses-list]').closest('section').getBoundingClientRect().height,
         cards: Array.from(document.querySelectorAll('[data-courses-list] a'), (link) => ({
           course: link.getAttribute('href').split('/').filter(Boolean).pop(),
           background: getComputedStyle(link).backgroundColor,
@@ -220,6 +222,7 @@ async function checkBrowser(site) {
     assert.ok(courses.includes(found.facing), `a course faces the front: ${found.facing}`);
     assert.equal(found.passes, 0, 'no pass hangs beside the sphere');
     assert.deepEqual([found.panel, found.menu], [INK, INK], `the stage and the menu are the ink (${found.facing})`);
+    assert.ok(found.list <= 1, `the list is not shown under the sphere: ${found.list}px`);
     assert.deepEqual(found.cards.map((card) => card.course), courses);
     for (const card of found.cards) {
       assert.deepEqual([card.background, card.ink], [CARD, INK], `guide card ${card.course}`);
@@ -227,8 +230,21 @@ async function checkBrowser(site) {
     }
     await scrollTo('[data-courses-window]', -120);
     await shot(`courses-sphere-${found.facing}`);
+    // A keyboard reaches the list: with a link in it focused, it is on the page.
+    const shown = await page.evaluate(() => {
+      document.querySelector('[data-courses-list] a').focus({ preventScroll: true });
+      return document.querySelector('[data-courses-list]').closest('section').getBoundingClientRect().height;
+    });
+    assert.ok(shown > 100, `the list is shown to a keyboard that tabs into it: ${shown}px`);
     await scrollTo('[data-courses-list]', -120);
     await shot('courses-guide-cards');
+    // Read a moment after the focus leaves: with motion off every change still runs a 0.01 ms transition, and the
+    // section's padding is read at its old size in the frame the focus leaves.
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.waitForTimeout(200);
+    const hidden = await page.evaluate(() => document.querySelector('[data-courses-list]').closest('section').getBoundingClientRect().height);
+    assert.ok(hidden <= 1, `the list goes out of sight again: ${hidden}px`);
+    await scrollTo(null);
   };
 
   const pills = async () => {
@@ -316,19 +332,18 @@ async function checkBrowser(site) {
     await shot('01-desk-top');
     await openDeskDetails(page);
     for (const [name, selector, offset] of [
-      ['02-desk-next-up', '[class*="about_container"]', -70],
-      ['03-desk-course-badge', '[class*="about_imageContainer"]', -70],
+      ['02-desk-next-up', '[data-desk-ribbon]', -70],
+      ['03-desk-week-details', '[data-desk-deadline]', -70],
     ]) {
       await scrollTo(selector, offset);
       await shot(name);
     }
     await check('Desk: the MENU pill is ink on the light page', menuOnLight);
-    await check('Desk: MENU does not cover the badge window', () => menuLeavesContent('[class*="about_imageContainer"]'));
+    await check('Desk: MENU does not cover weekly details', () => menuLeavesContent('[data-desk-deadline]'));
     await check('Desk: the MENU pill is ink again back on the light page', menuOnLight);
     await check('Desk: no duplicated course directories or photographs', async () => {
-      // The Desk's own pass (its next course, checked just below) is the only pass on it.
-      assert.equal(await page.locator('[data-courses-stage], [data-courses-list], [data-course-badge]:not([data-badge-instance="desk-next"]), [data-course-artwork]').count(), 0);
-      assert.ok(await page.locator('[data-badge-instance="desk-next"]').count() <= 1);
+      assert.equal(await page.locator('[data-courses-stage], [data-courses-list], [data-course-badge], [data-course-artwork]').count(), 0);
+      assert.equal(await page.locator('main [data-desk-ribbon]').count(), 1);
       assert.ok(await page.getByRole('link', { name: 'ALL COURSES', exact: true }).count());
     });
     await check('Desk: secondary and primary pills', async () => {
@@ -374,7 +389,7 @@ async function checkBrowser(site) {
 
     await visit('courses/');
     await shot('08-courses-page');
-    await check('Courses: a guide faces the front, no pass hangs beside the sphere, and five guide cards identical apart from their text', coursesPage);
+    await check('Courses: a guide faces the front, no pass hangs beside the sphere, and the list of five identical guide cards is kept for the keyboard', coursesPage);
     await check('Courses: the MENU pill is ink on the light page', menuOnLight);
     await check('Courses: only palette colours', () => sweep('Courses'));
 
@@ -389,17 +404,19 @@ async function checkBrowser(site) {
       await visit(path);
       await shot(name);
       await check(`/${path}: the next-deadline card and its link`, async () => {
+        assert.equal(await page.locator('main [data-course-badge]').count(), 1);
+        assert.equal(await page.locator(`[data-course-overview] [data-course-badge="${path.slice(0, -1)}"]`).count(), 1);
         const summary = await page.evaluate(() => {
-          const card = document.querySelector('[class*="workspace_summary"]');
+          const card = document.querySelector('[data-course-overview] [class*="workspace_summary"]');
           if (!card) return null;
           const style = getComputedStyle(card);
-          const link = card.querySelector('a');
+          const link = card.querySelector('#course-next-link');
           return { background: style.backgroundColor, shadow: style.boxShadow, radius: style.borderRadius, color: style.color, link: link ? getComputedStyle(link).color : null };
         });
         assert.ok(summary, 'the next-deadline card');
         assert.equal(summary.background, CARD);
         assert.ok(summary.shadow.includes(BORDER), summary.shadow);
-        if (summary.link) assert.equal(summary.link, ACCENT, 'the next-deadline link');
+        assert.equal(summary.link, ACCENT, 'the next-deadline link');
         summaries.push(summary);
       });
       await check(`/${path}: the MENU pill is ink on the light page`, menuOnLight);

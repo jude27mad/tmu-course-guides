@@ -68,7 +68,7 @@ export function printLines({ code, name, nextLabel, nextValue, color, smallColor
     { text: 'GUIDES', x: FONT_MARGIN, y: 113, size: 27, weight: 750, ink: smallColor },
     { text: 'COURSE PASS', x: 476, y: 112, size: 18, weight: 600, ink: smallColor, end: true },
     { text: code, x: FONT_MARGIN - 3, y: 246, size: 116, weight: 750, ink: color, fitWidth: TEXT_WIDTH },
-    { text: name, x: FONT_MARGIN, y: 293, size: 39, weight: 550, ink: smallColor, fitWidth: name.length > 23 ? TEXT_WIDTH : undefined },
+    { text: name, x: FONT_MARGIN, y: 307, size: 48, weight: 550, ink: smallColor, fitWidth: name.length > 17 ? TEXT_WIDTH : undefined },
     { text: nextLabel, x: FONT_MARGIN, y: 613, size: 21, weight: 600, ink: onAccent },
     { text: nextValue, x: FONT_MARGIN, y: 680, size: nextValue.length > 18 ? 40 : 48, weight: 650, ink: onAccent, fitWidth: nextValue.length > 18 ? TEXT_WIDTH : undefined },
   ];

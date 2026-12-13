@@ -1,5 +1,5 @@
 /* eslint-disable react/jsx-props-no-spreading */
-import About, { WeekDetails, useDeskActions } from '@src/pages/components/about/Index';
+import { WeekDetails, WeekReceipt, useDeskActions } from '@src/pages/components/about/Index';
 import CustomHead from '@src/components/dom/CustomHead';
 import { DESK_TEXT, finalId } from '@src/lib';
 import DeskWeek, { useDeskCourses } from '@src/pages/components/week/DeskWeek';
@@ -12,10 +12,10 @@ import { useMemo, useState } from 'react';
 import { useStore } from '@src/store';
 import { withBasePath } from '@src/utils/basePath';
 
-// The Desk (old index.html): the drafting-sheet masthead with the first answer and the course deck (Home), the
-// finals once they are near (Finals: first during the examination period), the next seven days (DeskWeek), then the
-// next item across the courses (About). Layout owns the one closing companion statement.
-// The public Desk starts with every course. Only this page uses the saved course filter.
+// The Desk (old index.html): the drafting-sheet masthead with the first answer, the ribbon and the course deck
+// (Home), the finals once they are near (Finals: first during the examination period), then the next seven days
+// (DeskWeek). The ribbon follows the deck. The saved course filter scopes the answer, the finals and This week.
+// Layout owns the one closing companion statement.
 const seo = {
   title: DESK_TEXT.title,
   description: DESK_TEXT.description,
@@ -51,7 +51,7 @@ function Page() {
   // twice. The list sits over the week during the examination period, or once a dated final falls inside the week.
   const finalsInWeek = allCourses.weekItems.some((item) => item.id === finalId(item.courseId));
   // A final just recorded as written keeps the list on the page for its Undo, even when it was the last one.
-  const showFinals = answer.season || !!writtenFinal(allCourses.progress);
+  const showFinals = answer.season || !!writtenFinal(allCourses.progress, selectedCourseIds);
   const finalsAbove = showFinals && (answer.examPeriod || finalsInWeek);
   const desk = useMemo(
     () => (answer.season && finalsInWeek ? { ...allCourses, weekItems: allCourses.weekItems.filter((item) => item.id !== finalId(item.courseId)) } : allCourses),
@@ -59,7 +59,6 @@ function Page() {
   );
   const actions = useDeskActions(desk);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const nextInWeek = desk.weekItems.some((item) => item.courseId === desk.next?.courseId && item.id === desk.next.id);
   const selectCourses = (ids) => {
     setDetailsOpen(false);
     setSelectedCourseIds(ids);
@@ -69,16 +68,16 @@ function Page() {
     <>
       <CustomHead {...seo} />
       <Home desk={desk} answer={answer} selected={selectedCourseIds.length} />
-      {finalsAbove && <Finals answer={answer} progress={desk.progress} />}
+      {finalsAbove && <Finals answer={answer} progress={desk.progress} courseIds={selectedCourseIds} />}
       <DeskWeek
         desk={desk}
         finalsAbove={finalsAbove}
         selectedCourseIds={selectedCourseIds}
         onSelectionChange={selectCourses}
+        receipt={detailsOpen && <WeekReceipt actions={actions} />}
         nextDetails={<WeekDetails desk={desk} actions={actions} open={detailsOpen} onToggle={() => setDetailsOpen(!detailsOpen)} />}
       />
-      {showFinals && !finalsAbove && <Finals answer={answer} progress={desk.progress} />}
-      {selectedCourseIds.length > 0 && !nextInWeek && <About desk={desk} actions={actions} />}
+      {showFinals && !finalsAbove && <Finals answer={answer} progress={desk.progress} courseIds={selectedCourseIds} />}
     </>
   );
 }
