@@ -1,8 +1,8 @@
-import { EXAM_PERIOD, EXAM_SCHEDULE, setExam } from '@src/lib';
+import { EXAM_PERIOD, EXAM_SCHEDULE, finalId, getCourse, setExam } from '@src/lib';
 import ExamEditor, { useEditorFocus } from '@src/components/examEditor/ExamEditor';
 import Link from 'next/link';
 import styles from '@src/pages/components/finals/finals.module.scss';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // What a final still asks for, from the calculator's marks: the figure when there are marks, otherwise the way in.
 function Need({ row }) {
@@ -17,7 +17,7 @@ function Need({ row }) {
   );
 }
 
-function FinalRow({ row, progress }) {
+function FinalRow({ row, onWritten }) {
   const [editing, setEditing] = useState(false);
   const opener = useEditorFocus(editing);
   const save = (value) => setExam(row.courseId, value).saved;
@@ -40,7 +40,7 @@ function FinalRow({ row, progress }) {
             </span>
           )}
           {row.passed && (
-            <button type="button" className={styles.primary} onClick={() => progress.markDone(row.courseId, row.id)} aria-label={`Mark the ${row.code} final done`}>
+            <button type="button" className={styles.primary} onClick={() => onWritten(row)} aria-label={`Mark the ${row.code} final done`} data-final-written>
               Written
             </button>
           )}
@@ -63,11 +63,39 @@ function FinalRow({ row, progress }) {
   );
 }
 
+/** The final that "Written" has just recorded and Undo can still take back: { courseId, itemId } or null. */
+export function writtenFinal(progress) {
+  const pending = progress?.ready ? progress.pendingUndo?.() : null;
+  return pending && pending.itemId === finalId(pending.courseId) ? pending : null;
+}
+
 // The Desk's finals: one line a course. The course data only knows the examination period, so each line takes the
 // date, time and room the student was given, then counts down to it and says what mark the course still needs.
+// "Written" records a final once its date has passed and takes its line away; a line in its place says so, with
+// Undo, until something else is recorded (the page keeps the list while that line is there, even with no final
+// left). Focus moves to that Undo, as the pressed button has gone, and back to "Written" after an Undo.
 export default function Finals({ answer, progress }) {
   const { ready, finals, missing } = answer;
-  if (!ready || !finals.length) return null;
+  const written = writtenFinal(progress);
+  const undoRef = useRef(null);
+  const focus = useRef(null);
+  // After the render that shows the Undo, or the final's line again.
+  useEffect(() => {
+    if (!focus.current) return;
+    const target = focus.current === 'undo' ? undoRef.current : document.querySelector(`[data-desk-final="${focus.current}"] [data-final-written]`);
+    if (!target) return;
+    focus.current = null;
+    target.focus({ preventScroll: true });
+  });
+  const onWritten = (row) => {
+    focus.current = 'undo';
+    progress.markDone(row.courseId, row.id);
+  };
+  const onUndo = () => {
+    focus.current = written?.courseId || null;
+    progress.undo();
+  };
+  if (!ready || (!finals.length && !written)) return null;
   return (
     <section className={styles.finals} id="desk-finals" aria-labelledby="desk-finals-heading" data-desk-finals>
       <div className={styles.inner}>
@@ -77,9 +105,17 @@ export default function Finals({ answer, progress }) {
         </div>
         <ul className={styles.list}>
           {finals.map((row) => (
-            <FinalRow key={row.courseId} row={row} progress={progress} />
+            <FinalRow key={row.courseId} row={row} onWritten={onWritten} />
           ))}
         </ul>
+        <p className={styles.written} role="status" data-final-recorded={written ? written.courseId : undefined}>
+          {written ? `${getCourse(written.courseId).code} final recorded as written.` : ''}
+          {written ? (
+            <button type="button" ref={undoRef} className={styles.plain} onClick={onUndo} data-final-undo>
+              Undo
+            </button>
+          ) : null}
+        </p>
         {missing > 0 && (
           <p className={styles.source}>
             Your dates are in{' '}

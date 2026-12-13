@@ -213,7 +213,6 @@ function rowFor(item, ms) {
     href: item.href,
     when: [item.dateLabel, item.precision === 'exact' ? item.timeLabel?.replace(/ Toronto( time)?$/, '').replace(/^due /, '') : ''].filter(Boolean).join(' · '),
     left: leftFor(item.target, item, ms),
-    markable: !!item.markable,
     weightLabel: item.weightLabel || '',
     isFinal: false,
     at: dueAt(item),
@@ -270,7 +269,7 @@ export function finals({ now, storage, courseIds = COURSE_IDS } = {}) {
  * - `finals`: finals() for the selected courses; `missing`: how many of them have no saved date.
  * - `examPeriod`: today is in the term's examination period. `season`: the finals belong on the Desk now (from
  *   FINALS_LEAD_DAYS before the period, or as soon as the student has saved an exam date).
- * Rows are { courseId, code, id, title, kind, href, when, left: { label, status } | null, markable, isFinal }.
+ * Rows are { courseId, code, id, title, kind, href, when, left: { label, status } | null, weightLabel, isFinal }.
  */
 export function deskNow({ now, storage, courseIds = COURSE_IDS } = {}) {
   const ms = toMs(now);
@@ -296,7 +295,6 @@ export function deskNow({ now, storage, courseIds = COURSE_IDS } = {}) {
       href: final.href,
       when: final.when,
       left: final.left,
-      markable: false,
       weightLabel: final.weightLabel,
       isFinal: true,
       at: final.at,

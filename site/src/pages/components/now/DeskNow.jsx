@@ -4,9 +4,9 @@ import styles from '@src/pages/components/now/now.module.scss';
 
 // The Desk's first answer, under the name: the one thing to deal with next across the student's courses, how long
 // is left and when it is due. Where a paragraph introducing the site used to be. It is an answer, not a control:
-// its title opens the item, and it moves on by itself once the deadline has passed. In the exported page and
-// before the clock is read there is nothing to say yet: the block keeps its room, and without the script the old
-// introduction is shown.
+// one link, the title with its date under it (as the course page's Next deadline box), opens the item, and the
+// answer moves on by itself once the deadline has passed. In the exported page and before the clock is read there
+// is nothing to say yet: the block keeps its room, and without the script the old introduction is shown.
 export default function DeskNow({ answer, count }) {
   const { ready, lead, finals, missing, season } = answer;
 
@@ -32,12 +32,10 @@ export default function DeskNow({ answer, count }) {
               </span>
             )}
           </p>
-          <p className={styles.title}>
-            <Link href={lead.href} scroll={false} data-desk-now-link>
-              {lead.title}
-            </Link>
-          </p>
-          <p className={styles.when}>{lead.when}</p>
+          <Link href={lead.href} scroll={false} className={styles.link} data-desk-now-link>
+            <span className={styles.title}>{lead.title}</span>
+            <span className={styles.when}>{lead.when}</span>
+          </Link>
         </div>
       </div>
     );
@@ -58,24 +56,27 @@ export default function DeskNow({ answer, count }) {
     href = '#desk-finals';
   }
 
+  const words = (
+    <>
+      <span className={styles.title}>{title}</span>
+      <span className={styles.when}>{when}</span>
+    </>
+  );
   return (
     <div className={styles.now} data-desk-now data-state={!count ? 'none' : 'idle'}>
       <div className={styles.copy}>
         <p className={styles.kicker}>
           <span>{kicker}</span>
         </p>
-        <p className={styles.title}>
-          {href.startsWith('#') ? (
-            <a href={href} data-desk-now-link>
-              {title}
-            </a>
-          ) : (
-            <Link href={href} scroll={false} data-desk-now-link>
-              {title}
-            </Link>
-          )}
-        </p>
-        <p className={styles.when}>{when}</p>
+        {href.startsWith('#') ? (
+          <a href={href} className={styles.link} data-desk-now-link>
+            {words}
+          </a>
+        ) : (
+          <Link href={href} scroll={false} className={styles.link} data-desk-now-link>
+            {words}
+          </Link>
+        )}
       </div>
     </div>
   );

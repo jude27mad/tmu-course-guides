@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { EXAM_PERIOD, assignmentList, countdown, countdownStatus, currentTermWeek, finalId, groups } from '@src/lib';
@@ -48,10 +48,27 @@ export default function CourseWorkspace() {
   const left = timeLeft(next, live?.now);
   // What the box under the tabs adds about the next item: the student's own exam date for a final, and the mark
   // the course still needs from the calculator's saved marks. Nothing here records the item: the box moves on by
-  // itself once a deadline has passed, and a record is kept on the item's own page or made by typing its mark.
+  // itself once a deadline has passed, and a record is kept on the item's own page.
   const companion = useCourseCompanion(courseId);
   const [editingExam, setEditingExam] = useState(false);
-  const examOpener = useEditorFocus(editingExam);
+  // A saved date already behind the student takes the final, and its Edit button, out of the box: focus then goes
+  // to what the box names next, or to the box. Either way the save is said in the box's status line.
+  const nextBox = useRef(null);
+  const examOpener = useEditorFocus(editingExam, () => {
+    const box = nextBox.current;
+    const link = box?.querySelector('#course-next-link');
+    if (link || !box) return link;
+    // Focusable only for this: a click on the box's words otherwise focuses the page, as anywhere else.
+    box.tabIndex = -1;
+    box.addEventListener('blur', () => box.removeAttribute('tabindex'), { once: true });
+    return box;
+  });
+  const [examNote, setExamNote] = useState('');
+  const saveExam = (value) => {
+    const saved = companion.saveExam(value);
+    if (saved !== false) setExamNote(value ? `${course.code} exam date saved.` : `${course.code} exam date removed.`);
+    return saved;
+  };
   const nextIsFinal = !!next && next.id === finalId(courseId);
   const need = companion.need && companion.need.status !== 'none' ? companion.need : null;
   let nextWhen = next ? [next.dateLabel, next.timeLabel || next.cta].filter(Boolean).join(' · ') : '';
@@ -115,9 +132,11 @@ export default function CourseWorkspace() {
           </div>
         </div>
         <div className={styles.summary}>
-          <div className={styles.next}>
+          <div className={styles.next} ref={nextBox} role="group" aria-labelledby="course-next-heading">
             <span className={styles.nextHeading}>
-              <span className={styles.eyebrow}>Next deadline</span>
+              <span className={styles.eyebrow} id="course-next-heading">
+                Next deadline
+              </span>
               {next && left ? (
                 <span className={styles.timeLeft} data-status={left.status || undefined} data-course-time-left>
                   {left.label}
@@ -135,7 +154,16 @@ export default function CourseWorkspace() {
             {live && next && (nextIsFinal || need) ? (
               <div className={styles.nextActions} data-course-next-actions>
                 {nextIsFinal && !editingExam ? (
-                  <button type="button" ref={examOpener} className={next.exam ? styles.nextPlain : styles.nextPrimary} onClick={() => setEditingExam(true)} data-course-exam-edit>
+                  <button
+                    type="button"
+                    ref={examOpener}
+                    className={next.exam ? styles.nextPlain : styles.nextPrimary}
+                    onClick={() => {
+                      setExamNote('');
+                      setEditingExam(true);
+                    }}
+                    data-course-exam-edit
+                  >
                     {next.exam ? 'Edit exam date' : 'Add exam date'}
                   </button>
                 ) : null}
@@ -146,7 +174,10 @@ export default function CourseWorkspace() {
                 ) : null}
               </div>
             ) : null}
-            {editingExam && nextIsFinal ? <ExamEditor code={course.code} exam={companion.exam} onSave={companion.saveExam} onClose={() => setEditingExam(false)} /> : null}
+            {editingExam && nextIsFinal ? <ExamEditor code={course.code} exam={companion.exam} onSave={saveExam} onClose={() => setEditingExam(false)} /> : null}
+            <p className="sr-only" role="status" data-course-exam-note>
+              {examNote}
+            </p>
           </div>
           <div className={styles.progress}>
             <span>

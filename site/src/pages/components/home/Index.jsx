@@ -294,6 +294,12 @@ function Home({ desk, answer, selected }) {
         </div>
       )}
 
+      {/* The answer comes before the deck in the page, as it is drawn on a phone: it is read, and reached with Tab,
+          before the five course cards. */}
+      <div className={styles.answer}>
+        <DeskNow answer={answer} count={selected} />
+      </div>
+
       <div className={styles.ribbon} aria-hidden="true" data-desk-ribbon>
         {sheet && ribbonPath && (
           <TextLoop
@@ -371,10 +377,6 @@ function Home({ desk, answer, selected }) {
             );
           })}
         </CardSwap>
-      </div>
-
-      <div className={styles.answer}>
-        <DeskNow answer={answer} count={selected} />
       </div>
     </section>
   );

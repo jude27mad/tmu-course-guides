@@ -1,9 +1,9 @@
 @use '@src/styles/typography' as type;
 
 // The Desk's first answer (DeskNow.jsx), in the masthead: what is next, how long is left and when it is due.
-// Three short lines and nothing to press but the title, which opens the item. Its other words stay plain text, so
-// a click on them focuses the page as anywhere else. It keeps its room before the clock is read, so nothing moves
-// when it fills.
+// Three short lines and one thing to press: the title and its date, one link to the item, at least 44px tall. The
+// line above stays plain text, so a click on it focuses the page as anywhere else. It keeps its room before the
+// clock is read.
 .now {
   position: relative;
   z-index: 4;
@@ -18,6 +18,7 @@
   a:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+    border-radius: 2px;
   }
 }
 .copy {
@@ -47,17 +48,23 @@
     --status: var(--statusUrgent);
   }
 }
+// The title and its date: one link, only as wide as its words. A long title wraps rather than being cut, so two
+// titles that differ in their last word (checkpoint 1, checkpoint 2) stay apart, and nothing clips the focus ring.
+.link {
+  display: grid;
+  gap: 1px;
+  justify-self: start;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
 .title {
   @include type.role(title);
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  a {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.2em;
-  }
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 .when {
   @include type.role(meta);

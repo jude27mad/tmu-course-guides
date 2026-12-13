@@ -188,7 +188,8 @@
 }
 
 // The Desk's first answer (now/DeskNow.jsx): straight under the heading in one column, so it is on the first screen
-// of a phone whatever the deck needs; above the ribbon and a dealt card.
+// of a phone whatever the deck needs; above the ribbon and a dealt card. It also comes before them in the page, so
+// it is read and reached with Tab in the order it is drawn.
 .answer {
   position: relative;
   z-index: 4;

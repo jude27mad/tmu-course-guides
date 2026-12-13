@@ -184,7 +184,6 @@ test('deskNow leads with whatever ends soonest, not whatever opened first', () =
   // CEN100's report is due tomorrow night; PCS211's two-week lab window opened on Oct 12 and closes on Oct 23.
   assert.deepEqual([desk.lead.courseId, desk.lead.id, desk.lead.when], ['cen100', 'failure', 'Wed Oct 21 · by 11:59 PM']);
   assert.deepEqual(desk.lead.left, { label: '1d 13h left', status: 'soon' });
-  assert.equal(desk.lead.markable, true);
   assert.deepEqual(desk.then.map((row) => [row.code, row.id]), [['MTH140', 'midterm'], ['PCS211', 'lab-3'], ['PCS211', 'tutorial-3']]);
   assert.deepEqual(desk.then[1].left, { label: 'Ends Oct 23', status: null });
   assert.ok(desk.then.length <= 3);
@@ -218,7 +217,7 @@ test('in the exam period the Desk has finals to show instead of an empty week, a
   assert.equal(desk.missing, 3);
   assert.deepEqual(desk.lead, {
     courseId: 'pcs211', code: 'PCS211', id: 'final', title: 'Final Exam', kind: 'final', href: '/pcs211/#assessment-final', when: 'Fri Dec 11',
-    left: { label: 'Tomorrow', status: 'soon' }, markable: false, weightLabel: '40% of course (45% under Option 2)', isFinal: true,
+    left: { label: 'Tomorrow', status: 'soon' }, weightLabel: '40% of course (45% under Option 2)', isFinal: true,
   });
   assert.deepEqual(desk.then.map((row) => [row.code, row.when, row.left.label]), [['MTH140', 'Mon Dec 14 · 9:00 AM · KHE 127', '3d 23h left']]);
   // An exam that has been written no longer leads.

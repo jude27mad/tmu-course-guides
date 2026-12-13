@@ -3,7 +3,7 @@ import About, { WeekDetails, useDeskActions } from '@src/pages/components/about/
 import CustomHead from '@src/components/dom/CustomHead';
 import { DESK_TEXT, finalId } from '@src/lib';
 import DeskWeek, { useDeskCourses } from '@src/pages/components/week/DeskWeek';
-import Finals from '@src/pages/components/finals/Finals';
+import Finals, { writtenFinal } from '@src/pages/components/finals/Finals';
 import Home from '@src/pages/components/home/Index';
 import useDesk from '@src/pages/components/useDesk';
 import { useDeskNow } from '@src/lib/react';
@@ -50,7 +50,9 @@ function Page() {
   // While the Finals list is on the page the finals live there, so the week lists the rest and nothing is shown
   // twice. The list sits over the week during the examination period, or once a dated final falls inside the week.
   const finalsInWeek = allCourses.weekItems.some((item) => item.id === finalId(item.courseId));
-  const finalsAbove = answer.season && (answer.examPeriod || finalsInWeek);
+  // A final just recorded as written keeps the list on the page for its Undo, even when it was the last one.
+  const showFinals = answer.season || !!writtenFinal(allCourses.progress);
+  const finalsAbove = showFinals && (answer.examPeriod || finalsInWeek);
   const desk = useMemo(
     () => (answer.season && finalsInWeek ? { ...allCourses, weekItems: allCourses.weekItems.filter((item) => item.id !== finalId(item.courseId)) } : allCourses),
     [allCourses, answer.season, finalsInWeek],
@@ -75,7 +77,7 @@ function Page() {
         onSelectionChange={selectCourses}
         nextDetails={<WeekDetails desk={desk} actions={actions} open={detailsOpen} onToggle={() => setDetailsOpen(!detailsOpen)} />}
       />
-      {answer.season && !finalsAbove && <Finals answer={answer} progress={desk.progress} />}
+      {showFinals && !finalsAbove && <Finals answer={answer} progress={desk.progress} />}
       {selectedCourseIds.length > 0 && !nextInWeek && <About desk={desk} actions={actions} />}
     </>
   );

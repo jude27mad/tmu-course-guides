@@ -745,8 +745,14 @@
   strong {
     font-weight: 600;
   }
-  // The course's next record among an item's several, as the Next deadline box names it.
-  li[aria-current='true'] strong {
+  // The date that comes next among an item's several: the word "Next" above its title, both in the accent colour
+  // (the word carries it where colours are the system's).
+  .nextRow {
+    @include type.role(context);
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  li[data-next-row] strong {
     color: var(--accent);
   }
   // The same underlined accent action as Back, at the 44px tap height.

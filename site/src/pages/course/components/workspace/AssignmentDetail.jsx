@@ -10,12 +10,19 @@ export default function AssignmentDetail({ item, kind, assignments, back, return
   const { info, course, courseId, progress, live } = useCourse();
   // A record is marked here, beside its date (the Next deadline box only names it and links here); the completion
   // boxes further down stay in step.
+  // Both ways are confirmed in the status line under the dates, as the old sentence does for Mark done.
   const [recorded, setRecorded] = useState({ id: null, text: '' });
   const record = (row) => {
     const result = progress.setDone(courseId, row.id, !row.done);
-    setRecorded({ id: item.id, text: result.message || '' });
+    let text = result.message || '';
+    if (row.done && result.changed) text = `Marked not done: ${row.title}${result.saved ? '. Saved on this device.' : '. Local saving is blocked; export a backup to keep it.'}`;
+    setRecorded({ id: item.id, text });
   };
   const entry = assignments?.entries.find((row) => row.id === item.id);
+  // Where an item has several dates, the one that comes next is marked "Next": the course's next deadline when it is
+  // one of them (as the Next deadline box names it), otherwise the item's first date that is neither done nor past
+  // (as the Desk's first answer names it).
+  const nextRow = entry?.rows.length > 1 ? entry.rows.find((row) => row.id === live?.next?.id) || entry.rows.find((row) => !row.done && !row.passed) : null;
   // The final: the student's own date, time and room are entered here (and counted down to everywhere).
   const isFinal = kind !== 'topic' && finalId(courseId) === (courseId === 'cen100' ? `item:${item.id}` : item.id);
   // Kept with the item's id (the view stays mounted from one item to the next), so it is never open on another item.
@@ -53,8 +60,8 @@ export default function AssignmentDetail({ item, kind, assignments, back, return
           {entry?.rows.length ? (
             <ul>
               {entry.rows.map((row) => (
-                // The record the Next deadline box names, where an item has several: the one a student came here for.
-                <li key={row.id} aria-current={live?.next?.id === row.id && entry.rows.length > 1 ? 'true' : undefined}>
+                <li key={row.id} data-next-row={row === nextRow ? '' : undefined}>
+                  {row === nextRow ? <span className={styles.nextRow}>Next</span> : null}
                   <strong>{row.title}</strong>
                   <span>{[row.dateLabel || 'Date pending', row.timeLabel].filter(Boolean).join(' · ')}</span>
                   {row.label && !(row.overdue && isSitting(courseId, row)) ? <span>{row.label}</span> : null}

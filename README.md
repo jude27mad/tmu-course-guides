@@ -10,7 +10,7 @@ No account, installation or download is needed.
 
 ## Getting started
 
-1. **Start at the Desk.** It opens on the next thing due across your courses, with the time left; its title opens that item. **This week** shows open coursework for the next seven days. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
+1. **Start at the Desk.** It opens on the next thing due across your courses, with the time left and when it is due; tap it to open that item. **This week** shows open coursework for the next seven days. Open an item for its details. **My courses** lets you filter this browser’s Desk. **Next up** follows the same selection and includes a countdown, **Mark done** and **Undo**.
 2. **Add your exam dates.** The University gives each student their own final-exam schedule in MyServiceHub (Manage Classes, then View My Exam Schedule), so the guides cannot know it. From four weeks before exams the Desk lists your **Finals**: add each date, start time and room once, and the Desk, the course cards, the guide and its Schedule count down to it. You can also add it in a guide’s **Next deadline** box.
 3. **Open a guide.** Tap the front card of the course deck on the Desk to open its guide; flick it away, or use the left and right arrow keys, to bring another course to the front. You can also choose it on **Courses** (turn the sphere to it, or use the list under it) or from the **Menu**.
 4. **Find your lab details.** MTH140 and MTH141 show the published quiz weeks. Check D2L for your lab date and room. In CEN100, you can select your Innovation Challenge group for group-specific submission instructions.
