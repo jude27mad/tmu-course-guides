@@ -68,7 +68,9 @@ function Page() {
     <>
       <CustomHead {...seo} />
       <Home desk={desk} answer={answer} selected={selectedCourseIds.length} />
-      {finalsAbove && <Finals answer={answer} progress={desk.progress} courseIds={selectedCourseIds} />}
+      {/* Finals moves from under This week to over it (or back) when a saved date enters the week: the same key keeps
+          it the same list, so an open date editor and the focus inside it survive the move. */}
+      {finalsAbove && <Finals key="finals" answer={answer} progress={desk.progress} courseIds={selectedCourseIds} />}
       <DeskWeek
         desk={desk}
         finalsAbove={finalsAbove}
@@ -77,7 +79,7 @@ function Page() {
         receipt={detailsOpen && <WeekReceipt actions={actions} />}
         nextDetails={<WeekDetails desk={desk} actions={actions} open={detailsOpen} onToggle={() => setDetailsOpen(!detailsOpen)} />}
       />
-      {showFinals && !finalsAbove && <Finals answer={answer} progress={desk.progress} courseIds={selectedCourseIds} />}
+      {showFinals && !finalsAbove && <Finals key="finals" answer={answer} progress={desk.progress} courseIds={selectedCourseIds} />}
     </>
   );
 }

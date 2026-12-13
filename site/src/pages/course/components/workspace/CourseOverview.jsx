@@ -115,7 +115,7 @@ export default function CourseOverview() {
               </p>
             )}
             {(need || nextIsFinal) && (
-              <p className={styles.alsoDue}>
+              <p className={styles.needLine}>
                 <Link href={`/${courseId}/#grades`} scroll={false} data-course-need={need ? need.status : 'none'}>
                   {need ? need.text : 'What do I need?'}
                 </Link>

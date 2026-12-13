@@ -319,3 +319,13 @@ test('exam dates travel in the full backup, and a file without them is still acc
     assert.deepEqual(readExams(fresh), {});
   }
 });
+
+test('after the examination period the Desk says so: examOver, and the finals stay until each is recorded', () => {
+  const store = memoryStorage();
+  assert.equal(deskNow({ now: at('2026-12-20', '23:00'), storage: store }).examOver, false);
+  const after = deskNow({ now: at('2026-12-21', '09:00'), storage: store });
+  assert.equal(after.examOver, true);
+  assert.equal(after.examPeriod, false);
+  assert.equal(after.season, true, 'unrecorded finals are still listed');
+  assert.equal(after.missing, after.finals.length);
+});

@@ -25,8 +25,10 @@ export default function AssignmentDetail({ item, kind, assignments, back, return
   const nextRow = entry?.rows.length > 1 ? entry.rows.find((row) => row.id === live?.next?.id) || entry.rows.find((row) => !row.done && !row.passed) : null;
   // The final: the student's own date, time and room are entered here (and counted down to everywhere).
   const isFinal = kind !== 'topic' && finalId(courseId) === (courseId === 'cen100' ? `item:${item.id}` : item.id);
-  // Kept with the item's id (the view stays mounted from one item to the next), so it is never open on another item.
+  // Kept with the item's id (the view stays mounted from one item to the next), so it is never open on another item,
+  // and closed once another item is shown, so it is not open again (and taking focus) on coming back.
   const [editingFor, setEditingFor] = useState(null);
+  if (editingFor !== null && editingFor !== item.id) setEditingFor(null);
   const editingExam = isFinal && editingFor === item.id;
   const examOpener = useEditorFocus(editingExam);
   const exam = isFinal && progress.ready ? readExam(courseId) : null;

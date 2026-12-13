@@ -8,7 +8,7 @@ import styles from '@src/pages/components/now/now.module.scss';
 // answer moves on by itself once the deadline has passed. In the exported page and before the clock is read there
 // is nothing to say yet: the block keeps its room, and without the script the old introduction is shown.
 export default function DeskNow({ answer, count }) {
-  const { ready, lead, finals, missing, season } = answer;
+  const { ready, lead, finals, missing, season, examOver } = answer;
 
   if (!ready) {
     return (
@@ -33,10 +33,11 @@ export default function DeskNow({ answer, count }) {
             )}
           </p>
           <Link href={lead.href} scroll={false} className={styles.link} data-desk-now-link>
-            {/* Every final is "Final Exam": the link's name says which course on its own, in a list of links too. */}
-            <span className="sr-only">{lead.code} </span>
             <span className={styles.title}>{lead.title}</span>
             <span className={styles.when}>{lead.when}</span>
+            {/* Every final is "Final Exam": the link's name says which course on its own, in a list of links too. It
+                comes after the words shown, so the name starts with them (speech input). */}
+            <span className="sr-only">, {lead.code}</span>
           </Link>
         </div>
       </div>
@@ -55,6 +56,8 @@ export default function DeskNow({ answer, count }) {
     kicker = `Finals · ${EXAM_PERIOD.label}`;
     title = missing ? 'Add your exam dates' : 'Finals';
     when = missing === finals.length ? 'Each final then counts down here.' : `${finals.length - missing} of ${finals.length} dated.`;
+    // Once the period is over nothing counts down any more: a date is what lets a final be marked written.
+    if (examOver && missing) when = 'Add each date to mark that final written.';
     href = '#desk-finals';
   }
 

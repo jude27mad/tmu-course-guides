@@ -75,7 +75,8 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, n
   };
   const { ready, weekItems, next } = desk;
   const count = selectedCourseIds.length;
-  // Said only when the list is not every course: which ones it is.
+  // Shown only when the list is not every course: which ones it is ("All courses" is only spoken, so the change back
+  // is said too).
   let scope = `${count} of ${COURSE_IDS.length} courses`;
   if (count === COURSE_IDS.length) scope = '';
   else if (count === 1) scope = `${getCourse(selectedCourseIds[0]).code} only`;
@@ -90,7 +91,7 @@ export default function DeskWeek({ desk, selectedCourseIds, onSelectionChange, n
           <div>
             <h2 id="desk-week-heading">This week</h2>
             <p className={styles.scope} role="status">
-              {scope}
+              {scope || <span className="sr-only">All courses</span>}
             </p>
           </div>
           {ready && (

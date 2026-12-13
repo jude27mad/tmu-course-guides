@@ -67,6 +67,7 @@ export function useDeskActions({ next, progress }) {
   const markRef = useRef();
   const undoRef = useRef();
   const focusNext = useRef(null);
+  const marked = useRef(null);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -77,6 +78,7 @@ export function useDeskActions({ next, progress }) {
   const onMarkDone = () => {
     if (!next) return;
     focusNext.current = undoRef;
+    marked.current = { courseId: next.courseId, itemId: next.id };
     const result = progress.markDone(next.courseId, next.id);
     setMessage(result?.message || '');
   };
@@ -87,7 +89,10 @@ export function useDeskActions({ next, progress }) {
     setMessage('');
   };
 
-  return { markRef, undoRef, message: progress.canUndo() ? message : '', onMarkDone, onUndo };
+  // Another control's mark since (Finals' Written) takes the Undo over, so this message no longer names what it undoes.
+  const pending = progress.pendingUndo?.();
+  const own = !!pending && pending.courseId === marked.current?.courseId && pending.itemId === marked.current?.itemId;
+  return { markRef, undoRef, message: own ? message : '', onMarkDone, onUndo };
 }
 
 // Keep Undo reachable when the last row disappears or the next item falls outside this week.

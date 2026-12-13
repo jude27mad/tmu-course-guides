@@ -77,7 +77,7 @@ export function writtenFinal(progress, courseIds) {
 
 // The Desk's finals: one line a course. The course data only knows the examination period, so each line takes the
 // date, time and room the student was given, then counts down to it and says what mark the course still needs.
-// "Written" records a final once its date has passed and takes its line away; a line in its place says so, with
+// "Written" records a final once its date has passed and takes its row away; a line under the list says so, with
 // Undo, until something else is recorded (the page keeps the list while that line is there, even with no final
 // left). Focus moves to that Undo, as the pressed button has gone, and back to "Written" after an Undo.
 export default function Finals({ answer, progress, courseIds }) {
@@ -125,7 +125,8 @@ export default function Finals({ answer, progress, courseIds }) {
             <FinalRow key={row.courseId} row={row} onWritten={onWritten} />
           ))}
         </ul>
-        <p className={styles.written} role="status" data-final-recorded={written ? written.courseId : undefined}>
+        {/* Not a live region: Written always moves focus to this Undo, and the Undo is described by the sentence. */}
+        <p className={styles.written} data-final-recorded={written ? written.courseId : undefined}>
           {written ? <span id="desk-final-recorded">{`${getCourse(written.courseId).code} final recorded as written.`}</span> : ''}
           {written ? (
             <button type="button" ref={undoRef} className={styles.plain} onClick={onUndo} aria-describedby="desk-final-recorded" data-final-undo>

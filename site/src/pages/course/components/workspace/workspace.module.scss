@@ -189,6 +189,18 @@
     text-decoration: underline;
   }
 }
+// The mark the course still needs, in Next up: one link with 44px of touch height that takes a line's room.
+.needLine {
+  margin-top: 10px;
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -10px;
+    color: var(--accent);
+    text-decoration: underline;
+  }
+}
 .overviewActions {
   display: flex;
   flex-wrap: wrap;

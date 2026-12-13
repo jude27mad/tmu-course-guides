@@ -267,8 +267,8 @@ export function finals({ now, storage, courseIds = COURSE_IDS } = {}) {
  *   the student has saved its date. Null when nothing open has a date.
  * - `then`: up to three that follow it and start within NOW_HORIZON_DAYS.
  * - `finals`: finals() for the selected courses; `missing`: how many of them have no saved date.
- * - `examPeriod`: today is in the term's examination period. `season`: the finals belong on the Desk now (from
- *   FINALS_LEAD_DAYS before the period, or as soon as the student has saved an exam date).
+ * - `examPeriod`: today is in the term's examination period; `examOver`: the period has ended. `season`: the finals
+ *   belong on the Desk now (from FINALS_LEAD_DAYS before the period, or as soon as the student has saved an exam date).
  * Rows are { courseId, code, id, title, kind, href, when, left: { label, status } | null, weightLabel, isFinal }.
  */
 export function deskNow({ now, storage, courseIds = COURSE_IDS } = {}) {
@@ -314,6 +314,7 @@ export function deskNow({ now, storage, courseIds = COURSE_IDS } = {}) {
     finals: finalRows.map(({ at, ...row }) => row),
     missing: finalRows.filter((row) => !row.exam).length,
     examPeriod: inExamPeriod(ms),
+    examOver: today(new Date(ms)) > EXAM_PERIOD.end,
     season: finalRows.length > 0 && (today(new Date(ms)) >= addDays(EXAM_PERIOD.start, -FINALS_LEAD_DAYS) || finalRows.some((row) => row.exam)),
   };
 }

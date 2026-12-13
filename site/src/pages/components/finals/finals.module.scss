@@ -87,9 +87,10 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
-  // Its own 44px of touch height without spreading the row.
-  padding-block: 4px;
-  margin-block: -2px;
+  // Its own 44px of touch height without spreading the row: 20.3px of text, 12px above and below, and the row gives
+  // back 10px of each.
+  padding-block: 12px;
+  margin-block: -10px;
 }
 .side {
   display: flex;

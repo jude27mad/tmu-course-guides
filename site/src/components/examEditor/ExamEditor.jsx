@@ -4,15 +4,16 @@ import { useEffect, useId, useRef, useState } from 'react';
 import styles from '@src/components/examEditor/examEditor.module.scss';
 
 // The editor replaces the button that opened it, so when it closes (Save, Remove or Cancel) focus would fall to the
-// page. Put the returned ref on that button: focus goes back to it once the editor has gone. Where saving can take
-// the button away too (a date already behind the student), `fallback()` gives the element to focus instead.
+// page. Put the returned ref on that button: focus goes back to it once the editor has gone, scrolled into view if
+// it is off screen (a saved date can move a Finals row). Where saving can take the button away too (a date already
+// behind the student), `fallback()` gives the element to focus instead.
 export function useEditorFocus(editing, fallback) {
   const opener = useRef(null);
   const was = useRef(false);
   const backup = useRef(fallback);
   backup.current = fallback;
   useEffect(() => {
-    if (was.current && !editing) (opener.current || backup.current?.())?.focus({ preventScroll: true });
+    if (was.current && !editing) (opener.current || backup.current?.())?.focus();
     was.current = editing;
   }, [editing]);
   return opener;
@@ -30,7 +31,7 @@ export default function ExamEditor({ code, exam, onSave, onClose, autoFocus = tr
   const first = useRef(null);
   // Opened by a press on Add date or Edit: the date is the next thing to type.
   useEffect(() => {
-    if (autoFocus) first.current?.focus({ preventScroll: true });
+    if (autoFocus) first.current?.focus();
   }, [autoFocus]);
 
   const save = (event) => {
