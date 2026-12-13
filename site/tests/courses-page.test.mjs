@@ -554,8 +554,9 @@ test("the stage's source keeps the print, the order and the menu's props as desc
   assert.match(stage, /if \(live && needsPrint\(print, \{ dates, faces, touched: turnedRef\.current \}\)\) setPrint\(\{ dates, faces, images \}\);/);
   assert.match(stage, /\}, \[show, ready, printable, print, dates, faces\]\);/);
   assert.equal(stage.match(/setPrint\(/g).length, 1);
-  // The items are made from that print and the course to put first: the lead, or the one kept on a new canvas.
-  assert.match(stage, /const lead = desk\?\.next\?\.courseId \|\| null;\s*const first = \(attempt > 0 && kept\) \|\| lead;/);
+  // The items are made from that print and the course to put first: the lead (the course the Desk's deck leads with,
+  // deskLead), or the one kept on a new canvas.
+  assert.match(stage, /const lead = deskLead\(desk\?\.courses \?\? \[\]\)\?\.course\.id \|\| null;\s*const first = \(attempt > 0 && kept\) \|\| lead;/);
   assert.match(
     stage,
     /const sphere = useMemo\(\s*\(\) => print && sphereItems\(\{ courses: COURSES, dates: print\.dates\.split\('\\n'\), images: print\.images, first, lead, basePath, total: DEGREE_COURSES \}\),\s*\[print, first, lead, basePath\],\s*\);/,

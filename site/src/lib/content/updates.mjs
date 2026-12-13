@@ -156,7 +156,7 @@ export const WEBSITE_UPDATES = [
   "id": "2026-12-13-due-first",
   "date": "December 13, 2026",
   "title": "The Desk opens on what is due first",
-  "text": "The course at the front of the Desk is now the one whose next item is due first, so the Next up ribbon starts on the most urgent work rather than on a quiz week or lab window that opened earlier. Details and progress under This week names the same item for the courses you have chosen.",
+  "text": "The course at the front of the Desk is now the one whose next item is due first, so the Next up ribbon starts on the most urgent work rather than on a quiz week or lab window that opened earlier. Details and progress under This week names the same item for the courses you have chosen, and the Courses page turns to the same course first.",
   "items": []
  },
  {

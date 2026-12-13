@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 
-import { DESK_TEXT, EXAM_PERIOD, TERM_WEEKS, countdown, currentTermWeek, dueFirst } from '@src/lib';
+import { DESK_TEXT, EXAM_PERIOD, TERM_WEEKS, countdown, currentTermWeek, deskLead } from '@src/lib';
 import CardSwap, { Card } from '@src/components/deskSheet/CardSwap';
 import Link from 'next/link';
 import TechText from '@src/components/deskSheet/TechText';
@@ -149,13 +149,12 @@ function Home({ desk }) {
   const stack = large ? STACK_LARGE : STACK;
   const week = ready && desk.now ? currentTermWeek(desk.now) : null;
 
-  // The deck: the course whose shown item is due first (dueFirst), then the rest in the Desk's order. The deck holds
+  // The deck: the course whose shown item is due first (deskLead), then the rest in the Desk's order. The deck holds
   // every course, so its lead is across all of them, whichever courses the week below is filtered to. With nothing
   // dated to show (finals without a saved date), the snapshot's own lead.
   const cards = useMemo(() => {
     const list = ready && desk.courses.length ? desk.courses : DESK_TEXT.courses.map((course) => ({ course, next: null, pending: true }));
-    const first = ready ? dueFirst(list) : null;
-    const lead = first ? list.indexOf(first) : list.findIndex((entry) => entry.isOverall);
+    const lead = ready ? list.indexOf(deskLead(list)) : -1;
     return lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
   }, [ready, desk?.courses]);
 

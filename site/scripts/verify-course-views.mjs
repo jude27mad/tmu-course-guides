@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
-import { createProgress, deadlines, deskAgenda, deskSnapshot, guideOverview, nextDeadline } from '../src/lib/index.js';
+import { createProgress, deadlines, deskAgenda, deskLead, deskSnapshot, guideOverview, nextDeadline } from '../src/lib/index.js';
 import { memoryStorage } from '../tests/helpers.mjs';
 import { measureDeskBadge, openDeskDetails, passGrounds } from './desk-details.mjs';
 const require = createRequire(import.meta.url);
@@ -148,14 +148,16 @@ try {
     } finally { await desk.close(); }
   });
   await check('Desk ribbon follows the keyboard, cross-course Mark done and Undo', async () => {
-    // What the Desk names, as useDesk works it out: the item due first among what the course cards show, which the
-    // deck leads with and This week's details name.
+    // What the Desk names, as useDesk works it out: This week's details item, kept only when it is also the deck's
+    // front card's item (deskLead), so the ribbon and the details name one item.
     const deskNext = (now, storage) => {
       const courses = deskSnapshot({ now, storage }).map(entry => {
         const items = deadlines(entry.course.id, { now, storage });
         return { ...entry, items, ...guideOverview(items, entry.next) };
       });
-      return deskAgenda(courses, { now, storage, order: 'due' }).next;
+      const next = deskAgenda(courses, { now, storage, order: 'due' }).next;
+      const front = deskLead(courses)?.next;
+      return next && front && next.courseId === front.courseId && next.id === front.id ? next : null;
     };
     let fixture;
     for (let day = 0; day < 90 && !fixture; day++) {

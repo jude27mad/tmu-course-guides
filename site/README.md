@@ -171,8 +171,8 @@ preloads the cards' three faces. A new set of pictures makes the menu clear its
 cards and turn back to its first item, so the cards are printed again only for
 a new deadline date, or for faces that arrived after a stand-in print while the
 visitor has not turned the sphere (`needsPrint`, asked as a print starts and
-again when its pictures are ready). The course with the
-next deadline goes first, so it faces the front first; the order is not part of
+again when its pictures are ready). The course whose
+next item is due first goes first (`deskLead`, as the Desk's deck), so it faces the front first; the order is not part of
 the print. The menu shows the facing course's code and a line: a guide's
 deadline first, short, then its name, so the menu's one-line cut on a phone
 only ever takes the name; a course to come reads "Guide coming soon". A guide

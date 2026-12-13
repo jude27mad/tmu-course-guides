@@ -34,6 +34,7 @@ export {
   deskAgenda,
   dueAt,
   dueFirst,
+  deskLead,
   groupDeskWeek,
   workList,
 } from './deadlines.mjs';

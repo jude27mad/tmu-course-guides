@@ -1,5 +1,5 @@
 /* eslint-disable import/extensions */
-import { COURSES, DEGREE_COURSES } from '@src/lib';
+import { COURSES, DEGREE_COURSES, deskLead } from '@src/lib';
 import { hushFluidOver, watchTurns } from '@src/components/courseSphere/sphereTouch.mjs';
 import { SLEEVE_FONT_FILES, degreeSleeves, loadSleeveFonts } from '@src/components/courseSphere/sleeves.mjs';
 import createSleeveCache from '@src/components/courseSphere/sleeveCache.mjs';
@@ -117,10 +117,10 @@ function CourseSphere({ desk, onPresence }) {
     };
   }, [show, ready, printable, print, dates, faces]);
 
-  // The course with the next deadline faces the front first, as it leads the Desk; on a new canvas, the course that
+  // The course whose next item is due first faces the front first, as it leads the Desk (deskLead); on a new canvas, the course that
   // was facing, with every other card where it was. The menu turns its first item to the front, so that course goes
   // first (sphereItems.mjs).
-  const lead = desk?.next?.courseId || null;
+  const lead = deskLead(desk?.courses ?? [])?.course.id || null;
   const first = (attempt > 0 && kept) || lead;
   const sphere = useMemo(
     () => print && sphereItems({ courses: COURSES, dates: print.dates.split('\n'), images: print.images, first, lead, basePath, total: DEGREE_COURSES }),

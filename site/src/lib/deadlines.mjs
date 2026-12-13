@@ -638,10 +638,11 @@ export function guideOverview(items, scheduled) {
 }
 
 /** When an item must be dealt with by, as a moment: its own time, the end of its Toronto day, or the end of its
-    published week or window. Null for anything without a date. */
+    published week or window. Null for anything without a date. Work due "by 11:59 PM" (endOfDay, whose countdown
+    runs to midnight) counts at 23:59, as its sortKey does, so it ties with other work due that evening. */
 export function dueAt(item) {
   const target = item?.target || {};
-  if (target.precision === 'exact' && Number.isFinite(target.at)) return target.at;
+  if (target.precision === 'exact' && Number.isFinite(target.at)) return target.endOfDay ? target.at - 60e3 : target.at;
   if (target.precision === 'day' && target.date) return timestamp(target.date, '23:59');
   if (target.precision === 'week') {
     const end = target.weekEnd || (item.week ? addDays(item.week, 4) : null);
@@ -653,7 +654,7 @@ export function dueAt(item) {
 /** Of the Desk's course entries (deskSnapshot, with guideOverview's next), the one whose shown item is due first
     (dueAt): a test in an hour comes before a lab window that opened on Monday and closes on Friday. Ties go to the
     earlier course in the list; an item that is done, passed or has no date does not count. Null when no entry
-    shows an open dated item. The Desk's deck leads with it, and This week's details name its item. */
+    shows an open dated item. */
 export function dueFirst(entries = []) {
   let first = null;
   let firstAt = Infinity;
@@ -668,23 +669,34 @@ export function dueFirst(entries = []) {
   return first;
 }
 
+/** The course the Desk's deck leads with, and the Courses sphere turns to first: the entry whose shown item is due
+    first (dueFirst); with nothing dated to show (finals before an exam date is saved), the snapshot's own lead. */
+export function deskLead(entries = []) {
+  return dueFirst(entries) ?? entries.find((entry) => entry?.isOverall) ?? null;
+}
+
 /** The selected courses' next target and open work from today through the sixth following Toronto date.
-    `order: 'due'` (the Desk) names the item due first among what the courses show (dueFirst), as the deck leads
-    with; by default, and when nothing shown has a date, the next target is the one the old Desk chose (overall). */
+    `order: 'due'` (the Desk) names, for This week's details, the item due first among what the courses show
+    (dueFirst), which with every course chosen is the deck's front card. The details sit under that item's row, so
+    when it starts after the seven days (a quiz in eight days is due before a lab window that opens this week and
+    closes the week after), they name the item due first among the shown items that are in the list. By default,
+    and when nothing shown has a date, the next target is the one the old Desk chose (overall). */
 function deskAgendaNow(courses, { courseIds = COURSE_IDS, now, storage, order } = {}) {
   const ms = toMs(now);
   const lastDay = addDays(today(new Date(ms)), 6);
   // The snapshot is in canonical course order, which also breaks ties between courses.
   const selected = courses.filter(({ course }) => courseIds.includes(course.id));
-  const winner = overall(selected.map(({ target }) => target), ms);
-  const first = order === 'due' ? dueFirst(selected) : null;
-  const next = first ? first.next : (selected.find(({ target }) => target === winner)?.next ?? null);
   const open = selected.flatMap(({ course, items }) => items ?? deadlines(course.id, { now: ms, storage })).filter((item) => !item.done);
   const weekItems = open.filter((item) => {
     // passed respects the end of an active quiz/lab window and the end time of a live test.
     const start = item.target.windowStart || item.date || item.week;
     return !item.passed && start && start <= lastDay;
   }).sort((a, b) => a.sortKey - b.sortKey);
+  const listed = (entry) => weekItems.some((item) => item.courseId === entry.next?.courseId && item.id === entry.next?.id);
+  const winner = overall(selected.map(({ target }) => target), ms);
+  let first = order === 'due' ? dueFirst(selected) : null;
+  if (first && !listed(first)) first = dueFirst(selected.filter(listed)) ?? first;
+  const next = first ? first.next : (selected.find(({ target }) => target === winner)?.next ?? null);
   const alsoDue = next?.precision === 'exact'
     ? open.filter((item) => item.markable && item.target.at === next.target.at && !(item.courseId === next.courseId && item.id === next.id))
     : [];

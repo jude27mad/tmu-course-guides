@@ -24,7 +24,7 @@ export default function useDesk(selectedCourseIds = COURSE_IDS) {
       courses = [];
     }
     try {
-      // This week's details name the item due first among the chosen courses, as the deck leads with across all five.
+      // This week's details name the item due first among the chosen courses (the deck's front card when all are chosen).
       const agenda = deskAgenda(courses, { courseIds: selectedCourseIds, now, order: 'due' });
       return { ready: true, now, courses, ...agenda, progress };
     } catch (error) {
