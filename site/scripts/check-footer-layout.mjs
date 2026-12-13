@@ -49,6 +49,38 @@ async function reachFooter(page) {
   await page.waitForTimeout(400);
 }
 
+// Playwright normally makes svh and lvh equal. Model a 440 x 956 phone with
+// a 62px status area and a toolbar that retracts from 98px to 59px. Preserve
+// the export's own layout rules, substituting only the small viewport unit.
+async function checkSafariReach(browser, engine) {
+  const page = await browser.newPage({
+    ...playwright.devices['iPhone 13 Pro Max'],
+    screen: { width: 440, height: 956 },
+    viewport: { width: 440, height: 835 },
+    colorScheme: 'dark',
+  });
+  try {
+    await page.route('**/*.css', async route => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/([\d.]+)svh\b/g, (_, n) => `${Number(n) * 796 / 100}px`);
+      await route.fulfill({ response, body });
+    });
+    await ready(page, '');
+    const bounds = await page.locator('footer').evaluate(footer => ({
+      top: footer.getBoundingClientRect().top,
+      small: footer.querySelector('[data-footer-viewport]').offsetHeight,
+      title: footer.querySelector('h2').getBoundingClientRect().top,
+      button: footer.querySelector('[aria-label="Back to top"]').getBoundingClientRect().bottom,
+    }));
+    assert.equal(bounds.small, 796, 'the small viewport stays at its expanded-toolbar height');
+    assert.ok(bounds.top + 1 <= -62, `footer divider clears the status area: ${JSON.stringify(bounds)}`);
+    assert.ok(bounds.title >= 0 && bounds.button <= 835, 'the sitemap and back-to-top control remain in view');
+    console.log(`PASS ${engine}-iphone-collapsed-toolbar`);
+  } finally {
+    await page.close();
+  }
+}
+
 async function monitor(page) {
   await page.evaluate(() => {
     window.footerFrames = [];
@@ -102,6 +134,7 @@ try {
       ? { executablePath: process.env.QA_CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] }
       : {});
     try {
+      await checkSafariReach(browser, engine);
       const cases = [
         ['desktop', { viewport: { width: 1440, height: 900 } }],
         ['iphone', { ...playwright.devices['iPhone 13 Pro Max'] }],
