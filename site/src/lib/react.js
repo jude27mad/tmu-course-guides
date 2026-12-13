@@ -115,7 +115,8 @@ export const useSaved = () => {
 };
 
 /**
- * The Desk's first answer (deskNow) for the selected courses: { ready, lead, then, finals, missing, examPeriod, season }.
+ * deskNow() for the selected courses: { ready, lead, then, finals, missing, examPeriod, examOver, season }. The Desk
+ * uses its finals and season (Finals, and where that list sits); what is next is the ribbon's, from the deck.
  * Recomputed each minute and after any saved change. `ready` is false until mounted.
  */
 export const useDeskNow = (courseIds = COURSE_IDS) => {

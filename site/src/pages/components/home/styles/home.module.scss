@@ -1,10 +1,10 @@
 @use '@src/styles/typography' as type;
 @import '@src/styles/functions';
 
-// The Desk's first screen (Index.jsx): a drafting sheet. One column (sheet line, heading, the answer, ribbon, deck)
-// on a phone and on any screen taller than it is wide. Side by side (over 812px and not taller than wide, as
-// Index.jsx's SIDE_QUERY): heading and answer on the left, the deck on the right, the ribbon across under the
-// heading. Solid paper: the page's moving artwork is not seen here.
+// The Desk's first screen (Index.jsx): a drafting sheet. One column (sheet line, heading, ribbon, deck) on a phone and
+// on any screen taller than it is wide. Side by side (over 812px and not taller than wide, as Index.jsx's
+// SIDE_QUERY): the heading on the left, the deck on the right, the ribbon across under the heading. Solid paper: the
+// page's moving artwork is not seen here.
 .root {
   position: relative;
   z-index: 4;
@@ -97,7 +97,6 @@
 .ribbon {
   position: relative;
   z-index: 1;
-  order: 2;
   flex: 0 0 auto;
   height: 3.25rem;
   margin: 0.25rem calc(var(--layout-margin) * -1) 0;
@@ -116,7 +115,6 @@
 .deck {
   position: relative;
   z-index: 3;
-  order: 3;
   flex: 1 1 0;
   min-height: 18.5rem;
   margin: -2.25rem calc(var(--layout-margin) * -1) -1.25rem;
@@ -187,18 +185,6 @@
   font-weight: 600;
 }
 
-// The Desk's first answer (now/DeskNow.jsx): straight under the heading in one column, so it is on the first screen
-// of a phone whatever the deck needs; above the ribbon and a dealt card. It also comes before them in the page, so
-// it is read and reached with Tab in the order it is drawn.
-.answer {
-  position: relative;
-  z-index: 4;
-  order: 1;
-  flex: 0 0 auto;
-  margin-top: clamp(0.75rem, 2vh, 1.25rem);
-  max-width: 34rem;
-}
-
 // The large deck's type and padding.
 .deck[data-size='large'] {
   .cardLink {
@@ -228,7 +214,7 @@
   .root {
     display: grid;
     grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-rows: auto auto 1fr;
     column-gap: var(--layout-columns-gap);
     padding: calc(var(--layout-columns-gap) * 2 + 3.1vw) var(--layout-margin) calc(var(--layout-columns-gap) * 1.5);
   }
@@ -261,11 +247,6 @@
     grid-row: 2 / 4;
     min-height: 0;
     margin: 0 calc(var(--layout-margin) * -0.5) 0 0;
-  }
-  .answer {
-    grid-column: 1;
-    grid-row: 4;
-    margin-top: 0;
   }
 }
 

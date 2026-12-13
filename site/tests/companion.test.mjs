@@ -167,7 +167,7 @@ test('an exam that has been written does not stay first: a date-only one leaves 
   // The same exam with a time behaves the same way.
   setExam('mth140', { date: '2026-12-10', time: '09:00' }, store);
   assert.equal(nextDeadline({ now, storage: store }).courseId, 'chy102');
-  // The Desk's answer never leads with it either, and the Finals list still offers to record it.
+  // deskNow never leads with it either, and the Finals list still offers to record it.
   assert.deepEqual([deskNow({ now, storage: store }).lead.courseId, finals({ now, storage: store }).find((row) => row.courseId === 'mth140').passed], ['chy102', true]);
 });
 
@@ -320,7 +320,7 @@ test('exam dates travel in the full backup, and a file without them is still acc
   }
 });
 
-test('after the examination period the Desk says so: examOver, and the finals stay until each is recorded', () => {
+test('after the examination period deskNow says so: examOver, and the finals stay until each is recorded', () => {
   const store = memoryStorage();
   assert.equal(deskNow({ now: at('2026-12-20', '23:00'), storage: store }).examOver, false);
   const after = deskNow({ now: at('2026-12-21', '09:00'), storage: store });

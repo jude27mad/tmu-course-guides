@@ -2,7 +2,6 @@ import { memo, useCallback, useMemo, useRef, useState } from 'react';
 
 import { DESK_TEXT, EXAM_PERIOD, TERM_WEEKS, countdown, currentTermWeek } from '@src/lib';
 import CardSwap, { Card } from '@src/components/deskSheet/CardSwap';
-import DeskNow from '@src/pages/components/now/DeskNow';
 import Link from 'next/link';
 import TechText from '@src/components/deskSheet/TechText';
 import TextLoop from '@src/components/deskSheet/TextLoop';
@@ -126,9 +125,9 @@ function reminder({ course, next, pending }) {
 // word, so a letter can be outlined, measured and moved. A ribbon of the front card's next item (React Bits' Text Loop)
 // joins the heading to the deck (React Bits' Card Swap), whose front card is the course with the next deadline.
 // Each card is printed in its course's inks, as its record sleeve on the Courses sphere and its pass are.
-// Under the heading is the Desk's first answer (DeskNow): what is next and how long is left.
-// Without the script (and in the exported page) the heading, the dealt cards and the lede are all there.
-function Home({ desk, answer, selected }) {
+// The ribbon and the front card are the Desk's answer to what is next: nothing else under the heading says it again.
+// Without the script (and in the exported page) the heading and the dealt cards are there.
+function Home({ desk }) {
   const router = useRouter();
   const still = useStill();
   const dark = useMediaQuery(DARK_QUERY);
@@ -240,12 +239,6 @@ function Home({ desk, answer, selected }) {
           })}
         </div>
       )}
-
-      {/* The answer comes before the ribbon and the deck in the page, as it is drawn on a phone: it is read, and
-          reached with Tab, before the five course cards. */}
-      <div className={styles.answer}>
-        <DeskNow answer={answer} count={selected} />
-      </div>
 
       <div className={styles.ribbon} data-desk-ribbon data-course-id={front.course.id}>
         <span className="sr-only">{ribbon}</span>

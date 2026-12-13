@@ -1,7 +1,7 @@
-/* What the site says first.
+/* The answers the pages lead with.
 
-   The next thing to do across a student's courses, what follows it, the finals, and the mark a course still needs:
-   all worked out from the deadlines, the saved records, the calculator marks and the student's own exam details
+   The finals and the mark a course still needs, and the next thing across a student's courses by when it ends (no
+   page shows that one now: the Desk's Next up ribbon, which follows its deck, says what is next). All worked out from the deadlines, the saved records, the calculator marks and the student's own exam details
    that the guides already hold. Nothing here is new course information, and nothing is read by the student before
    they get an answer.
 
@@ -261,7 +261,9 @@ export function finals({ now, storage, courseIds = COURSE_IDS } = {}) {
 }
 
 /**
- * The Desk's first answer:
+ * The finals and what is next across the selected courses. The Desk shows the finals (`finals`, `missing`,
+ * `examPeriod`, `season`); `lead`, `then` and `examOver` are not shown anywhere since its ribbon, which follows the
+ * deck (deskSnapshot, by when an item starts), took over saying what is next:
  * - `lead`: the one open item that must be dealt with soonest across the selected courses, by the moment it ends
  *   (a test tonight comes before a lab window that also closes today, whichever opened first); a final counts once
  *   the student has saved its date. Null when nothing open has a date.

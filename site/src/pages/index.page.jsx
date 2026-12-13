@@ -12,9 +12,9 @@ import { useMemo, useState } from 'react';
 import { useStore } from '@src/store';
 import { withBasePath } from '@src/utils/basePath';
 
-// The Desk (old index.html): the drafting-sheet masthead with the first answer, the ribbon and the course deck
-// (Home), the finals once they are near (Finals: first during the examination period), then the next seven days
-// (DeskWeek). The ribbon follows the deck. The saved course filter scopes the answer, the finals and This week.
+// The Desk (old index.html): the drafting-sheet masthead with the ribbon and the course deck (Home), the finals once
+// they are near (Finals: first during the examination period), then the next seven days (DeskWeek). The ribbon follows
+// the deck: it is the Desk's one line on what is next. The saved course filter scopes the finals and This week.
 // Layout owns the one closing companion statement.
 const seo = {
   title: DESK_TEXT.title,
@@ -67,7 +67,7 @@ function Page() {
   return (
     <>
       <CustomHead {...seo} />
-      <Home desk={desk} answer={answer} selected={selectedCourseIds.length} />
+      <Home desk={desk} />
       {/* Finals moves from under This week to over it (or back) when a saved date enters the week: the same key keeps
           it the same list, so an open date editor and the focus inside it survive the move. */}
       {finalsAbove && <Finals key="finals" answer={answer} progress={desk.progress} courseIds={selectedCourseIds} />}

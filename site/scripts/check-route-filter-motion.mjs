@@ -975,20 +975,17 @@ try {
         await ready(page);
         assert.equal(await page.locator('[data-companion-statement]').count(), 1);
         assert.equal(await page.locator('[data-companion-statement] [data-companion-progress]').count(), 0);
-        // The Desk's first answer is where the introduction was: one block, under the heading, on the first screen.
-        const answer = page.locator('[data-desk-now]:visible');
-        assert.equal(await answer.count(), 1);
-        await page.locator('[data-desk-now]:not([data-state="waiting"])').waitFor();
-        const answerPlace = await answer.evaluate(element => {
+        // What is next is said once on the first screen, by the ribbon that follows the front card: no introduction
+        // and no second answer under the heading.
+        assert.equal(await page.locator('[data-desk-introduction]').count(), 0);
+        assert.equal(await page.locator('[data-desk-now]').count(), 0);
+        const ribbonPlace = await page.locator('[data-desk-ribbon]').evaluate(element => {
           const box = element.getBoundingClientRect();
           const heading = document.querySelector('[data-desk-sheet] h1').getBoundingClientRect();
-          return { top: box.top, height: box.height, headingBottom: heading.bottom, screen: window.innerHeight, link: element.querySelectorAll('[data-desk-now-link]').length };
+          return { top: box.top, headingTop: heading.top, screen: window.innerHeight };
         });
-        assert.ok(answerPlace.top >= answerPlace.headingBottom - 1, `the answer follows the heading: ${JSON.stringify(answerPlace)}`);
-        assert.ok(answerPlace.top + answerPlace.height <= answerPlace.screen, `the answer is on the first screen: ${JSON.stringify(answerPlace)}`);
-        assert.equal(answerPlace.link, 1, 'the answer names one thing to open');
-        assert.equal(await page.locator('[data-desk-introduction]').count(), 0);
-        await page.screenshot({ path: path.join(report, `${label}-desk-answer.png`) });
+        assert.ok(ribbonPlace.top > ribbonPlace.headingTop && ribbonPlace.top < ribbonPlace.screen, `the ribbon is under the heading on the first screen: ${JSON.stringify(ribbonPlace)}`);
+        await page.screenshot({ path: path.join(report, `${label}-desk-first-screen.png`) });
         assert.equal(await page.getByText('Open a course guide below', { exact: true }).count(), 0);
         const position = async (fraction) => page.evaluate((fraction) => {
           const section = document.querySelector('[data-companion-statement]');

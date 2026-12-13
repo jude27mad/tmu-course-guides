@@ -109,7 +109,7 @@ drafting sheet built from three React Bits components
 text, so a letter can be outlined, measured and moved. Card Swap deals the
 five course cards with the next deadline in front. Text Loop shows that
 card’s next item on the blue ribbon and follows every turn of the deck. The cards are links to the guides. Without the script
-the heading, the dealt cards and the introduction are all in the exported page.
+the heading and the dealt cards are in the exported page.
 The sheet is one column on a phone and on any screen taller than it is wide,
 and side by side on a wide one.
 

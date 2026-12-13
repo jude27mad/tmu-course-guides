@@ -20,8 +20,7 @@ export default function AssignmentDetail({ item, kind, assignments, back, return
   };
   const entry = assignments?.entries.find((row) => row.id === item.id);
   // Where an item has several dates, the one that comes next is marked "Next": the course's next deadline when it is
-  // one of them (as the guide's Next up names it), otherwise the item's first date that is neither done nor past
-  // (as the Desk's first answer names it).
+  // one of them (as the guide's Next up names it), otherwise the item's first date that is neither done nor past.
   const nextRow = entry?.rows.length > 1 ? entry.rows.find((row) => row.id === live?.next?.id) || entry.rows.find((row) => !row.done && !row.passed) : null;
   // The final: the student's own date, time and room are entered here (and counted down to everywhere).
   const isFinal = kind !== 'topic' && finalId(courseId) === (courseId === 'cen100' ? `item:${item.id}` : item.id);
