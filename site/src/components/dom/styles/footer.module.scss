@@ -32,6 +32,21 @@
     padding-top: var(--layout-columns-gap);
     padding-bottom: var(--layout-columns-gap);
   }
+
+  // Safari shows the document behind the status bar. At the scroll limit
+  // the previous section and divider must clear that area, even with the
+  // toolbar collapsed. Reserve its travel and the status band once, without
+  // resizing on scroll. The matching padding keeps the links in place.
+  :global(html[data-scroll-mode='document']) & {
+    // Safari can report a zero inset while showing ~62px above the viewport.
+    --footer-reach: calc(100lvh - 100svh + max(64px, env(safe-area-inset-top, 0px)));
+    min-height: calc(100.5svh + var(--footer-reach));
+    padding-top: calc(var(--layout-columns-gap) * 2 + var(--footer-reach));
+    @include mobile {
+      padding-top: calc(var(--layout-columns-gap) + var(--footer-reach));
+    }
+  }
+
   .linksContainer {
     padding-top: calc(var(--layout-columns-gap) * 4);
     @include mobile {
