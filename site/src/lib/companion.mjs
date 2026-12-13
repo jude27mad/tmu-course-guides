@@ -7,7 +7,7 @@
 
    Pure: no DOM or storage access at import; every function takes `now` and `storage` like the rest of the lib. */
 import { COURSE_IDS, getCourse } from './courses.mjs';
-import { countdown, deadlines } from './deadlines.mjs';
+import { countdown, deadlines, dueAt } from './deadlines.mjs';
 import { EXAM_PERIOD, examWhen, finalId, inExamPeriod, readExams } from './exams.mjs';
 import { GRADE_SCALE, PASS_MARK, floorTenth, formatPercent, gradeNeeded, gradePlan, gradeRequirements, gradeStanding, letterFor, percentsFrom, readGrades } from './grades.mjs';
 import { countdownStatus } from './palette.mjs';
@@ -162,18 +162,6 @@ export function gradeAnswer(courseId, { storage } = {}) {
   };
 }
 
-/* When an item must be dealt with by, as a moment: its own time, the end of its Toronto day, or the end of its
-   published week or window. Null for anything without a date. */
-function dueAt(item) {
-  const target = item.target || {};
-  if (target.precision === 'exact' && Number.isFinite(target.at)) return target.at;
-  if (target.precision === 'day' && target.date) return timestamp(target.date, END_OF_DAY);
-  if (target.precision === 'week') {
-    const end = target.weekEnd || (item.week ? addDays(item.week, 4) : null);
-    return end ? timestamp(end, END_OF_DAY) : null;
-  }
-  return null;
-}
 const startDate = (item) => item.target?.windowStart || item.date || item.week || item.target?.date || null;
 
 /* How long is left, in the Desk's own countdown words and status colours. */

@@ -2,6 +2,13 @@
 
 Latest first. Students see course changes under **Course updates** in each guide's Guide tools, and website changes on the **Website updates** page. Older entries record the behaviour at the time; later releases supersede them.
 
+## Unreleased — The Desk opens on what is due first
+
+- **The front card is the course with the item due first.** The deck led with the course whose next item came first by when it opened (`deskSnapshot`'s `isOverall`, the old Desk's `overall()`): a quiz week counted from its Monday and an exact item from its time. So on Sep 23 at 2:59 PM it opened on MTH141's Lab Quiz 1 (Sep 21–25) while CEN100's Professional Email was due in a minute, and on Dec 2 after 3 PM on MTH141's Lab Quiz 5 while CEN100's work was due that night. With the Desk's own answer gone, the ribbon is the one line on what is next, so this mattered: at 9 AM, 3 PM and 11 PM each day from Sep 8 to Dec 21 the two rules named different courses at 151 of 315 moments. The deck now leads with the course whose shown item is due first: an exact item at its time, a dated one at the end of its day, a week or window at the end of it (`dueFirst`), ties in course order. With nothing dated to show (finals before any exam date is saved) it keeps the old lead.
+- **This week's Details and progress names the same item.** Its item came from the same old rule over the chosen courses, and `verify-course-views.mjs` holds the ribbon and the details to the same item; `deskAgenda` takes `order: 'due'` for the Desk and names the item due first among the chosen courses. With every course chosen it is the front card's item.
+- **Unchanged.** `deskSnapshot`, `nextDeadline` and `deskAgenda`'s default answer what the old site's resolvers do, and their parity tests are untouched; each course card still shows its own next item, as the guide's course pass does; search's featured item still uses `nextDeadline`.
+- `tests/desk-lead.test.mjs` covers `dueAt`, `dueFirst`'s order and ties, the Sep 23 and Dec 2 cases, the fallback and saved exam dates, and checks at the 273 of those moments with an open dated item that the deck leads with the course of the open item due first across all five courses (`deskNow`'s lead). `verify-course-views.mjs` builds its cross-course fixture from the Desk's own rule.
+
 ## Unreleased — A companion that answers, not a page to read
 
 Each screen now leads with an answer or an action: what is next, how long is left, what mark is still needed. Nothing was added to read; the Desk's introduction and two instruction lines were removed.

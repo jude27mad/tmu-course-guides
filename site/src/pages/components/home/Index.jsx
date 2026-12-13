@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 
-import { DESK_TEXT, EXAM_PERIOD, TERM_WEEKS, countdown, currentTermWeek } from '@src/lib';
+import { DESK_TEXT, EXAM_PERIOD, TERM_WEEKS, countdown, currentTermWeek, dueFirst } from '@src/lib';
 import CardSwap, { Card } from '@src/components/deskSheet/CardSwap';
 import Link from 'next/link';
 import TechText from '@src/components/deskSheet/TechText';
@@ -123,7 +123,7 @@ function reminder({ course, next, pending }) {
 // The Desk's first screen: the companion's name set as a drafting sheet, with the term's five course cards dealt
 // under it (beside it on a wide screen that is not taller than it is wide). The heading is real text; React Bits' Tech Text draws over it, word for
 // word, so a letter can be outlined, measured and moved. A ribbon of the front card's next item (React Bits' Text Loop)
-// joins the heading to the deck (React Bits' Card Swap), whose front card is the course with the next deadline.
+// joins the heading to the deck (React Bits' Card Swap), whose front card is the course with the item due first.
 // Each card is printed in its course's inks, as its record sleeve on the Courses sphere and its pass are.
 // The ribbon and the front card are the Desk's answer to what is next: nothing else under the heading says it again.
 // Without the script (and in the exported page) the heading and the dealt cards are there.
@@ -149,11 +149,13 @@ function Home({ desk }) {
   const stack = large ? STACK_LARGE : STACK;
   const week = ready && desk.now ? currentTermWeek(desk.now) : null;
 
-  // The deck: the course with the next deadline first, then the rest in the Desk's order. The deck holds every
-  // course, so its lead is the next deadline across all of them, whichever courses the week below is filtered to.
+  // The deck: the course whose shown item is due first (dueFirst), then the rest in the Desk's order. The deck holds
+  // every course, so its lead is across all of them, whichever courses the week below is filtered to. With nothing
+  // dated to show (finals without a saved date), the snapshot's own lead.
   const cards = useMemo(() => {
     const list = ready && desk.courses.length ? desk.courses : DESK_TEXT.courses.map((course) => ({ course, next: null, pending: true }));
-    const lead = list.findIndex((entry) => entry.isOverall);
+    const first = ready ? dueFirst(list) : null;
+    const lead = first ? list.indexOf(first) : list.findIndex((entry) => entry.isOverall);
     return lead > 0 ? [list[lead], ...list.slice(0, lead), ...list.slice(lead + 1)] : list;
   }, [ready, desk?.courses]);
 

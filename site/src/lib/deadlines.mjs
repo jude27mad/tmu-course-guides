@@ -637,14 +637,48 @@ export function guideOverview(items, scheduled) {
   };
 }
 
-/** The selected courses' next target and open work from today through the sixth following Toronto date. */
-function deskAgendaNow(courses, { courseIds = COURSE_IDS, now, storage } = {}) {
+/** When an item must be dealt with by, as a moment: its own time, the end of its Toronto day, or the end of its
+    published week or window. Null for anything without a date. */
+export function dueAt(item) {
+  const target = item?.target || {};
+  if (target.precision === 'exact' && Number.isFinite(target.at)) return target.at;
+  if (target.precision === 'day' && target.date) return timestamp(target.date, '23:59');
+  if (target.precision === 'week') {
+    const end = target.weekEnd || (item.week ? addDays(item.week, 4) : null);
+    return end ? timestamp(end, '23:59') : null;
+  }
+  return null;
+}
+
+/** Of the Desk's course entries (deskSnapshot, with guideOverview's next), the one whose shown item is due first
+    (dueAt): a test in an hour comes before a lab window that opened on Monday and closes on Friday. Ties go to the
+    earlier course in the list; an item that is done, passed or has no date does not count. Null when no entry
+    shows an open dated item. The Desk's deck leads with it, and This week's details name its item. */
+export function dueFirst(entries = []) {
+  let first = null;
+  let firstAt = Infinity;
+  entries.forEach((entry) => {
+    const item = entry?.next;
+    const at = item && !item.done && !item.passed ? dueAt(item) : null;
+    if (Number.isFinite(at) && at < firstAt) {
+      first = entry;
+      firstAt = at;
+    }
+  });
+  return first;
+}
+
+/** The selected courses' next target and open work from today through the sixth following Toronto date.
+    `order: 'due'` (the Desk) names the item due first among what the courses show (dueFirst), as the deck leads
+    with; by default, and when nothing shown has a date, the next target is the one the old Desk chose (overall). */
+function deskAgendaNow(courses, { courseIds = COURSE_IDS, now, storage, order } = {}) {
   const ms = toMs(now);
   const lastDay = addDays(today(new Date(ms)), 6);
   // The snapshot is in canonical course order, which also breaks ties between courses.
   const selected = courses.filter(({ course }) => courseIds.includes(course.id));
   const winner = overall(selected.map(({ target }) => target), ms);
-  const next = selected.find(({ target }) => target === winner)?.next ?? null;
+  const first = order === 'due' ? dueFirst(selected) : null;
+  const next = first ? first.next : (selected.find(({ target }) => target === winner)?.next ?? null);
   const open = selected.flatMap(({ course, items }) => items ?? deadlines(course.id, { now: ms, storage })).filter((item) => !item.done);
   const weekItems = open.filter((item) => {
     // passed respects the end of an active quiz/lab window and the end time of a live test.

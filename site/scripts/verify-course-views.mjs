@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
-import { createProgress, deadlines, deskAgenda, deskSnapshot, nextDeadline } from '../src/lib/index.js';
+import { createProgress, deadlines, deskAgenda, deskSnapshot, guideOverview, nextDeadline } from '../src/lib/index.js';
 import { memoryStorage } from '../tests/helpers.mjs';
 import { measureDeskBadge, openDeskDetails, passGrounds } from './desk-details.mjs';
 const require = createRequire(import.meta.url);
@@ -148,6 +148,15 @@ try {
     } finally { await desk.close(); }
   });
   await check('Desk ribbon follows the keyboard, cross-course Mark done and Undo', async () => {
+    // What the Desk names, as useDesk works it out: the item due first among what the course cards show, which the
+    // deck leads with and This week's details name.
+    const deskNext = (now, storage) => {
+      const courses = deskSnapshot({ now, storage }).map(entry => {
+        const items = deadlines(entry.course.id, { now, storage });
+        return { ...entry, items, ...guideOverview(items, entry.next) };
+      });
+      return deskAgenda(courses, { now, storage, order: 'due' }).next;
+    };
     let fixture;
     for (let day = 0; day < 90 && !fixture; day++) {
       const now = new Date(Date.UTC(2026, 8, 1 + day, 16));
@@ -157,11 +166,11 @@ try {
       const inWeek = (candidate) => weekItems.some(item => item.courseId === candidate.courseId && item.id === candidate.id);
       const progress = createProgress(storage, { events: null });
       for (let step = 0; step < 100; step++) {
-        const from = nextDeadline({ now, storage });
+        const from = deskNext(now, storage);
         if (!from?.markable) break;
         const initial = Object.fromEntries(storage.data);
         progress.markDone(from.courseId, from.id);
-        const to = nextDeadline({ now, storage });
+        const to = deskNext(now, storage);
         if (to && to.courseId !== from.courseId && inWeek(from) && inWeek(to)) { fixture = { now: now.toISOString(), initial, from, to }; break; }
       }
       progress.dispose?.();

@@ -4,7 +4,7 @@ import { useNow, useProgress } from '@src/lib/react';
 import { useMemo } from 'react';
 
 // The Desk's live data (old index.html + night/desk.mjs): each course's next
-// deadline and completion counts, plus the overall next item.
+// deadline and completion counts, plus the item due first among the chosen courses.
 // Recomputed on each wall-clock minute, on tab return, and after any saved
 // change here or in another tab (Mark done or Undo). Before mount (and in the exported HTML) `ready` is false: the static
 // text shows and nothing bakes in a build-time "now" or anyone's progress.
@@ -24,7 +24,8 @@ export default function useDesk(selectedCourseIds = COURSE_IDS) {
       courses = [];
     }
     try {
-      const agenda = deskAgenda(courses, { courseIds: selectedCourseIds, now });
+      // This week's details name the item due first among the chosen courses, as the deck leads with across all five.
+      const agenda = deskAgenda(courses, { courseIds: selectedCourseIds, now, order: 'due' });
       return { ready: true, now, courses, ...agenda, progress };
     } catch (error) {
       return { ready: true, now, courses, next: null, alsoDue: [], weekItems: [], progress };
