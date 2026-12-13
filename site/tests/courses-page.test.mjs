@@ -676,15 +676,18 @@ test('the stage is a dark rounded stage the menu fills, sized to the room under 
     side,
     /:global\(\.infinite-menu__title\),\s*:global\(\.infinite-menu__description\) \{\s*top: auto;\s*right: auto;\s*left: 20px;\s*border-radius: 4px;\s*background-color: var\(--black\);\s*box-shadow: 0 0 14px 12px var\(--black\);\s*text-align: left;\s*transform: none;\s*\}/,
   );
-  // The code is painted over the line's ground, and its own ground stops at its foot, so neither shades the other's
-  // words (the line's ground reaching up used to grey the foot of the code).
+  // The code is painted over the line's ground, and its own ground (laid twice) stops at its foot, so neither shades
+  // the other's words (the line's ground reaching up used to grey the foot of the code). The line's ground has a second
+  // layer reaching up under the code, so there is no seam between the two. The code's foot is set 4px above the
+  // line's own height (the menu's line size, clamp(0.85rem, 1.5cqw, 1.05rem), at line-height 1.55), so the gap is
+  // the same at every size and the two never overlap with a large default font.
   assert.match(
     side,
-    /:global\(\.infinite-menu__title\) \{\s*z-index: 1;\s*bottom: 52px;\s*max-width: calc\(100% - 108px\);\s*font-size: clamp\(1\.3rem, calc\(var\(--layout-width\) \* 0\.06\), 1\.8rem\);\s*box-shadow: 0 -10px 14px 6px var\(--black\);\s*\}/,
+    /:global\(\.infinite-menu__title\) \{\s*z-index: 1;\s*bottom: calc\(22px \+ 1\.55 \* clamp\(0\.85rem, calc\(var\(--layout-width\) \* 0\.015\), 1\.05rem\) \+ 4px\);\s*bottom: calc\(22px \+ 1\.55 \* clamp\(0\.85rem, 1\.5cqw, 1\.05rem\) \+ 4px\);\s*max-width: calc\(100% - 108px\);\s*font-size: clamp\(1\.3rem, calc\(var\(--layout-width\) \* 0\.06\), 1\.8rem\);\s*box-shadow:\s*0 -10px 14px 6px var\(--black\),\s*0 -10px 14px 6px var\(--black\);\s*\}/,
   );
   assert.match(
     side,
-    /:global\(\.infinite-menu__description\) \{\s*bottom: 22px;\s*max-width: min\(36ch, calc\(100% - 108px\)\);\s*overflow: hidden;\s*white-space: nowrap;\s*text-overflow: ellipsis;\s*color: var\(--mutedOnDark\);\s*\}/,
+    /:global\(\.infinite-menu__description\) \{\s*bottom: 22px;\s*max-width: min\(36ch, calc\(100% - 108px\)\);\s*overflow: hidden;\s*white-space: nowrap;\s*text-overflow: ellipsis;\s*color: var\(--mutedOnDark\);\s*box-shadow:\s*0 0 14px 12px var\(--black\),\s*0 -12px 14px 24px var\(--black\);\s*\}/,
   );
   // The line is muted by its colour, so its ground is solid; while the sphere turns the menu's own fade still hides it.
   assert.match(side, /&:not\(\[data-moving='true'\]\) :global\(\.infinite-menu__description\) \{\s*opacity: 1;\s*\}/);

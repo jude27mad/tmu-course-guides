@@ -95,15 +95,21 @@
       text-align: left;
       transform: none;
     }
-    // The code sits just above its line, so it is painted over the line's ground, and its own ground reaches up and
-    // to the sides but stops at its foot, where the line's ground takes over; one ground can then never shade the
-    // other's words.
+    // The code sits just above its line, so neither ground may shade the other's words. The code is painted over the
+    // line's ground, and its own ground (laid twice, to be solid at its sides) reaches up and to the sides but stops
+    // at its foot. The line's ground has a second layer that reaches up under the code, past its foot and its far
+    // end, so the two make one patch with no seam, whichever is the wider. The code stands 4px clear of its line at
+    // every size: its foot is set by the line's height (the menu's line size at line-height 1.55), first on the
+    // stage's width for Safari 15, which has no container units, then on the menu's width as the menu sizes the line.
     :global(.infinite-menu__title) {
       z-index: 1;
-      bottom: 52px;
+      bottom: calc(22px + 1.55 * clamp(0.85rem, calc(var(--layout-width) * 0.015), 1.05rem) + 4px);
+      bottom: calc(22px + 1.55 * clamp(0.85rem, 1.5cqw, 1.05rem) + 4px);
       max-width: calc(100% - 108px);
       font-size: clamp(1.3rem, calc(var(--layout-width) * 0.06), 1.8rem);
-      box-shadow: 0 -10px 14px 6px var(--black);
+      box-shadow:
+        0 -10px 14px 6px var(--black),
+        0 -10px 14px 6px var(--black);
     }
     :global(.infinite-menu__description) {
       bottom: 22px;
@@ -112,6 +118,9 @@
       white-space: nowrap;
       text-overflow: ellipsis;
       color: var(--mutedOnDark);
+      box-shadow:
+        0 0 14px 12px var(--black),
+        0 -12px 14px 24px var(--black);
     }
     &:not([data-moving='true']) :global(.infinite-menu__description) {
       opacity: 1;
