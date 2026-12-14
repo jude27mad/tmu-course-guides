@@ -66,6 +66,34 @@ page.on('console', (message) => {
   if (message.type() === 'error') console.log('BROWSER', message.text());
 });
 try {
+  await check('Courses lets laptop users select both edges and keeps the facing card on resize', async () => {
+    const viewport = { width: 1366, height: 768 };
+    const courses = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+    courses.on('pageerror', error => errors.push(error.message));
+    try {
+      // With the intro paused these two numbered cards flank the opening guides.
+      // Both points were empty space in the original height-based projection.
+      for (const [x, y, number] of [[0.08, 0.64, 18], [0.91, 0.42, 37]]) {
+        await courses.goto(url + 'courses/');
+        const stage = courses.locator('[data-courses-window][data-drawn][data-courses-facing]');
+        await stage.locator('[data-moving="false"]').waitFor();
+        await courses.waitForFunction(() => getComputedStyle(document.querySelector('#loader')).display === 'none');
+        const canvas = stage.locator('canvas');
+        const box = await canvas.boundingBox();
+        await canvas.click({ position: { x: box.width * x, y: box.height * y } });
+        await courses.locator(`[data-courses-facing="course-${number}"] [data-moving="false"]`).waitFor();
+        assert.equal(await stage.locator('h2').textContent(), `Course ${number}`);
+      }
+      for (const size of [{ width: 390, height: 844 }, { width: 1920, height: 1080 }]) {
+        await courses.setViewportSize(size);
+        await courses.waitForFunction(() => {
+          const canvas = document.querySelector('[data-courses-sphere] canvas');
+          return canvas && canvas.width === canvas.clientWidth;
+        });
+        assert.equal(await courses.locator('[data-courses-facing]').getAttribute('data-courses-facing'), 'course-37');
+      }
+    } finally { await courses.close(); }
+  });
   await check('one large course pass and its deadline precede navigation and Work', async () => {
     await ready(page);
     const overview = page.locator('[data-course-overview]');

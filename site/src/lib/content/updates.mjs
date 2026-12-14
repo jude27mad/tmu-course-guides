@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-14-wide-course-menu",
+  "date": "December 14, 2026",
+  "title": "A wider view of Courses",
+  "text": "On laptops and larger screens, the sphere now shows more courses across the width of the window. You can select a card on either side to bring it to the front.",
+  "items": []
+ },
+ {
   "id": "2026-12-14-ribbon-colours",
   "date": "December 14, 2026",
   "title": "Next up matches the front card",

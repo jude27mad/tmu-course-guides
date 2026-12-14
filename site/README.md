@@ -37,7 +37,7 @@ The repository root keeps its `.nojekyll` file for the case where Pages is switc
 | `src/pages/` | Routes: the Desk (`index`), `courses`, the course guides (`[course]`, built for `cen100`, `mth140`, `mth141`, `chy102` and `pcs211`), `privacy` and `404`. |
 | `src/pages/course/components/workspace/` | Compact Work, Schedule, Study and Course info views; shared assignment details; hash/history restoration. |
 | `src/components/` | The shared shell: loader, navbar, menu, search panel, pre-footer, footer, background and fluid canvases, and the animation components. |
-| `src/components/courseSphere/` | The Courses page's sphere: React Bits' Infinite Menu as published (`InfiniteMenu.jsx` and its global stylesheet `InfiniteMenu.css`, unchanged; its own WebGL 2 canvas, no three.js), the record-sleeve cards (`sleeves.mjs`), the turns it notes and the pointer fluid it keeps off its stage (`sphereTouch.mjs`) and the watch on its graphics context (`sphereContext.mjs`). |
+| `src/components/courseSphere/` | The Courses page's sphere: React Bits' Infinite Menu with a responsive WebGL 2 projection (`InfiniteMenu.jsx`, `sphereView.mjs`) and the original `InfiniteMenu.css`, the record-sleeve cards (`sleeves.mjs`), the turns it notes and the pointer fluid it keeps off its stage (`sphereTouch.mjs`) and the watch on its graphics context (`sphereContext.mjs`). |
 | `src/utils/theme.js` | Per-course colour schemes: `applyPalette`, `resetPalette` and `usePalette` set the CSS variables and the fluid tint. |
 | `src/hooks/` | `useIsMobile`, `useInView`, `useStill` (reduced motion or the saved Pause motion setting), `useWebGL` (whether the 3D layer can run) and `useScroll`. |
 | `tests/` | Course-data/storage parity tests and focused image-reveal, dark-mode and navbar lifecycle regressions. |
@@ -148,21 +148,22 @@ an upright resting pose. Offscreen bodies stop stepping, and unmounting a badge
 removes its bodies and disposes its textures. No second badge physics engine is
 introduced.
 
-`/courses/` is React Bits' Infinite Menu, the official component, unchanged:
-`src/components/courseSphere/InfiniteMenu.jsx` and `InfiniteMenu.css` are
-upstream's files at revision `c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3` byte for
-byte, but for an `eslint-disable` line at the top of the component and one
-comment at the top of each file with its source, revision and SHA-256
-(`tests/courses-page.test.mjs` checks both). Its stylesheet
-is global CSS, imported by `_app.page.jsx`, the one place the pages router
-takes it; `next.config.js` turns the component's own import of it into an empty
-module. Everything the site needs is done around it, in
-`pages/components/courses/CourseSphere.jsx`, in a dark rounded stage in either
-theme that fills the room under the title and stops a column gap above the fold
-(at most 720 px or 78% of the screen, at least 460 px, but always 96 px short of
-a screen too short for that). Its items are the degree's courses (`DEGREE_COURSES` in
-`src/lib/courses.mjs`, 45; `sphereItems.mjs`), and the menu spreads them over
-its sphere, so each course appears several times. Each card is a record sleeve
+The Courses page uses React Bits' Infinite Menu at revision
+`c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3`. On a wide stage,
+`src/components/courseSphere/sphereView.mjs` fits a wider arc of the globe
+into the available space. The vertex shader in `InfiniteMenu.jsx` moves
+each card as a whole so the artwork keeps its proportions. Pointer picking
+uses the same projection. Resizing preserves the current selection, and
+phones and portrait screens keep the original framing. The shader uses a
+flat texture index so every pixel of a card samples the same sleeve.
+`tests/courses-page.test.mjs` checks the projection, the adapted component
+and the original stylesheet. The global CSS loads from `_app.page.jsx`.
+`next.config.js` turns the component's own CSS import into an empty module.
+
+`pages/components/courses/CourseSphere.jsx` puts the menu in a dark rounded
+stage under the title. The stage stops a column gap above the fold when
+space permits. The menu has one tile per degree course, with the five
+available guides together at the front (`sphereItems.mjs`). Each card is a record sleeve
 painted with Canvas 2D in the site's Inter faces (`courseSphere/sleeves.mjs`,
 with drawing calls Safari 15 has) and taken as a PNG data: URL, one card per
 task: the five guides have their own art and print

@@ -19,6 +19,7 @@ import {
 } from '../src/components/courseSphere/sleeves.mjs';
 import { FLUID_HUSH, hushFluidOver, watchTurns } from '../src/components/courseSphere/sphereTouch.mjs';
 import { RETRY_MS, watchSphereContext } from '../src/components/courseSphere/sphereContext.mjs';
+import { sphereView, viewCenter } from '../src/components/courseSphere/sphereView.mjs';
 import { SEPARATOR, TO_COME_LINE, dueWords, guideLine, needsPrint, nextDate, sphereItems, tileOrder, tilePlaces } from '../src/pages/components/courses/sphereItems.mjs';
 import { NO_DEADLINES, kickerFor } from '../src/pages/components/courses/kicker.mjs';
 
@@ -32,8 +33,8 @@ const UPSTREAM = {
   'InfiniteMenu.jsx': '241eca2d0325ed7fdb03253d85ab61cf8f8b8b076d8f62141d1893d1b7ac1c28',
   'InfiniteMenu.css': '43b8f2f6cb0b09cf820a5016148b358dd4732bb5a3509a235420fa3f12d4409b',
 };
-// The comment blocks the site puts at the top of each file (an eslint-disable line on the component, then one notice);
-// everything after them is upstream's.
+// Pin the local adaptation separately from the upstream source identified in its notice.
+const WIDE_MENU = '11d1ffe5db005702be46b4eb9c8fdb671c601d65b559f78f4ab817cf5552876a';
 const header = (text) => text.match(/^(\/\*[\s\S]*?\*\/\n)+/)?.[0] ?? '';
 
 test('the sphere keeps a place for every course of the degree, and the guides so far fill the first of them', () => {
@@ -55,15 +56,16 @@ test("a course's line in the list is its term until the saved state is read, the
   assert.equal(kickerFor(course, undefined, true), NO_DEADLINES);
 });
 
-// ---------- the component, unchanged ----------
+// ---------- the component and its wide view ----------
 
-test("the sphere is React Bits' Infinite Menu, byte for byte but for an eslint-disable line and one notice at the top", async () => {
+test("the sphere uses the reviewed Infinite Menu adaptation and the original React Bits stylesheet", async () => {
   await Promise.all(
     Object.entries(UPSTREAM).map(async ([file, digest]) => {
       const text = await read(`../src/components/courseSphere/${file}`);
       const top = header(text);
-      assert.equal(sha256(text.slice(top.length)), digest, `${file} is upstream's file once its header is taken off`);
-      // One notice: where it came from, at which revision, its digest, its licence, and that it is unchanged.
+      const adapted = file === 'InfiniteMenu.jsx';
+      assert.equal(sha256(text.slice(top.length)), adapted ? WIDE_MENU : digest, file);
+      // Keep the upstream revision, original digest, licence and local changes in the notice.
       const notice = top.replace(/^\/\* eslint-disable \*\/\n/, '');
       assert.equal(notice.match(/\/\*/g).length, 1, `${file} has one header block`);
       assert.ok(
@@ -72,10 +74,10 @@ test("the sphere is React Bits' Infinite Menu, byte for byte but for an eslint-d
       );
       assert.ok(notice.includes(`SHA-256\n * ${digest}`), file);
       assert.ok(notice.includes('Copyright (c) 2026 David Haz. MIT + Commons Clause; see public/licenses/React-Bits-InfiniteMenu.txt.'), file);
-      assert.match(notice, /unchanged/);
+      assert.match(notice, adapted ? /Local changes: wide-stage projection/ : /unchanged/);
     }),
   );
-  assert.ok((await read('../src/components/courseSphere/InfiniteMenu.jsx')).startsWith('/* eslint-disable */\n/*\n'), 'lint leaves the upstream code as it is');
+  assert.ok((await read('../src/components/courseSphere/InfiniteMenu.jsx')).startsWith('/* eslint-disable */\n/*\n'));
   assert.ok((await read('../src/components/courseSphere/InfiniteMenu.css')).startsWith('/*\n'), 'the stylesheet has its notice alone');
   assert.equal(await read('../public/licenses/React-Bits-InfiniteMenu.txt'), await read('../public/licenses/React-Bits-Lanyard.txt'), 'the same upstream notice');
   // The notice links the files at the revision they were taken from, not at a branch that moves.
@@ -83,6 +85,33 @@ test("the sphere is React Bits' Infinite Menu, byte for byte but for an eslint-d
   assert.match(licences, /## React Bits Courses sphere[\s\S]*React-Bits-InfiniteMenu\.txt/);
   assert.ok(licences.includes(`https://github.com/DavidHDev/react-bits/tree/${REVISION}/src/content/Components/InfiniteMenu`));
   assert.doesNotMatch(licences, /react-bits\/(tree|blob)\/main\//);
+});
+
+test('the normal sphere is unchanged on phones and in tall and square windows', () => {
+  for (const [w, h] of [[350, 610], [858, 310], [760, 890], [1190, 1190], [1260, 980]]) {
+    const view = sphereView(w, h);
+    assert.deepEqual(view, { spread: 1, arc: 1, zoom: 1 });
+    assert.deepEqual(viewCenter([0.8, 0, 0.6], view), [0.8, 0, 0.6]);
+  }
+});
+
+test('the wide view fills the stage, keeps the front fixed and never brings the rear seam into view', () => {
+  for (const [width, height] of [[1188, 510], [1342, 662], [1790, 764], [3208, 852]]) {
+    const view = sphereView(width, height);
+    assert.deepEqual(viewCenter([0, 0, 1], view), [0, 0, 1]);
+    assert.ok(viewCenter([0, 0, -1], view)[2] < 0);
+    // Project the centres at 60 degrees from the front using the menu's 30-degree field of view.
+    const span = Math.tan(Math.PI / 12);
+    const tileRadius = Math.sqrt(4 * Math.PI / DEGREE_COURSES) * 0.75;
+    const camera = 2 + tileRadius / (0.46 * 0.8 * view.zoom * span);
+    for (const side of [-1, 1]) {
+      const yaw = side * Math.PI / 3 * view.arc;
+      const [x, y, z] = viewCenter([Math.sin(yaw), 0, Math.cos(yaw)], view);
+      const edge = side * 2 * x * height / ((camera - 2 * z) * span * width);
+      assert.equal(y, 0);
+      assert.ok(edge > 0.9 && edge < 1, `${width}px stage reaches ${edge} of its half-width`);
+    }
+  }
 });
 
 test("the menu's stylesheet is global CSS from _app, and the menu's own import of it is an empty module", async () => {
