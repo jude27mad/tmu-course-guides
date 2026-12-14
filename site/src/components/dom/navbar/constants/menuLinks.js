@@ -1,4 +1,4 @@
-// "Sitemap" (menu and footer): every route of the site.
+// Menu: every route of the site.
 const menuLinks = [
   {
     title: 'Desk',

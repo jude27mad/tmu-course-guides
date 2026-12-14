@@ -25,14 +25,14 @@ export const TOKENS = Object.freeze({
   urgent: '#B91C1C', // countdown: 24 hours or less
   done: '#15803D', // countdown: completed
   text: '#18181B', // text on the page and on light cards (the ink's colour, not its panels)
-  panelText: '#F4F4F5', // text and icons on the dark panels (menu, search, footer, the Courses window)
+  panelText: '#F4F4F5', // text and icons on the dark panels (menu, search, the Courses window)
   onAccent: '#FFFFFF', // a label on an accent fill
 });
 
 /* Dark mode follows the device setting (prefers-color-scheme: dark); there is no toggle. It has one black, the ink:
    the page, the menu and the footer, every panel, card and pill, and the floor of the moving artwork behind the page.
    Structure comes from hairlines and type, never from a second black. The windows are holes in the ink, as in light
-   mode: the course badge windows, the Courses window and the footer show the artwork's slow light bands through them,
+   mode: the course badge windows show the artwork's slow light bands through them,
    and each has a hairline edge. Selection is TMU Blue, as in light mode, and the one filled shape
    is the primary action. styles/colors.scss mirrors these values in its dark block (tests/dark-mode.test.mjs). */
 export const DARK = Object.freeze({
@@ -40,7 +40,7 @@ export const DARK = Object.freeze({
   pageUnderGrain: '#18181B', // the colour Safari paints past the page's ends: the same ink
   text: '#F4F4F5',
   muted: '#A1A1AA', // secondary text on the still ink
-  mutedOnArtwork: '#B4B4BB', // secondary text over the moving artwork (Menu, Search, the footer)
+  mutedOnArtwork: '#B4B4BB', // secondary text over the moving artwork (Menu and Search)
   border: '#3F3F46', // dividers and cards
   borderStrong: '#52525B', // pills, the tab bar and the glass controls
   windowEdge: '#63636B', // the edge of every window onto the artwork
@@ -57,7 +57,7 @@ export const DARK = Object.freeze({
   pageEdge: '#63636B', // the desktop page transition's edge (the window edge)
 });
 /* The brightest band of the background artwork (components/canvas/background/Background.jsx, SWEEP.glow and its
-   noise): text over the artwork (Menu, Search, the footer, the windows) must read over it as well as over the ink. */
+   noise): text over the artwork (Menu, Search, the windows) must read over it as well as over the ink. */
 export const ARTWORK_GLOW = '#444444';
 
 /* Screen only, as every dark block in the styles is: a page printed from a dark device prints light, and the parts

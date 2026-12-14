@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-13-footer",
+  "date": "December 13, 2026",
+  "title": "Course resources on every page",
+  "text": "Find the TMU Calendar, D2L Brightspace and academic support at the bottom of any page. Use Report an error to flag a correction to a guide.",
+  "items": []
+ },
+ {
   "id": "2026-12-12-touch-scrolling",
   "date": "December 12, 2026",
   "title": "Touch scrolling and the dark menu",

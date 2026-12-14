@@ -82,11 +82,6 @@
   @include type.role(meta);
 }
 
-.footer {
-  @include type.role(body);
-  color: var(--panelText);
-}
-
 .roman {
   font-weight: 400;
 }

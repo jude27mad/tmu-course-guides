@@ -229,14 +229,6 @@ async function assertDeskPalette(page) {
       menuInk: getComputedStyle(document.querySelector('#menu-button p:not([aria-hidden])')).color,
       theme: document.querySelector('meta[name="theme-color"]').content,
       browserSurface: document.documentElement.dataset.browserSurface,
-      footerReachesBottom: (() => {
-        const main = document.querySelector("main");
-        const footer = main?.querySelector("footer");
-        if (!main || !footer) return false;
-        const mainRect = main.getBoundingClientRect();
-        const footerRect = footer.getBoundingClientRect();
-        return footerRect.top < mainRect.bottom - 1 && footerRect.bottom >= mainRect.bottom - 1;
-      })(),
       blend: fluid.mixBlendMode,
       fluidBackground: fluid.backgroundColor,
       panels: Array.from(document.querySelectorAll('[style*="--card-menu"], [style*="--cardMenu"]'), node => {
@@ -257,8 +249,8 @@ async function assertDeskPalette(page) {
   assert.deepEqual(menuChannels.slice(0, 3), [24, 24, 27]);
   assert.ok((menuChannels[3] ?? 1) >= 0.9, `MENU backing lost its contrast: ${shown.menu}`);
   assert.equal(shown.menuInk, 'rgb(250, 250, 250)');
-  assert.equal(shown.theme.toLowerCase(), shown.footerReachesBottom ? '#18181b' : '#f4f4f5');
-  assert.equal(shown.browserSurface, shown.footerReachesBottom ? 'dark' : 'light');
+  assert.equal(shown.theme.toLowerCase(), '#f4f4f5');
+  assert.equal(shown.browserSurface, 'light');
   // No route opens on a tinted panel: the Courses page's cards are now its sphere's record sleeves (CourseSphere.jsx),
   // and a course page's next-course card is at its end.
   assert.deepEqual(shown.panels, [], 'tinted panels at the top of the page');
@@ -375,17 +367,32 @@ async function sphereStroke(context, page, upright) {
   return { before, after: await snapshot(page), facing, held, hushed, back, tops };
 }
 
-async function swipe(context, page, screenshotName) {
+async function openGame(page) {
+  const toggle = page.locator('footer [data-game-toggle]');
+  await toggle.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  assert.equal(await page.locator('[data-companion-statement], [data-companion-game]').count(), 0);
+  await toggle.tap();
+  await page.locator('[data-companion-statement]').waitFor();
+  await waitOnPage(page, () => Math.abs(document.querySelector('[data-companion-statement]').getBoundingClientRect().top) < 2);
+  await page.evaluate(() => {
+    const scroller = document.documentElement.dataset.scrollMode === 'document' ? window : document.querySelector('main');
+    scroller.scrollBy(0, innerHeight * 0.3);
+  });
+  await waitOnPage(page, () => document.querySelector('[data-companion-game]')?.dataset.active === 'true'
+    && Number(document.querySelector('[data-game-discs]')?.dataset.gameDiscs) > 0);
+}
+
+async function swipe(context, page, screenshotName, x = 195) {
   // The motion-off reveal can update main before the compositor stops hitting
   // the loader. Start on course content so its pointer-cancel is observable.
-  await waitOnPage(page, () => Boolean(document.elementFromPoint(195, 650)?.closest('main')));
+  await waitOnPage(page, x => Boolean(document.elementFromPoint(x, 650)?.closest('main')), x);
   await page.evaluate(() => window.__touchFluidQA.reset());
   const start = await snapshot(page);
   const cdp = await context.newCDPSession(page);
   try {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: 650, radiusX: 5, radiusY: 5 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: 650, radiusX: 5, radiusY: 5 }] });
     for (let step = 1; step <= 15; step += 1) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y: 650 - step * 20, radiusX: 5, radiusY: 5 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 650 - step * 20, radiusX: 5, radiusY: 5 }] });
       await page.waitForTimeout(25);
     }
     const during = await snapshot(page);
@@ -505,15 +512,7 @@ try {
       const cdp = await context.newCDPSession(page);
       try {
         await ready(page);
-        await page.evaluate(() => {
-          const section = document.querySelector('[data-companion-statement]');
-          const documentMode = document.documentElement.dataset.scrollMode === 'document';
-          const scroller = documentMode ? window : document.querySelector('main');
-          const top = documentMode ? window.scrollY : scroller.scrollTop;
-          scroller.scrollTo(0, top + section.getBoundingClientRect().top + innerHeight * 0.3);
-        });
-        await waitOnPage(page, () => document.querySelector('[data-companion-game]')?.dataset.active === 'true'
-          && Number(document.querySelector('[data-game-discs]')?.dataset.gameDiscs) > 0);
+        await openGame(page);
         const arcs = [];
         for (let gesture = 0; gesture < 3; gesture += 1) {
           await page.evaluate(() => window.__touchFluidQA.reset());
@@ -572,27 +571,16 @@ try {
         return { before, after };
       });
       await check(`${label}: a scrolling swipe keeps feeding the fluid trail`, async () => {
-        // On Courses every stroke that starts on the sphere turns it (checked below), so this one starts under it.
-        if (route === 'courses/') {
-          await page.evaluate(() => {
-            const scroller = document.documentElement.dataset.scrollMode === 'document' ? window : document.querySelector('main');
-            const top = scroller === window ? window.scrollY : scroller.scrollTop;
-            scroller.scrollTo(0, top + document.querySelector('[data-courses-window]').getBoundingClientRect().bottom - 300);
-          });
-          await page.waitForTimeout(300);
-        }
-        const trace = await swipe(context, page, `${label.replace('/', '')}-touch.png`);
+        // A stroke inside the sphere turns it. Use the paper beside it so
+        // the whole swipe still fits on a page with a compact footer.
+        const stage = route === 'courses/' ? await page.locator('[data-courses-window]').boundingBox() : null;
+        const trace = await swipe(context, page, `${label.replace('/', '')}-touch.png`, stage ? stage.x / 2 : undefined);
         assertFluidSwipe(trace);
         return trace;
       });
       if (route === '') {
-        await check('the hidden game and animated statement share input with the liquid trail', async () => {
-          await page.evaluate(() => {
-            const section = document.querySelector('[data-companion-statement]');
-            const main = document.querySelector('main');
-            main.scrollTo(0, main.scrollTop + section.getBoundingClientRect().top + innerHeight * 0.3);
-          });
-          await waitOnPage(page, () => Number(document.querySelector('[data-game-discs]')?.dataset.gameDiscs) > 0);
+        await check('the opt-in game and animated statement share input with the liquid trail', async () => {
+          await openGame(page);
           assert.equal(await page.locator('[data-companion-game] canvas').count(), 1);
           const trace = await swipe(context, page, 'companion-game-fluid.png');
           assertFluidSwipe(trace);

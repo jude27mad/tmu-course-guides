@@ -105,7 +105,7 @@ async function checkLocal(folder) {
 
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       for (const route of ['', 'updates/']) {
-        await check(`${viewport.width}px /${route} Design credit keeps the desktop page still`, async () => {
+        await check(`${viewport.width}px /${route} Design credit preserves the footer position`, async () => {
           const { context, page, errors } = await open({ viewport, reducedMotion: 'no-preference' });
           try {
             await page.goto(`${site}${route}`, { waitUntil: 'networkidle' });
@@ -120,18 +120,17 @@ async function checkLocal(folder) {
             await page.waitForTimeout(500);
             const credit = page.locator('footer [data-design-credit]');
             const summary = credit.locator('summary');
-            const before = await page.evaluate(() => ({
-              scroll: document.querySelector('main').scrollTop,
-              footer: document.querySelector('footer > [data-surface="dark"]').getBoundingClientRect().top,
-            }));
-            assert.ok(before.scroll > 0, 'exercise the bottom of the page');
+            assert.ok(await page.locator('main').evaluate(el => el.scrollTop > 0), 'exercise the bottom of the page');
             for (const [index, open] of [true, false, true, false].entries()) {
               await page.evaluate(() => {
+                const main = document.querySelector('main');
+                const footer = main.querySelector('footer');
                 window.creditFrames = [];
                 const sample = () => {
                   window.creditFrames.push({
-                    scroll: document.querySelector('main').scrollTop,
-                    footer: document.querySelector('footer > [data-surface="dark"]').getBoundingClientRect().top,
+                    scroll: main.scrollTop,
+                    max: main.scrollHeight - main.clientHeight,
+                    top: footer.getBoundingClientRect().top + main.scrollTop,
                   });
                   window.creditFrameRequest = requestAnimationFrame(sample);
                 };
@@ -151,10 +150,11 @@ async function checkLocal(folder) {
                 cancelAnimationFrame(window.creditFrameRequest);
                 return window.creditFrames;
               });
-              assert.ok(frames.every((frame) => Math.abs(frame.scroll - before.scroll) <= 2),
-                `scroll stays put when credit is ${open ? 'opened' : 'closed'}: ${JSON.stringify({ before, frames })}`);
-              assert.ok(frames.every((frame) => Math.abs(frame.footer - before.footer) <= 2),
-                'the footer reveal stays put throughout the toggle');
+              // Closing the native disclosure can shorten the page below the previous scroll position.
+              const [before] = frames;
+              assert.ok(frames.every(frame => Math.abs(frame.scroll - Math.min(before.scroll, frame.max)) <= 2),
+                `scroll stays put within the page bounds when credit is ${open ? 'opened' : 'closed'}: ${JSON.stringify(frames)}`);
+              assert.ok(frames.every(frame => Math.abs(frame.top - before.top) <= 2), 'the footer stays anchored in the document');
               if (open) await page.screenshot({ path: join(reports, `design-credit-${route ? 'updates' : 'desk'}-${viewport.width}.png`) });
             }
             assert.deepEqual(errors, [], 'page errors');
@@ -177,6 +177,9 @@ async function checkLocal(folder) {
             await checkDeskDeckLinks(page, site);
           }
           assert.equal(await page.locator('#__next').count(), 1, 'Next root');
+          assert.equal(await page.locator('main footer').count(), 1, 'one footer for each page');
+          assert.equal(await page.locator('footer [data-design-credit] summary').count(), 1, 'credit remains available');
+          assert.equal(await page.locator('footer a[href*="/privacy/"]').count(), 1, 'privacy is linked from every page');
           assert.equal(await page.locator('meta[name="color-scheme"]').getAttribute('content'), 'light dark', "follows the device's light or dark setting");
           assert.deepEqual(await page.locator('meta[name="theme-color"]').evaluateAll((metas) => metas.map((meta) => meta.getAttribute('media'))), ['(prefers-color-scheme: light)', '(prefers-color-scheme: dark)'], 'one theme-color per scheme, light first');
           assert.equal(await page.locator('script[src*="legacy-route"], script[src*="/assets/"]').count(), 0, 'no previous-design scripts');

@@ -1,189 +1,182 @@
+@use '@src/styles/typography' as type;
 @import '@src/styles/functions';
 
-// This does not paint or take part in the grid. Unlike innerHeight, 100svh
-// stays constant while Safari's toolbar expands or collapses, and it still
-// follows real viewport changes such as rotation and iPad split view.
-.viewportMeasure {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: block;
-  width: 0;
-  height: 100svh;
-  visibility: hidden;
-  pointer-events: none;
+.root {
+  @include type.role(meta);
+  --secondary: rgba(var(--textRgb), 0.74);
+  background: var(--white);
+  color: var(--text);
+  border-top: 1px solid var(--border);
+  padding: clamp(28px, 4vw, 56px) clamp(18px, 4vw, 64px) max(28px, env(safe-area-inset-bottom));
+  // Cover the last device row when a fractional page height rounds down on iOS.
+  :global(html[data-scroll-mode='document']) & {
+    box-shadow: 0 2px 0 0 var(--pageUnderGrain);
+  }
+
+  a, summary, button {
+    touch-action: manipulation;
+  }
+
+  @include hover {
+    a:hover, summary:hover {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 0.22em;
+    }
+  }
 }
 
-.root {
-  --focus: var(--onDark); // the footer sits on the dark background
-  height: auto;
-  width: 100%;
-  translate: inherit !important;
-  box-shadow: none;
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'intro resources website' 'info resources website';
+  column-gap: clamp(16px, 4vw, 72px);
+  align-items: start;
+}
 
-  // Reserve the reveal's layout space in CSS, including during ScrollTrigger
-  // refresh/revert. A minimum lets the native credit grow on small screens
-  // without switching between a fixed height and height:auto in JavaScript.
-  :global(html[data-motion='on']) & {
-    min-height: 100.5svh;
-  }
+.identity {
+  grid-area: intro;
 
-  @include mobile {
-    padding-top: var(--layout-columns-gap);
-    padding-bottom: var(--layout-columns-gap);
-  }
+  h2 {
+    @include type.role(title);
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    letter-spacing: -0.025em;
 
-  // Safari shows the document behind the status bar. At the scroll limit
-  // the previous section and divider must clear that area, even with the
-  // toolbar collapsed. Reserve its travel and the status band once, without
-  // resizing on scroll. The matching padding keeps the links in place.
-  :global(html[data-scroll-mode='document']) & {
-    // Safari can report a zero inset while showing ~62px above the viewport.
-    --footer-reach: calc(100lvh - 100svh + max(64px, env(safe-area-inset-top, 0px)));
-    min-height: calc(100.5svh + var(--footer-reach));
-    padding-top: calc(var(--layout-columns-gap) * 2 + var(--footer-reach));
-    @include mobile {
-      padding-top: calc(var(--layout-columns-gap) + var(--footer-reach));
+    svg {
+      flex: none;
+      color: var(--accent);
     }
   }
 
-  .linksContainer {
-    padding-top: calc(var(--layout-columns-gap) * 4);
-    @include mobile {
-      padding-top: calc(var(--layout-columns-gap) * 1.5);
+  p {
+    margin-top: 10px;
+    max-width: 40ch;
+    color: var(--secondary);
+    text-wrap: pretty;
+  }
+
+  .updated { color: var(--text); }
+}
+
+.group {
+  grid-area: resources;
+  & + & { grid-area: website; }
+
+  h3 {
+    @include type.role(context);
+    text-transform: uppercase;
+    color: var(--secondary);
+    margin: 4px 0 8px;
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+    min-height: 44px;
+    width: fit-content;
+    max-width: 100%;
+    font-size: clamp(0.875rem, 1.25vw, 1rem);
+    line-height: 1.4;
+    svg {
+      color: var(--accent);
+      flex: none;
     }
+  }
+}
 
-    width: 100%;
-    > div {
-      width: 100%;
-    }
-    .title {
-      color: var(--panelText);
-      padding-bottom: var(--layout-columns-gap);
-    }
+.info {
+  grid-area: info;
+  display: flex;
+  align-self: end;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  margin-top: 8px;
 
-    .linkTextContainer {
-      padding-top: calc(var(--layout-columns-gap) * 0.5);
-      @include mobile {
-        padding-top: 0;
-      }
-      .linkText {
-        min-height: 44px;
-        cursor: pointer;
-        overflow: unset;
-        display: flex;
-        align-items: center;
-        position: relative;
-        @include mobile {
-          // 44 px tap targets (15 px text, 140 % line height)
-          padding: 11px 0;
-        }
-        > svg {
-          height: 0.75vw;
-          width: 0.75vw;
-          top: auto;
-          overflow: unset;
-          fill: var(--panelText);
-          stroke: var(--panelText);
-          @include mobile {
-            height: 2vw;
-            width: 2vw;
-            left: -2vw;
-          }
-        }
-
-        @include hover {
-        &:hover {
-          svg {
-            transition: transform 0.4s cubic-bezier(0.4, 0, 0.1, 1) !important;
-            transform: translate3d(1vw, 0, 0) rotate(-150deg) !important;
-            @include mobile {
-              transform: translate3d(2vw, 0, 0) rotate(-150deg) !important;
-            }
-          }
-
-          span {
-            transition: transform 0.4s cubic-bezier(0.4, 0, 0.1, 1) !important;
-            transform: translate3d(0.6vw, 0, 0);
-            @include mobile {
-              transform: translate3d(1.8vw, 0, 0);
-            }
-          }
-        }
-        }
-      }
+  summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 0.65em;
+    width: fit-content;
+    max-width: 100%;
+    &::-webkit-details-marker { display: none; }
+    &::after {
+      content: '';
+      flex: none;
+      width: 0.42em;
+      height: 0.42em;
+      border: solid currentColor;
+      border-width: 0 1.5px 1.5px 0;
+      transform: translateY(-0.1em) rotate(45deg);
     }
   }
 
-  .metaContainer {
-    grid-column: 9 / 17;
-    align-self: start;
-    padding-top: calc(var(--layout-columns-gap) * 4);
-    @include mobile {
-      grid-column: 1 / 7;
-      padding-top: var(--layout-columns-gap);
-    }
-  }
-  .inlineLink {
-    color: var(--panelText);
+  details[open] summary::after { transform: translateY(0.1em) rotate(225deg); }
+  p { color: var(--secondary); max-width: 48ch; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--accent);
     text-decoration: underline;
     text-underline-offset: 0.2em;
-    text-decoration-thickness: 1px;
-    display: inline-block;
-    @include mobile {
-      // a comfortable tap area without changing the line
-      padding: 0.6em 0;
-      margin: -0.6em 0;
-    }
-  }
-  div {
-    color: var(--panelText);
-  }
-
-  .wordmark {
-    @include mobile {
-      grid-column: 1 / 6;
-      // "GUIDES" is a letter longer than the original wordmark
-      font-size: 19vw;
-      line-height: 15vw;
-    }
-    align-self: flex-end;
-    grid-column: 1 / 13;
-
-    font-size: 15.2vw;
-    line-height: 12.628vw;
-    transform: translate(-0.3vw, 2.1vw);
-    color: var(--panelText);
-    > span {
-      display: inherit;
-    }
-  }
-  .goToTop {
-    position: relative;
-
-    @include mobile {
-      grid-column: 6 / 7;
-    }
-    align-self: flex-end;
-    justify-self: flex-end;
-    grid-column: 13 / 17;
   }
 }
-.circleButton {
-  min-width: 44px;
-  min-height: 44px;
-  z-index: 2;
-  box-shadow:
-    inset 0 0 0 1px var(--border),
-    0 0.32vw 0.52vw rgba(var(--inkRgb), 0.04),
-    0 0.12vw 0.22vw rgba(var(--inkRgb), 0.04);
-  @include mobile {
-    // 44 px tap target
-    width: max(10vw, 44px);
-    height: max(10vw, 44px);
+
+.signature {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: clamp(18px, 2.5vw, 40px);
+  border-top: 1px solid var(--border);
+  padding-top: clamp(22px, 2.5vw, 40px);
+}
+
+.wordmark {
+  @include type.role(display);
+  display: block;
+  font-size: min(19vw, 8rem);
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+  margin-left: -0.045em;
+}
+
+@include hover {
+  button.wordmark:hover { color: var(--accent); }
+}
+
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'intro intro' 'resources website' 'info info';
+    column-gap: 12px;
   }
-  width: 4vw;
-  height: 4vw;
+  .identity { margin-bottom: 22px; }
+  .info {
+    display: grid;
+    grid-template-columns: inherit;
+    column-gap: inherit;
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 22rem) {
+  .grid { column-gap: 8px; }
+  .info, .group a { font-size: 0.8125rem; }
+}
+
+.circleButton {
+  width: clamp(44px, 4vw, 64px);
+  aspect-ratio: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px var(--border);
   background-color: var(--card);
   border-radius: 50%;
   position: relative;
@@ -191,48 +184,28 @@
 
   .arrowClassic {
     z-index: 2;
-    @include mobile {
-      width: 4vw;
-      height: 4vw;
-      top: calc(50% - 2vw);
-      left: calc(50% - 2vw);
-    }
-    position: absolute;
-    top: 1.25vw;
-    left: 1.25vw;
-    height: 1.5vw;
-    width: 1.5vw;
+    width: 38%;
     fill: var(--text);
     stroke: var(--text);
-    transform: translateY(0vw) rotate(180deg);
+    transform: rotate(180deg);
   }
 
   .ball {
     position: absolute;
-    display: block;
     width: 0;
-    height: 0;
-    border-radius: 40vw;
+    aspect-ratio: 1;
+    border-radius: 50%;
     background-color: var(--border);
-    -webkit-transition:
-      width 0.6s cubic-bezier(0.4, 0, 0.1, 1),
-      height 0.6s cubic-bezier(0.4, 0, 0.1, 1);
-    transition:
-      width 0.6s cubic-bezier(0.4, 0, 0.1, 1),
-      height 0.6s cubic-bezier(0.4, 0, 0.1, 1);
-    -webkit-transform: translate(-50%, -50%);
     transform: translate(-50%, -50%);
     z-index: 1;
+    :global(html[data-motion='on']) & { transition: width 350ms ease; }
   }
 }
-// Dark mode: an ink disc over the artwork, edged like a window, with a light arrow. On hover the ball fills it with
-// the text colour and the arrow turns to ink.
+
 @media screen and (prefers-color-scheme: dark) {
   .circleButton {
     box-shadow: inset 0 0 0 1px var(--windowEdge);
-    .ball {
-      background-color: var(--text);
-    }
+    .ball { background-color: var(--text); }
   }
   @include hover {
     .circleButton:hover .arrowClassic {
@@ -242,15 +215,5 @@
   }
 }
 @include hover {
-  .circleButton:hover {
-    .ball {
-      width: 25vw;
-      height: 25vw;
-      z-index: 1;
-      @include mobile {
-        width: 80vw;
-        height: 80vw;
-      }
-    }
-  }
+  .circleButton:hover .ball { width: 300%; }
 }

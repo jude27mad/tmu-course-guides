@@ -94,7 +94,7 @@ function readPanelCard() {
 }
 
 // Visible text against the colour behind it: the nearest painted ancestor, composited down to the page's ink. Text
-// over the artwork (in a window, Menu, the footer) is measured against the ink; tests/dark-mode.test.mjs checks
+// over the artwork (in a window or Menu) is measured against the ink; tests/dark-mode.test.mjs checks
 // those text colours against the artwork's brightest band as well.
 function sweep(scope = 'body') {
   const parse = (value) => {
@@ -343,7 +343,7 @@ async function main() {
       await toEnd(page);
       darkState(await page.evaluate(readState), 'desk end');
       assert.deepEqual((await page.evaluate(sweep)).low, [], 'text below AA at the end');
-      // The back-to-top disc is the ink with a window's edge and a light arrow, over the footer's artwork.
+      // The back-to-top disc is the ink with a window's edge and a light arrow.
       const button = await page.evaluate(() => {
         const node = document.querySelector('footer [aria-label="Back to top"]');
         const arrow = node?.querySelector('svg');
@@ -463,8 +463,8 @@ async function main() {
     await phone.screenshot({ path: join(reports, 'iphone-desk-top.png') });
     await toEnd(phone);
     const end = await phone.evaluate(readState);
-    assert.equal(end.bottom, 'dark', 'the Desk ends in the dark footer');
-    assert.equal(end.html, rgb(TOKENS.ink), 'past a dark end: the ink');
+    assert.equal(end.bottom, 'light', 'the Desk ends on the page surface');
+    assert.equal(end.html, rgb(DARK.pageUnderGrain), 'the same colour past both ends');
     await phone.screenshot({ path: join(reports, 'iphone-desk-end.png') });
   });
   // Sampling just the open menu misses the bright early frames, when the

@@ -7,6 +7,7 @@
   // Projected words can extend far outside their layout boxes. Contain the
   // visual locally without changing the sticky stage's scrolling ancestor.
   overflow: clip;
+  padding-block: 0;
   height: 150svh;
   @include mobile {
     height: 125svh;
@@ -30,7 +31,7 @@
     align-items: center;
     min-height: 0;
     > div {
-      perspective: 1000px;
+      perspective: 1600px;
     }
   }
   &.still {
@@ -38,6 +39,7 @@
     padding-top: calc(var(--layout-columns-gap) * 4);
     padding-bottom: calc(var(--layout-columns-gap) * 4);
     .stage, .text { position: relative; min-height: 0; }
+    .close { position: static; margin-top: 1rem; }
   }
 }
 
@@ -53,4 +55,16 @@
   pointer-events: none;
   &[data-active='false'] { visibility: hidden; }
   > div { width: 100% !important; height: 100% !important; }
+}
+
+.close {
+  align-self: center;
+  position: absolute;
+  bottom: 1.5rem;
+  min-height: 44px;
+  padding-inline: 1rem;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  z-index: 2;
 }

@@ -173,7 +173,11 @@ async function lifecycleSnapshot(page,observation) {
   const available=typeof page.requestGC==='function';
   observation.garbageCollection={available,method:available?'Playwright page.requestGC before both snapshots':'Unavailable: retained detached objects may await normal garbage collection.'};
   if(available) await page.requestGC();
-  return page.evaluate(()=>window.__qaMetrics.snapshot());
+  // Compare both snapshots at the same frame boundary. A one-shot callback
+  // already queued at GC should run first. Recurring loops remain counted.
+  return page.evaluate(()=>new Promise(resolve=>{
+    requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(window.__qaMetrics.snapshot())));
+  }));
 }
 
 export function countGrowth(before,after) {

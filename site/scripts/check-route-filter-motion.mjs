@@ -48,7 +48,7 @@ const assertPageWidth = async (page) => {
 
 // These are compiled page-geometry checks. Linux WebKit does not render the
 // real iPhone browser bars; physical Safari still supplies final visual evidence.
-const assertSafariDocumentShell = async (page, darkEnd = false) => {
+const assertSafariDocumentShell = async (page) => {
   // The page can finish its entrance before the shared WebGL canvas mounts.
   await page.locator('#viewCanvas').waitFor({ state: 'attached' });
   const state = await page.evaluate(() => {
@@ -71,7 +71,7 @@ const assertSafariDocumentShell = async (page, darkEnd = false) => {
         const css = getComputedStyle(node);
         return { display: css.display, position: css.position, background: css.backgroundColor, pointerEvents: css.pointerEvents };
       }),
-      edgeEnd: root.dataset.edgeEnd,
+      browserBottom: root.dataset.browserBottom,
     };
   });
   assert.equal(state.mode, 'document', 'iOS must activate Claude’s Safari integration');
@@ -79,7 +79,7 @@ const assertSafariDocumentShell = async (page, darkEnd = false) => {
   assert.equal(state.mainOverflow, 'visible', 'main must not become a nested scroll box');
   assert.equal(state.mainScrollTop, 0, 'the document owns iOS scroll position');
   assert.ok(state.documentHeight > state.viewport, 'the document is the scrollable page');
-  assert.equal(state.rootBackground, darkEnd ? 'rgb(24, 24, 27)' : 'rgb(241, 241, 241)');
+  assert.equal(state.rootBackground, 'rgb(241, 241, 241)');
   // Past the page's ends Safari paints the root's colour with the body's blended
   // over it: an opaque body put a black box past every light end.
   assert.equal(state.bodyBackground, 'rgba(0, 0, 0, 0)', 'the body must not tint Safari\'s colour past the page\'s ends');
@@ -92,7 +92,7 @@ const assertSafariDocumentShell = async (page, darkEnd = false) => {
     assert.equal(guard.background, 'rgba(0, 0, 0, 0)');
     assert.equal(guard.pointerEvents, 'auto');
   }
-  assert.equal(state.edgeEnd, darkEnd ? 'dark' : 'none');
+  assert.equal(state.browserBottom, 'light', 'the footer keeps the same browser colour as the page');
   return state;
 };
 // What Safari shows under its bars while Menu or Search shrinks the page, every
@@ -185,8 +185,10 @@ function assertShellBands(frames, label) {
     if (full.some((frame) => frame.phase === phase)) continue;
     // That window is the first or last ~0.27 s of the 0.92 s shell. Only a runner
     // that skipped it in one long frame may miss it; then say so and go on.
-    const times = frames.filter((frame) => frame.phase === phase).map((frame) => frame.time);
-    const gap = Math.max(0, ...times.slice(1).map((time, i) => time - times[i]));
+    // Include the gap from the preceding frame. A single long first frame
+    // can span the entire opening or closing phase on a software renderer.
+    const gaps = frames.map((frame, i) => frame.phase === phase && i > 0 ? frame.time - frames[i - 1].time : 0);
+    const gap = Math.max(0, ...gaps);
     assert.ok(gap > 150, `${label}: sample the full-size page while ${phase} (longest frame ${Math.round(gap)} ms)`);
     console.log(`NOTE ${label}: no full-size frame sampled while ${phase}; the runner skipped ${Math.round(gap)} ms in one frame`);
   }
@@ -207,6 +209,17 @@ function assertShellBands(frames, label) {
   const after = frames.filter((frame) => frame.phase === 'closing' && !frame.shrunk);
   assert.ok(after.length && after.every((frame) => near(frame.flat, rest, 0)), `${label}: the closed page is back on its own colour`);
   return { rest, frames: frames.length, fullSize: full.length, clipResolved: frames.filter((frame) => frame.shrunk).every((frame) => frame.resolved) };
+}
+
+async function openGame(page) {
+  const toggle = page.locator('footer [data-game-toggle]');
+  await toggle.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  assert.equal(await page.locator('[data-companion-statement], [data-companion-game]').count(), 0, 'reaching the footer does not load the game');
+  // A simulated mouse click leaves a pointer over the flying stickers.
+  // Keep the pointer out of play until the first deliberate slice.
+  await toggle.press('Enter');
+  await page.locator('[data-companion-statement]').waitFor();
+  await page.waitForFunction(() => Math.abs(document.querySelector('[data-companion-statement]').getBoundingClientRect().top) < 2);
 }
 
 const ready = async (page) => {
@@ -661,18 +674,20 @@ try {
           scroller.scrollTo(0, documentMode ? document.scrollingElement.scrollHeight : scroller.scrollHeight);
         });
         await page.waitForFunction(() => (document.documentElement.dataset.scrollMode === 'document' ? scrollY : document.querySelector('main').scrollTop) > 200);
-        await follow('footer-to-desk', '', 'TMU Course Companion', () => page.evaluate((desk) => [...document.querySelectorAll('main a[href]')].filter((link) => new URL(link.href).pathname === desk).at(-1).click(), new URL(base).pathname));
+        assert.equal(await page.locator('footer [data-game-toggle]').count(), 0, 'course pages have no game');
+        await follow('footer-to-desk', '', 'TMU Course Companion', () => page.evaluate((desk) => [...document.querySelectorAll('footer a[href]')].find(link => new URL(link.href).pathname === desk).click(), new URL(base).pathname));
         const top = await page.evaluate(() => ({ scrollTop: document.documentElement.dataset.scrollMode === 'document' ? scrollY : document.querySelector('main').scrollTop, header: getComputedStyle(document.querySelector('header')).opacity }));
         assert.ok(top.scrollTop <= 8, 'the Desk opens at its top');
         assert.equal(top.header, '1', 'the header is back after the change');
-        // The reported box is at the dark Desk footer. Check the actual end
-        // state, where Claude's root fallback and end-only fade must activate.
+        // At the actual end of the Desk, Safari should still show the page's
+        // paper under both bars. Wait for the scroll as well as the edge state.
         await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
-        await page.waitForFunction(() => document.documentElement.dataset.browserBottom === 'dark' && document.documentElement.dataset.edgeEnd === 'dark');
-        const safariEnd = await assertSafariDocumentShell(page, true);
-        await page.screenshot({ path: path.join(report, `safari-dark-footer-${reducedMotion}.png`) });
+        await page.waitForFunction(() => Math.abs(document.scrollingElement.scrollHeight - innerHeight - scrollY) <= 1 &&
+          document.documentElement.dataset.edgeBottom === 'closed');
+        const safariEnd = await assertSafariDocumentShell(page);
+        await page.screenshot({ path: path.join(report, `safari-footer-${reducedMotion}.png`) });
         await page.evaluate(() => window.scrollTo(0, 0));
-        await page.waitForFunction(() => document.documentElement.dataset.browserBottom === 'light' && document.documentElement.dataset.edgeEnd === 'none');
+        await page.waitForFunction(() => scrollY === 0 && document.documentElement.dataset.edgeTop === 'closed');
         await assertSafariDocumentShell(page);
         return { routes, safariTop, safariEnd };
       });
@@ -712,19 +727,19 @@ try {
       await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
       await page.waitForFunction(() => scrollY > 200 && document.documentElement.dataset.edgeBottom === 'closed');
       const course = await cycle('course-end-search', () => page.keyboard.press('Control+k'), () => page.keyboard.press('Escape'));
-      // The Desk ends in the dark footer: at its end, and short of it while the
-      // footer is under the toolbar, the colour past the end is the ink before the
-      // tap and must stay so, including when just short of the document end.
-      const darkEnds = {};
+      // Check both the exact end and a position with the footer under the
+      // toolbar. Opening and closing Search must restore the same paper.
+      const deskEnds = {};
       for (const [label, short] of [['desk-end-search', 0], ['desk-near-end-search', 40]]) {
         await page.goto(base);
         await ready(page);
         await page.evaluate((offset) => window.scrollTo(0, document.scrollingElement.scrollHeight - innerHeight - offset), short);
-        await page.waitForFunction(() => document.documentElement.dataset.browserBottom === 'dark');
-        darkEnds[label] = await cycle(label, () => page.keyboard.press('Control+k'), () => page.keyboard.press('Escape'));
-        assert.deepEqual(darkEnds[label].rest, [24, 24, 27], `${label}: the colour past the end is the ink before the tap`);
+        await page.waitForFunction(offset => Math.abs(document.scrollingElement.scrollHeight - innerHeight - scrollY - offset) <= 1 &&
+          document.documentElement.dataset.edgeBottom === 'closed', short);
+        deskEnds[label] = await cycle(label, () => page.keyboard.press('Control+k'), () => page.keyboard.press('Escape'));
+        assert.deepEqual(deskEnds[label].rest, [241, 241, 241], `${label}: the colour past the end matches the page`);
       }
-      return { desk, course, ...darkEnds };
+      return { desk, course, ...deskEnds };
     });
   } finally { await safari.close(); }
 
@@ -751,18 +766,18 @@ try {
         await observeCanvasStores(page);
         await page.goto(base);
         await ready(page);
-        await page.locator('[data-companion-statement]').scrollIntoViewIfNeeded();
+        await openGame(page);
         await page.locator('[data-companion-game] canvas').waitFor();
         await page.waitForFunction(() => [...window.canvasStores].some(store => store.getState().gl?.domElement.closest('[data-companion-game]')));
         await page.waitForTimeout(400);
         await page.evaluate(() => {
-          window.resizeEvidence = { footerResets: 0, gamePositionUpdates: 0 };
-          const footer = document.querySelector('footer > [data-surface="dark"]');
-          if (!footer?.matches('[data-surface="dark"]')) throw new Error('Find the actual footer');
-          window.footerResizeObserver = new MutationObserver(records => {
-            window.resizeEvidence.footerResets += records.filter(record => /height:\s*auto/.test(record.oldValue || '')).length;
+          window.resizeEvidence = { footerSizeChanges: 0, gamePositionUpdates: 0 };
+          const footer = document.querySelector('footer');
+          const initialHeight = footer.getBoundingClientRect().height;
+          window.footerResizeObserver = new ResizeObserver(() => {
+            if (Math.abs(footer.getBoundingClientRect().height - initialHeight) > 1) window.resizeEvidence.footerSizeChanges++;
           });
-          window.footerResizeObserver.observe(footer, { attributes: true, attributeFilter: ['style'], attributeOldValue: true });
+          window.footerResizeObserver.observe(footer, { box: 'border-box' });
           const backgroundMaterial = () => {
             let found;
             for (const store of window.canvasStores) store.getState().scene.traverse(object => {
@@ -774,37 +789,11 @@ try {
           window.backgroundBeforeResize = backgroundMaterial();
           if (!window.backgroundBeforeResize) throw new Error('Find the actual animated background');
         });
-        // Real viewport changes exercise dvh and ResizeObserver too. Playwright
-        // also changes svh; pin the footer's 100svh probe at its original size to
-        // model a Safari toolbar change. In contained mode main is another svh
-        // stage; document mode main stays auto-height and must not be pinned.
+        // Changing only the viewport height must not resize the content-sized footer.
         const originalViewport = page.viewportSize();
-        await page.evaluate(() => {
-          const probe = document.querySelector('[data-footer-viewport]');
-          if (!probe) throw new Error('Find the stable footer viewport measurement');
-          const stages = [probe];
-          if (document.documentElement.dataset.scrollMode !== 'document') stages.push(document.querySelector('main'));
-          window.stableViewportPins = stages.map(node => {
-            const saved = { node, height: node.style.getPropertyValue('height'), priority: node.style.getPropertyPriority('height') };
-            node.style.setProperty('height', `${node.getBoundingClientRect().height}px`, 'important');
-            return saved;
-          });
-        });
-        try {
-          for (const height of [originalViewport.height + 70, originalViewport.height, originalViewport.height + 70, originalViewport.height]) {
-            await page.setViewportSize({ ...originalViewport, height });
-            await page.waitForTimeout(240);
-          }
-        } finally {
-          await page.setViewportSize(originalViewport);
-          await page.evaluate(async () => {
-            for (const { node, height, priority } of window.stableViewportPins) {
-              if (height) node.style.setProperty('height', height, priority);
-              else node.style.removeProperty('height');
-            }
-            delete window.stableViewportPins;
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-          });
+        for (const height of [originalViewport.height + 70, originalViewport.height, originalViewport.height + 70, originalViewport.height]) {
+          await page.setViewportSize({ ...originalViewport, height });
+          await page.waitForTimeout(240);
         }
         await page.evaluate(() => {
           window.footerResizeObserver.disconnect();
@@ -837,7 +826,7 @@ try {
         await writeFile(path.join(report, 'iphone-scroll-resize-continuity.json'), JSON.stringify(evidence, null, 2));
         await writeFile(path.join(report, 'iphone-game-size-updates.json'), JSON.stringify(await page.evaluate(() => window.gameSizeUpdates), null, 2));
         await page.screenshot({ path: path.join(report, 'iphone-scroll-resize-continuity.png') });
-        assert.deepEqual(evidence, { footerResets: 0, gamePositionUpdates: 0, backgroundRetained: true },
+        assert.deepEqual(evidence, { footerSizeChanges: 0, gamePositionUpdates: 0, backgroundRetained: true },
           'scrolling and toolbar resizing retain animation state without position-only canvas updates');
         return evidence;
       });
@@ -973,8 +962,7 @@ try {
         await page.addInitScript(() => { Math.random = () => 0.5; });
         await page.goto(base);
         await ready(page);
-        assert.equal(await page.locator('[data-companion-statement]').count(), 1);
-        assert.equal(await page.locator('[data-companion-statement] [data-companion-progress]').count(), 0);
+        assert.equal(await page.locator('[data-companion-statement], [data-companion-game]').count(), 0);
         const intro = page.locator('[data-desk-introduction]:visible');
         assert.equal(await intro.count(), 1);
         const introLines = await intro.evaluate(element => {
@@ -1011,15 +999,17 @@ try {
           scroller.scrollTo(0, top + section.getBoundingClientRect().top - innerHeight * (1 - fraction));
         }, fraction);
         if (label === 'iphone-still') {
-          await position(0);
-          await page.waitForFunction(() => document.documentElement.dataset.motion === 'off' && document.querySelector('[data-companion-statement]')?.offsetHeight < innerHeight);
-          assert.equal(await page.locator('[data-companion-game] canvas').count(), 0);
-          assert.equal(await page.locator('[data-companion-statement] .word').count(), 0);
-          await page.screenshot({ path: path.join(report, `${label}-companion.png`) });
+          await page.waitForFunction(() => document.documentElement.dataset.motion === 'off');
+          const footer = page.locator('footer');
+          await footer.scrollIntoViewIfNeeded();
+          assert.match(await footer.innerText(), /GUIDES/i);
+          assert.equal(await page.locator('[data-game-toggle], [data-companion-statement], [data-companion-game]').count(), 0);
+          await page.screenshot({ path: path.join(report, `${label}-footer.png`) });
           return { reducedMotion: true };
         }
-        // Approach once, as a reader does. The early opacity and the half-visible
-        // scene below are measured along the same forward native scroll.
+        await openGame(page);
+        assert.equal(await page.locator('[data-companion-statement] [data-companion-progress]').count(), 0);
+        // Scroll back to the entry point and approach the opened scene again.
         await entry(0.1);
         await page.waitForFunction(() => {
           const words = [...document.querySelectorAll('[data-companion-statement] .word')];
@@ -1292,6 +1282,7 @@ try {
         for (let repeat = 0; repeat < 2; repeat += 1) {
           await page.emulateMedia({ reducedMotion: 'reduce' });
           await page.waitForFunction(() => document.documentElement.dataset.motion === 'off');
+          assert.equal(await page.locator('[data-companion-statement]').count(), 1, 'pausing keeps the opened scene in place');
           assert.equal(await page.locator('[data-companion-statement] .word').count(), 0, 'SplitType restores plain text');
           assert.equal(await page.locator('[data-companion-game]').getAttribute('data-active'), 'false');
           await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -1302,6 +1293,7 @@ try {
         frames.sort((a, b) => a - b);
         await page.reload();
         await ready(page);
+        await openGame(page);
         await position(1.02);
         // On reload WebKit can restore a scroll offset after the first scroll,
         // leaving the footer on screen. Play the game with its stage in view.
@@ -1343,6 +1335,7 @@ try {
         for (const route of ['', 'courses/', 'privacy/', 'updates/']) {
           await page.goto(base + route);
           await ready(page);
+          await openGame(page);
           for (const offset of [-0.15, 0.7, 0.25, 1.1, 0.6, 0.95]) {
             await page.evaluate(offset => {
               const section = document.querySelector('[data-companion-statement]');
@@ -1373,7 +1366,7 @@ try {
             assert.ok(Math.abs(geometry.left - geometry.stageLeft) < 1 && Math.abs(geometry.width - geometry.stageWidth) < 1, 'the existing horizontal game area is preserved');
             if (offset === 0.7) assert.ok(geometry.stageBottom < geometry.bottom - 20, 'the canvas continues to the screen edge after the statement starts leaving');
             assert.ok(Math.abs(geometry.paintedBottom - Math.min(geometry.bottom, geometry.paperBottom)) < 1,
-              `the visible game ends exactly at the white/dark boundary: ${JSON.stringify(geometry)}`);
+              `the visible game ends exactly at the section boundary: ${JSON.stringify(geometry)}`);
             // Reverse scroll while a real disc is airborne, not just while an
             // empty canvas is mounted.
             if (!route && offset === 0.7) await page.waitForFunction(() => {
@@ -1418,7 +1411,7 @@ try {
                 }
                 throw new Error('No airborne disc crossed behind the footer mask');
               }, label === 'iphone');
-              assert.equal(hiddenHit.after, hiddenHit.before, 'discs masked by the dark footer cannot score or capture a touch');
+              assert.equal(hiddenHit.after, hiddenHit.before, 'discs masked by the footer cannot score or capture a touch');
             }
             evidence.push({ route, offset, ...geometry });
           }

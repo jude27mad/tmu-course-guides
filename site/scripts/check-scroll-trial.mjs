@@ -133,7 +133,11 @@ await check('?scroll=fast makes main a real scroller, remembered, with its scrol
 await check('with the trial on, the wheel and keys still glide through Lenis, and the menu still locks the page', async () => {
   const { context, page, errors } = await open();
   try {
-    await ready(page, '?scroll=fast');
+    // The compact Desk can end mid-gesture. Use a long page for the full
+    // wheel, three arrows, Space and Page Down sequence, even on quiet weeks.
+    await ready(page, 'updates/?scroll=fast');
+    const travel = await page.locator('main').evaluate(el => el.scrollHeight - el.clientHeight);
+    assert.ok(travel >= 600 + 3 * 80 + 2 * page.viewportSize().height * 0.85, 'room for every scroll step');
     // the menu stops Lenis, which locks main (the header hides once the page scrolls, so open it first)
     await page.locator('#menu-button').click();
     await until(page, () => getComputedStyle(document.querySelector('main')).overflowY === 'hidden');

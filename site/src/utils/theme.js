@@ -53,22 +53,16 @@ function refreshSafariEdges() {
   });
 }
 
-// Safari 26 samples real fixed-edge computed colors rather than theme-color.
-// The menu changes both bars; a dark footer only changes the bottom bar.
-export function setBrowserSurfaces(topMode, bottomMode = topMode) {
+// Menu and Search use ink at both bars. The normal page uses the device
+// scheme at both ends, including when Safari bounces past the footer.
+export function setBrowserSurface(mode) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const topDark = topMode === 'dark';
-  const bottomDark = bottomMode === 'dark';
-  const top = topDark ? 'dark' : 'light';
-  const bottom = bottomDark ? 'dark' : 'light';
-  // This runs on scroll. Rewriting theme-color can make the browser repaint
-  // its bars even when both colours are unchanged.
-  if (root.dataset.browserSurface === top && root.dataset.browserBottom === bottom) return;
-  root.dataset.browserSurface = top;
-  root.dataset.browserBottom = bottom;
-  root.style.setProperty('--safari-edge-top', topDark ? TOKENS.ink : DEFAULT_PALETTE.secondary);
-  root.style.setProperty('--safari-edge-bottom', bottomDark ? TOKENS.ink : DEFAULT_PALETTE.secondary);
+  const topDark = mode === 'dark';
+  const surface = topDark ? 'dark' : 'light';
+  if (root.dataset.browserSurface === surface && root.dataset.browserBottom === surface) return;
+  root.dataset.browserSurface = surface;
+  root.dataset.browserBottom = surface;
   themeMetas().forEach((meta) => meta.setAttribute('content', topDark ? TOKENS.ink : edgeFor(meta, DEFAULT_PALETTE.secondary)));
   refreshSafariEdges();
 }
@@ -78,11 +72,7 @@ export function setBrowserSurfaces(topMode, bottomMode = topMode) {
 export function watchColorScheme() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {};
   const query = window.matchMedia(DARK_QUERY);
-  const onChange = () => {
-    const root = document.documentElement;
-    if (root.dataset.browserSurface) setBrowserSurfaces(root.dataset.browserSurface, root.dataset.browserBottom || root.dataset.browserSurface);
-    refreshSafariEdges();
-  };
+  const onChange = refreshSafariEdges;
   if (typeof query.addEventListener === 'function') {
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
@@ -92,32 +82,21 @@ export function watchColorScheme() {
 }
 
 // The fixed artwork reaches under Safari's bars (--edge-bleed-* in global.scss),
-// and paper covers that reach above the start of a page and below the end of a
-// page that ends light. The paper stays until the page is 480px from its start
+// and paper covers that reach above the start and below the end of every page.
+// The paper stays until the page is 480px from its start
 // or end, so a fast fling, scrolled by Safari ahead of this script, still finds
 // it in place. It steps aside sooner where a dark panel is that close (the
 // sphere's window starts about 150px into /courses/): the panel shows the artwork through its
 // ink, and would turn grey over the paper under the bar. The rest of every page
 // is opaque, so the paper is never seen inside a page.
 const EDGE_SWITCH = 480;
-export function setEdgeBleed({ scrollTop, maxScroll, endsDark, darkFromStart = Infinity, darkFromEnd = Infinity }) {
+export function setEdgeBleed({ scrollTop, maxScroll, darkFromStart = Infinity, darkFromEnd = Infinity }) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const top = scrollTop >= Math.min(EDGE_SWITCH, darkFromStart) ? 'open' : 'closed';
-  const bottom = endsDark || maxScroll - scrollTop >= Math.min(EDGE_SWITCH, darkFromEnd) ? 'open' : 'closed';
+  const bottom = maxScroll - scrollTop >= Math.min(EDGE_SWITCH, darkFromEnd) ? 'open' : 'closed';
   if (root.dataset.edgeTop !== top) root.dataset.edgeTop = top;
   if (root.dataset.edgeBottom !== bottom) root.dataset.edgeBottom = bottom;
-  // Safari stops a page's end at its bottom bar. Past the end it shows the root's
-  // flat colour under the bar, not the artwork: the ink, on a page that ends dark.
-  // Such a page fades into that ink over its last stretch (layout.module.scss).
-  // This flag no longer drives the styles (see there); the browser checks read it.
-  const end = endsDark && maxScroll - scrollTop < 1 ? 'dark' : 'none';
-  if (root.dataset.edgeEnd !== end) root.dataset.edgeEnd = end;
-}
-
-// Compatibility for callers requiring the same color at both ends.
-export function setBrowserSurface(mode) {
-  setBrowserSurfaces(mode, mode);
 }
 
 // Sets the CSS variables on <html> and the fluid tint. Safe to call on the server (no-op).

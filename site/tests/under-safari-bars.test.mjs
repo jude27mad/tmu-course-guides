@@ -26,7 +26,7 @@ test('the fixed artwork, cards and grain continue under both bars on iPhone', ()
   assert.doesNotMatch(app, /clip-path/);
 });
 
-test('inside the viewport the dark sweep is drawn as before', () => {
+test('inside the viewport the artwork keeps its scale and offset', () => {
   const shader = read('../src/components/canvas/background/shaders/fragmentShader.js');
   assert.match(shader, /uv\.y = uv\.y \* uUvScaleY \+ uUvOffsetY;/);
   const background = read('../src/components/canvas/background/Background.jsx');
@@ -34,7 +34,7 @@ test('inside the viewport the dark sweep is drawn as before', () => {
   assert.match(background, /uniforms\.uUvOffsetY\.value = -bottom \/ band;/);
 });
 
-test('paper covers the reach above the start of a page and below a light end, fading with the page', () => {
+test('paper covers the reach past both ends and fades with the page', () => {
   const global = read('../src/styles/global.scss');
   const caps = block(global, '  #main::before,\n  #main::after');
   assert.match(caps, /position:\s*fixed;/);
@@ -43,70 +43,41 @@ test('paper covers the reach above the start of a page and below a light end, fa
   assert.match(global, /#main::before \{ top: calc\(-1 \* var\(--edge-bleed-top\)\); height: var\(--edge-bleed-top\); \}/);
   assert.match(global, /#main::after \{ bottom: calc\(-1 \* var\(--edge-bleed-bottom\)\); height: var\(--edge-bleed-bottom\); \}/);
   assert.match(global, /&:not\(\[data-edge-top='open'\]\) #main::before,\s*&\[data-edge-bottom='closed'\] #main::after \{\s*display: block;/);
-  // Set straight from the scroll event too, so a route change's reset to the top paints with its paper.
+  // Recheck immediately on scroll and on content changes, keeping selectors
+  // off the scroll path. Only artwork windows participate in the measurement.
   const navbar = read('../src/components/dom/navbar/Index.jsx');
-  assert.match(navbar, /const schedule = \(\) => \{\s*edges\(\);/);
-  // Elsewhere nothing reaches under a browser bar, so it costs no layout reads on each DOM change.
-  assert.match(navbar, /const edges = \(\) => \{\s*if \(!nativeIOSScroll\(\)\) return;/);
   assert.match(navbar, /Array\.from\(main\.querySelectorAll\('\[data-surface="dark"\]'\)\)/);
-  assert.ok(navbar.includes(`const nextFooter = main.querySelector('footer [data-surface="dark"]')`));
-  assert.ok(navbar.includes('setEdgeBleed({ scrollTop: scrolled, maxScroll: scrollable, endsDark: !!footer, darkFromStart, darkFromEnd })'));
   assert.ok(navbar.includes('new MutationObserver(refreshPanels)'));
-  const scrollPath = navbar.slice(navbar.indexOf('let edgeFooterRect;'), navbar.indexOf('const refreshPanels ='));
+  assert.ok(navbar.includes('new ResizeObserver(edges)'));
+  const scrollPath = navbar.slice(navbar.indexOf('const edges = () => {'), navbar.indexOf('const refreshPanels ='));
   assert.doesNotMatch(scrollPath, /querySelector/);
-  assert.ok(scrollPath.includes('if (panel === footer) edgeFooterRect = rect;'));
-  assert.ok(scrollPath.includes('const footerRect = nativeIOSScroll() ? edgeFooterRect : footer?.getBoundingClientRect();'));
+  assert.ok(scrollPath.includes('setEdgeBleed({ scrollTop: scrolled, maxScroll: scrollable, darkFromStart, darkFromEnd })'));
 });
 
 test('the paper steps aside for a dark panel near either end, and otherwise 480px from it', () => {
   // The production function, evaluated from its source against a stub document.
   const theme = read('../src/utils/theme.js');
-  const source = theme.slice(theme.indexOf('const EDGE_SWITCH'), theme.indexOf('// Compatibility for callers')).replace('export function', 'function');
+  const source = theme.slice(theme.indexOf('const EDGE_SWITCH'), theme.indexOf('export function applyPalette')).replace('export function', 'function');
   const dataset = {};
   const setEdgeBleed = new Function('document', `${source}\nreturn setEdgeBleed;`)({ documentElement: { dataset } });
   const edges = (state) => {
     setEdgeBleed(state);
     return [dataset.edgeTop, dataset.edgeBottom];
   };
-  assert.deepEqual(edges({ scrollTop: 0, maxScroll: 3000, endsDark: false }), ['closed', 'open']);
-  assert.deepEqual(edges({ scrollTop: 479, maxScroll: 3000, endsDark: false }), ['closed', 'open']);
-  assert.deepEqual(edges({ scrollTop: 480, maxScroll: 3000, endsDark: false }), ['open', 'open']);
-  assert.deepEqual(edges({ scrollTop: 2600, maxScroll: 3000, endsDark: false }), ['open', 'closed']);
-  assert.deepEqual(edges({ scrollTop: 2600, maxScroll: 3000, endsDark: true }), ['open', 'open']);
+  assert.deepEqual(edges({ scrollTop: 0, maxScroll: 3000 }), ['closed', 'open']);
+  assert.deepEqual(edges({ scrollTop: 479, maxScroll: 3000 }), ['closed', 'open']);
+  assert.deepEqual(edges({ scrollTop: 480, maxScroll: 3000 }), ['open', 'open']);
+  assert.deepEqual(edges({ scrollTop: 2600, maxScroll: 3000 }), ['open', 'closed']);
   // A dark panel near the start (the sphere's window on /courses/) shows the artwork through its ink.
-  assert.deepEqual(edges({ scrollTop: 172, maxScroll: 3000, endsDark: true, darkFromStart: 173 }), ['closed', 'open']);
-  assert.deepEqual(edges({ scrollTop: 173, maxScroll: 3000, endsDark: true, darkFromStart: 173 }), ['open', 'open']);
-  assert.deepEqual(edges({ scrollTop: 2850, maxScroll: 3000, endsDark: false, darkFromEnd: 150 }), ['open', 'open']);
-  assert.deepEqual(edges({ scrollTop: 2851, maxScroll: 3000, endsDark: false, darkFromEnd: 150 }), ['open', 'closed']);
-});
-
-test('the navbar marks a dark end at the bar (read by the browser checks)', () => {
-  const theme = read('../src/utils/theme.js');
-  const source = theme.slice(theme.indexOf('const EDGE_SWITCH'), theme.indexOf('// Compatibility for callers')).replace('export function', 'function');
-  const dataset = {};
-  const setEdgeBleed = new Function('document', `${source}\nreturn setEdgeBleed;`)({ documentElement: { dataset } });
-  const end = (state) => {
-    setEdgeBleed(state);
-    return dataset.edgeEnd;
-  };
-  assert.equal(end({ scrollTop: 0, maxScroll: 3000, endsDark: true }), 'none');
-  assert.equal(end({ scrollTop: 2998.5, maxScroll: 3000, endsDark: true }), 'none');
-  assert.equal(end({ scrollTop: 2999.5, maxScroll: 3000, endsDark: true }), 'dark');
-  // Bouncing past the end.
-  assert.equal(end({ scrollTop: 3060, maxScroll: 3000, endsDark: true }), 'dark');
-  // A page that ends light has paper past its end (the root's #f1f1f1, and the cap).
-  assert.equal(end({ scrollTop: 3000, maxScroll: 3000, endsDark: false }), 'none');
-});
-
-test('nothing measured from the scroll position switches the dark end\'s fade', () => {
-  // On an iPhone the fade was missing at every position while the end crossed the
-  // toolbar: a swap to a fixed copy, decided from innerHeight, which on iOS 26 does
-  // not say where Safari stops the page's end. The fade is now always there.
-  const layout = read('../src/components/dom/styles/layout.module.scss');
-  const app = read('../src/pages/app.module.scss');
-  assert.doesNotMatch(layout + app, /data-edge-end|data-edge-past/);
-  const theme = read('../src/utils/theme.js');
-  assert.doesNotMatch(theme, /edgePast/);
+  assert.deepEqual(edges({ scrollTop: 172, maxScroll: 3000, darkFromStart: 173 }), ['closed', 'open']);
+  assert.deepEqual(edges({ scrollTop: 173, maxScroll: 3000, darkFromStart: 173 }), ['open', 'open']);
+  assert.deepEqual(edges({ scrollTop: 2850, maxScroll: 3000, darkFromEnd: 150 }), ['open', 'open']);
+  assert.deepEqual(edges({ scrollTop: 2851, maxScroll: 3000, darkFromEnd: 150 }), ['open', 'closed']);
+  // Fractional layout heights, elastic overscroll and short documents.
+  assert.deepEqual(edges({ scrollTop: 2999.5, maxScroll: 3000 }), ['open', 'closed']);
+  assert.deepEqual(edges({ scrollTop: 3060, maxScroll: 3000 }), ['open', 'closed']);
+  assert.deepEqual(edges({ scrollTop: -60, maxScroll: 3000 }), ['closed', 'open']);
+  assert.deepEqual(edges({ scrollTop: 0, maxScroll: 0 }), ['closed', 'closed']);
 });
 
 test('the open phone menu shows the artwork, which continues under the bars', () => {
@@ -189,17 +160,13 @@ test('past the ends of the page Safari shows the root colour, so the body stays 
 test('while a panel shrinks the page, the colour past its ends goes from the page\'s to the ink with it', () => {
   const global = read('../src/styles/global.scss');
   const supports = global.slice(global.indexOf('@supports (background-color: color-mix(in srgb, red 50%, blue)) {'));
-  const block = supports.slice(0, supports.indexOf('\n}'));
-  assert.match(block, /html\[data-scroll-mode='document'\]\[data-page-shrunk\] \{\s*background-color: color-mix\(in srgb, var\(--black\) calc\(var\(--panel-ink, 1\) \* 100%\), var\(--pageUnderGrain\)\);\s*\}/);
-  // Where the dark footer was at the bottom before the tap it was the ink, and stays so.
-  assert.match(block, /html\[data-scroll-mode='document'\]\[data-page-shrunk\]\[data-footer-bottom='dark'\] \{\s*background-color: var\(--black\);\s*\}/);
-  // Not "at the end" (data-edge-end): the shell's page border lengthens the document
-  // by a few pixels, which moved the end off the bar and turned that colour to paper.
-  assert.doesNotMatch(block, /data-edge-end/);
-  // After the open panels' and the dark footer's root rules, at equal or higher specificity.
+  const blend = supports.slice(0, supports.indexOf('\n}'));
+  assert.match(blend, /html\[data-scroll-mode='document'\]\[data-page-shrunk\] \{\s*background-color: color-mix\(in srgb, var\(--black\) calc\(var\(--panel-ink, 1\) \* 100%\), var\(--pageUnderGrain\)\);\s*\}/);
+  assert.ok(blend.includes("html[data-scroll-mode='document'][data-browser-surface='dark'],"), 'blend from the tap through the first shell frame');
+  // The blend follows the shell even if the page shifts during a menu close.
+  assert.doesNotMatch(blend, /data-edge-end|data-footer-bottom/);
   const at = global.indexOf('@supports (background-color: color-mix(');
   assert.ok(at > global.indexOf("html[data-browser-surface='dark'],"));
-  assert.ok(at > global.indexOf("html[data-scroll-mode='document'][data-browser-bottom='dark'] {"));
 });
 
 test('the shared canvas drops a View\'s last frame once nothing draws', () => {
@@ -259,7 +226,7 @@ test('a changing page fades into paper that covers the reach under the bars too'
 test('Safari\'s flat fill past the page and under its bottom bar is the page as seen through its grain', () => {
   const global = read('../src/styles/global.scss');
   assert.match(global, /html\[data-scroll-mode='document'\] \{\s*background-color: var\(--pageUnderGrain\);\s*\}/);
-  // The dark menu and a dark end still take the ink: those rules come later with equal or higher specificity.
+  // The dark overlay takes precedence when open.
   assert.ok(global.indexOf("html[data-scroll-mode='document'] {\n  background-color: var(--pageUnderGrain)") < global.indexOf("html[data-browser-surface='dark'],"));
   const theme = read('../src/utils/theme.js');
   assert.match(theme, /const lightEdge = \(paper\) => \(document\.documentElement\.dataset\.scrollMode === 'document' \? TOKENS\.pageUnderGrain : paper\);/);
@@ -279,57 +246,13 @@ test('the artwork runs on unchanged under the bottom bar, with no fixed layer sh
   // ends in a line where the bar begins, and is cut there besides: none does.
   const app = read('../src/pages/app.module.scss');
   assert.doesNotMatch(app, /\.background::after|&::after/);
-  // The moving footer (its reveal translates it) does not fade to ink itself:
-  // when the page bounces past its end, the artwork under it would meet that ink
-  // in a hard edge. The page's own fade is on the wrapper (next test).
-  const footer = read('../src/components/dom/styles/footer.module.scss');
-  assert.doesNotMatch(footer, /linear-gradient/);
 });
 
-test('a page that ends dark always fades into the ink over its own last stretch, so its end crosses the toolbar without an edge', () => {
-  // Past the end Safari paints the root's flat ink, and during the last stretch of
-  // scrolling the end crosses the area under the toolbar, where Safari shows the
-  // page and the lit artwork through the footer: a dark box rose from the bottom
-  // of the screen on the Desk, Courses, Privacy and Website updates.
+test('a bounce at either edge continues the page colour without exposing a stripe or adding scroll height', () => {
   const global = read('../src/styles/global.scss');
-  const documentMode = global.slice(global.indexOf("html[data-scroll-mode='document'] {\n  overflow-x"));
-  const shared = documentMode.slice(0, documentMode.indexOf('body {'));
-  assert.match(shared, /--dark-end-fade-height: \d+px;/);
-  const gradient = shared.slice(shared.indexOf('--dark-end-fade: linear-gradient('), shared.indexOf(');', shared.indexOf('--dark-end-fade: linear-gradient(')));
-  // From clear to exactly the colour past a dark end (the root's, var(--black)).
-  assert.match(gradient, /linear-gradient\(\s*to bottom,\s*rgba\(var\(--inkRgb\), 0\),/);
-  assert.match(gradient, /,\s*var\(--black\)\s*$/);
-  assert.match(global, /html\[data-scroll-mode='document'\]\[data-browser-bottom='dark'\] \{\s*background-color: var\(--black\);/);
-  // Eased: the shade only ever increases, and gently at both ends.
-  const stops = [...gradient.matchAll(/rgba\(var\(--inkRgb\), ([\d.]+)\)(?: ([\d.]+)%)?/g)].map((match) => Number(match[1]));
-  assert.ok(stops.length >= 5 && stops.every((value, i) => i === 0 || value > stops[i - 1]), `rising stops: ${stops}`);
-  assert.ok(stops[1] < 0.1 && stops.at(-1) > 0.9, `soft at both ends: ${stops}`);
-  // On the wrapper that ends the document, not on the footer inside it, which its
-  // reveal moves up from the end; behind the footer's content, above the artwork.
-  const layoutJsx = read('../src/components/dom/Layout.jsx');
-  assert.match(layoutJsx, /<footer className=\{styles\.footer\}>\s*<Footer \/>\s*<\/footer>/);
-  const layout = read('../src/components/dom/styles/layout.module.scss');
-  const own = layout.slice(layout.indexOf(":global(html[data-scroll-mode='document']) .footer {"));
-  const rule = own.slice(0, own.indexOf('}'));
-  // The wrapper's own background: painted under the footer's content and above
-  // the fixed artwork, at the wrapper's bottom, which is the document's end.
-  assert.match(rule, /background-image: var\(--dark-end-fade\);/);
-  assert.match(rule, /background-repeat: no-repeat;/);
-  assert.match(rule, /background-position: left bottom;/);
-  assert.match(rule, /background-size: 100% var\(--dark-end-fade-height\);/);
-  assert.doesNotMatch(layout, /::after|visibility|transition|position: fixed/);
-  // Document mode only: on computers `main` scrolls and no browser bar is involved.
-  assert.doesNotMatch(layout.replace(/\/\/.*$/gm, '').slice(0, layout.replace(/\/\/.*$/gm, '').indexOf(':global(')), /background-image/);
-});
-
-test('the footer\'s colour before the tap is kept while the page is shrunk', () => {
-  // The shell's border and transform move the footer; the navbar must not re-read it then.
-  const navbar = read('../src/components/dom/navbar/Index.jsx');
-  const update = navbar.slice(navbar.indexOf('const update = () => {'), navbar.indexOf('const edges = () => {'));
-  assert.match(update, /const footerBottom = darkFooter \? 'dark' : 'light';/);
-  assert.match(update, /if \(!\('pageShrunk' in root\.dataset\) && root\.dataset\.footerBottom !== footerBottom\) root\.dataset\.footerBottom = footerBottom;/);
-  // Not tied to the open panels, unlike data-browser-bottom.
-  assert.doesNotMatch(update.slice(update.indexOf('root.dataset.footerBottom')), /overlay/);
+  const shadows = block(global, '&:not([data-page-shrunk]) #main');
+  assert.match(shadows, /box-shadow:\s*0 -100svh 0 0 var\(--pageUnderGrain\),\s*0 100svh 0 0 var\(--pageUnderGrain\);/);
+  assert.doesNotMatch(global, /--dark-end-fade|--end-colour|:has\([^)]*footer/);
 });
 
 test('leaving for another page from an open panel brings the colour past the ends back with the page', () => {
@@ -344,7 +267,6 @@ test('leaving for another page from an open panel brings the colour past the end
   assert.match(grow, /const ios = nativeIOSScroll\(\) && 'pageShrunk' in root\.dataset;/);
   // The card is refitted to the new page at its top before it grows.
   assert.match(grow, /if \(ios\) markPageShrunk\(true\);/);
-  assert.match(grow, /root\.dataset\.footerBottom = 'light';/);
   // From where the shell left them (part way, for a pick made while it opened) to the page's.
   assert.match(grow, /gsap\.fromTo\(\s*root,\s*\{ '--panel-cover': from\('--panel-cover'\), '--panel-ink': from\('--panel-ink'\) \},\s*\{ '--panel-cover': 0, '--panel-ink': 0, duration: HANDOFF\.grow \/ 1000, /);
   const layout = read('../src/components/dom/Layout.jsx');
@@ -383,11 +305,6 @@ test('the page\'s own colour continues 2px past its end, so its last device row 
   // iPhone their last device row showed the dark artwork through it: a one-pixel
   // line between the paper and Safari's flat colour past the end. A box-shadow adds
   // no scroll length, so it covers that row without moving the end.
-  const workspace = read('../src/pages/course/components/workspace/workspace.module.scss');
-  const footer = workspace.slice(workspace.indexOf('.footer {'), workspace.indexOf('\n}', workspace.indexOf('.footer {')));
+  const footer = read('../src/components/dom/styles/footer.module.scss');
   assert.match(footer, /:global\(html\[data-scroll-mode='document'\]\) & \{\s*box-shadow: 0 2px 0 0 var\(--pageUnderGrain\);\s*\}/);
-  // The dark footer's wrapper: its fade's ink continues the same way.
-  const layout = read('../src/components/dom/styles/layout.module.scss');
-  const wrapper = layout.slice(layout.indexOf(":global(html[data-scroll-mode='document']) .footer {"));
-  assert.match(wrapper.slice(0, wrapper.indexOf('}')), /box-shadow: 0 2px 0 0 var\(--black\);/);
 });

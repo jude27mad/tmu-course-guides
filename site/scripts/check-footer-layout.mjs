@@ -1,10 +1,12 @@
-// Production-export regression for footer jumps. Browser lifecycle/viewport
+// Production-export checks for footer content, controls and layout. Lifecycle/viewport
 // events are simulated; this does not claim to operate iOS Control Center.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DARK, TOKENS, rgbOf } from '../src/lib/palette.mjs';
+import { deskCourseIds } from './desk-details.mjs';
 import { createPreview } from '../../tools/preview-server.mjs';
 
 const require = createRequire(import.meta.url);
@@ -31,17 +33,15 @@ async function ready(page, route) {
 }
 
 async function reachFooter(page) {
-  // Start each case at the browser's actual scroll limit. End can use a stale
-  // smooth-scroll limit while the footer's ResizeObserver finishes initializing.
-  // Repeat native input until both layout and the reveal have settled.
+  // Scroll the actual owner after layout and fonts have settled.
   await page.waitForFunction(() => {
     const documentMode = document.documentElement.dataset.scrollMode === 'document';
     const root = documentMode ? document.scrollingElement : document.querySelector('main');
     const scroller = documentMode ? window : root;
-    const footer = document.querySelector('footer > [data-surface="dark"]');
+    const footer = document.querySelector('footer');
     const atEnd = Math.abs(root.scrollHeight - root.clientHeight - root.scrollTop) <= 2;
-    const uncovered = Math.abs(footer.getBoundingClientRect().top - footer.parentElement.getBoundingClientRect().top) <= 2;
-    if (atEnd && uncovered) return true;
+    const bottom = documentMode ? window.innerHeight : root.getBoundingClientRect().bottom;
+    if (atEnd && Math.abs(footer.getBoundingClientRect().bottom - bottom) <= 2) return true;
     scroller.scrollTo({ top: root.scrollHeight, behavior: 'instant' });
     scroller.dispatchEvent(new Event('scroll'));
     return false;
@@ -49,32 +49,65 @@ async function reachFooter(page) {
   await page.waitForTimeout(400);
 }
 
-// Playwright normally makes svh and lvh equal. Model a 440 x 956 phone with
-// a 62px status area and a toolbar that retracts from 98px to 59px. Preserve
-// the export's own layout rules, substituting only the small viewport unit.
+async function checkLayout(page, scheme) {
+  const footer = page.locator('main footer');
+  assert.equal(await footer.count(), 1, 'one footer');
+  const layout = await footer.evaluate(el => {
+    const style = getComputedStyle(el);
+    return {
+      top: el.getBoundingClientRect().top,
+      width: el.scrollWidth,
+      background: style.backgroundColor,
+      border: parseFloat(style.borderTopWidth),
+      transform: style.transform,
+    };
+  });
+  assert.ok(layout.top > 0, 'the collapsed footer leaves preceding content in view');
+  assert.ok(layout.width <= page.viewportSize().width + 1, 'no horizontal overflow');
+  assert.equal(layout.background, `rgb(${rgbOf(scheme === 'dark' ? DARK.page : TOKENS.page)})`, 'footer uses the page colour');
+  assert.ok(layout.border > 0 && layout.border <= 2, 'thin divider');
+  assert.equal(layout.transform, 'none', 'footer stays in normal flow');
+  assert.equal(await page.locator('footer[data-surface], footer [data-surface], footer [data-footer-viewport]').count(), 0);
+  assert.ok(await footer.getByText('GUIDES', { exact: true }).isVisible());
+  assert.ok(await footer.getByRole('button', { name: 'Back to top' }).isVisible());
+  assert.equal(await footer.getByText('Sitemap', { exact: true }).count(), 0);
+  const destinations = await footer.locator('a').evaluateAll(links => links.map(link => link.href));
+  for (const path of ['courses', ...deskCourseIds]) {
+    assert.ok(!destinations.includes(url + path + '/'), `no repeated menu entry for ${path}`);
+  }
+  for (const [name, destination] of [
+    ['TMU Calendar', /^https:\/\/www\.torontomu\.ca\/calendar/],
+    ['D2L Brightspace', /^https:\/\/courses\.torontomu\.ca\//],
+    ['Academic support', /^https:\/\/www\.torontomu\.ca\//],
+    ['Report an error', /^https:\/\/github\.com\//],
+    ['Website updates', url + 'updates/'],
+    ['Privacy', url + 'privacy/'],
+  ]) {
+    const link = footer.getByRole('link', { name });
+    assert.ok(await link.isVisible(), name);
+    const href = await link.evaluate(el => el.href);
+    if (typeof destination === 'string') assert.equal(href, destination, name);
+    else assert.match(href, destination, name);
+  }
+}
+
+// Simulate the change in available height as a phone toolbar retracts.
 async function checkSafariReach(browser, engine) {
   const page = await browser.newPage({
     ...playwright.devices['iPhone 13 Pro Max'],
     screen: { width: 440, height: 956 },
-    viewport: { width: 440, height: 835 },
+    viewport: { width: 440, height: 796 },
     colorScheme: 'dark',
   });
   try {
-    await page.route('**/*.css', async route => {
-      const response = await route.fetch();
-      const body = (await response.text()).replace(/([\d.]+)svh\b/g, (_, n) => `${Number(n) * 796 / 100}px`);
-      await route.fulfill({ response, body });
-    });
     await ready(page, '');
-    const bounds = await page.locator('footer').evaluate(footer => ({
-      top: footer.getBoundingClientRect().top,
-      small: footer.querySelector('[data-footer-viewport]').offsetHeight,
-      title: footer.querySelector('h2').getBoundingClientRect().top,
-      button: footer.querySelector('[aria-label="Back to top"]').getBoundingClientRect().bottom,
-    }));
-    assert.equal(bounds.small, 796, 'the small viewport stays at its expanded-toolbar height');
-    assert.ok(bounds.top + 1 <= -62, `footer divider clears the status area: ${JSON.stringify(bounds)}`);
-    assert.ok(bounds.title >= 0 && bounds.button <= 835, 'the sitemap and back-to-top control remain in view');
+    await checkLayout(page, 'dark');
+    const footer = page.locator('main footer');
+    const height = await footer.evaluate(el => el.offsetHeight);
+    await page.setViewportSize({ width: 440, height: 835 });
+    await reachFooter(page);
+    await checkLayout(page, 'dark');
+    assert.ok(Math.abs((await footer.evaluate(el => el.offsetHeight)) - height) <= 2, 'toolbar height does not size the footer');
     console.log(`PASS ${engine}-iphone-collapsed-toolbar`);
   } finally {
     await page.close();
@@ -87,14 +120,13 @@ async function monitor(page) {
     window.readFooter = () => {
       const documentMode = document.documentElement.dataset.scrollMode === 'document';
       const root = documentMode ? document.scrollingElement : document.querySelector('main');
-      const footer = document.querySelector('footer > [data-surface="dark"]');
+      const footer = document.querySelector('footer');
       const bounds = footer.getBoundingClientRect();
       return {
         scroll: root.scrollTop,
         top: bounds.top,
         height: footer.offsetHeight,
         width: bounds.width,
-        wrapperTop: footer.parentElement.getBoundingClientRect().top,
         max: root.scrollHeight - root.clientHeight,
         viewport: window.innerHeight,
         transform: getComputedStyle(footer).transform,
@@ -117,10 +149,11 @@ async function stable(page, before, label, contentMayGrow = false) {
   });
   const final = frames.at(-1);
   for (const frame of frames) {
-    assert.ok(Math.abs(frame.scroll - before.scroll) <= 2, `${label}: scroll jumped ${frame.scroll - before.scroll}px`);
-    assert.ok(Math.abs(frame.top - before.top) <= 2, `${label}: footer moved ${frame.top - before.top}px`);
-    // An expanded native credit can genuinely need more than one screen. The
-    // regression is an intermediate collapse, not that legitimate content size.
+    // A native disclosure can shorten the page and clamp scroll to its new end.
+    const expected = contentMayGrow ? Math.min(before.scroll, frame.max) : before.scroll;
+    assert.ok(Math.abs(frame.scroll - expected) <= 2, `${label}: scroll jumped ${frame.scroll - expected}px`);
+    assert.ok(Math.abs(frame.top + frame.scroll - before.top - before.scroll) <= 2, `${label}: footer shifted in the document`);
+    assert.equal(frame.transform, 'none', `${label}: no scroll-driven transforms`);
     if (contentMayGrow) assert.ok(frame.height >= Math.min(before.height, final.height) - 2, `${label}: footer temporarily collapsed`);
     else assert.ok(Math.abs(frame.height - before.height) <= 2, `${label}: footer height changed ${frame.height - before.height}px`);
     assert.ok(Math.abs(frame.width - before.width) <= 2, `${label}: footer width changed`);
@@ -137,7 +170,7 @@ try {
       await checkSafariReach(browser, engine);
       const cases = [
         ['desktop', { viewport: { width: 1440, height: 900 } }],
-        ['iphone', { ...playwright.devices['iPhone 13 Pro Max'] }],
+        ['iphone', { ...playwright.devices['iPhone 13 Pro Max'], colorScheme: 'dark' }],
         ['android', { ...playwright.devices['Pixel 7'] }],
         ['iphone-still', { ...playwright.devices['iPhone 13 Pro Max'], reducedMotion: 'reduce' }],
       ];
@@ -154,14 +187,11 @@ try {
             // Use a known week with several CEN100 deadlines. Keep the motion and scroll clocks running.
             if (label === 'webkit-android-desk') await page.clock.install({ time: new Date('2026-12-01T17:00:00Z') });
             await ready(page, route);
-            const moving = options.reducedMotion !== 'reduce';
-            if (moving) {
-              const before = await monitor(page);
-              evidence.push({ label: 'initial', before });
-              assert.ok(before.scroll > 0, 'exercise the end of the page');
-              assert.ok(Math.abs(before.top - before.wrapperTop) <= 2, `footer is fully uncovered at the reachable end: ${JSON.stringify(before)}`);
-              evidence.push(await stable(page, before, 'idle'));
-            }
+            if (options.reducedMotion === 'reduce') assert.equal(await page.locator('html').getAttribute('data-motion'), 'off');
+            await checkLayout(page, options.colorScheme);
+            const initial = await monitor(page);
+            assert.ok(initial.scroll > 0, 'exercise the end of the page');
+            evidence.push(await stable(page, initial, 'idle'));
             if (label === 'webkit-android-desk') {
               // Shorten the content above the footer without resizing the viewport or the footer itself.
               const main = page.locator('main');
@@ -178,6 +208,12 @@ try {
               await page.getByRole('button', { name: 'Show all courses' }).click();
               await reachFooter(page);
             }
+            const about = page.locator('footer summary').filter({ hasText: 'About the project' });
+            for (const open of [true, false]) {
+              await about.press('Enter');
+              assert.equal(await about.evaluate(el => el.parentElement.open), open, 'About uses native keyboard activation');
+            }
+            await reachFooter(page);
             for (const [index, open] of [true, false, true, false].entries()) {
               const before = await monitor(page);
               const summary = page.locator('footer [data-design-credit] summary');
@@ -190,21 +226,19 @@ try {
               else if (options.hasTouch) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
               else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
               await page.waitForFunction(expected => document.querySelector('footer [data-design-credit]').open === expected, open);
-              if (moving) evidence.push(await stable(page, before, `credit-${open}`, true));
-              else {
-                // A natural-height reduced-motion footer is allowed to grow.
-                await page.evaluate(() => cancelAnimationFrame(window.footerFrame));
-                assert.equal(await page.locator('footer > section').evaluate(el => getComputedStyle(el).transform), 'none');
-              }
+              evidence.push(await stable(page, before, `credit-${open}`, true));
             }
-            if (moving) {
+            if (options.reducedMotion !== 'reduce') {
               // Model browser bars changing the reported viewport without
               // changing the stable small viewport or the user's scroll input.
               // Returning from a system overlay also dispatches lifecycle events.
               for (const delta of [80, 0, 80, 0]) {
                 const before = await monitor(page);
                 await page.evaluate(delta => {
-                  window.originalFooterHeight ??= window.innerHeight;
+                  if (!window.originalFooterHeight) {
+                    window.originalFooterHeight = window.innerHeight;
+                    window.originalHeightDescriptor = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+                  }
                   Object.defineProperty(window, 'innerHeight', { configurable: true, value: window.originalFooterHeight + delta });
                   window.dispatchEvent(new Event('blur'));
                   document.dispatchEvent(new Event('visibilitychange'));
@@ -215,16 +249,25 @@ try {
                 }, delta);
                 evidence.push(await stable(page, before, `overlay-${delta}`));
               }
-              await page.evaluate(() => { delete window.innerHeight; });
+              await page.evaluate(() => {
+                // Some browsers expose innerHeight on window itself. Deleting
+                // the override there also removes the native getter on rotation.
+                if (window.originalHeightDescriptor) Object.defineProperty(window, 'innerHeight', window.originalHeightDescriptor);
+                else delete window.innerHeight;
+              });
             }
             await page.screenshot({ path: path.join(report, `${label}.png`) });
             // Rotation/short screens must retain every link and the open credit.
             await page.setViewportSize({ width: 844, height: 390 });
-            await page.locator('footer summary').evaluate(el => { el.parentElement.open = true; });
+            await page.locator('footer details').evaluateAll(items => items.forEach(item => { item.open = true; }));
             await page.waitForTimeout(300);
             await page.locator('footer a[href="https://giats.me"]').scrollIntoViewIfNeeded();
             assert.ok(await page.locator('footer a[href="https://giats.me"]').isVisible());
             assert.equal(await page.locator('main').evaluate(el => el.scrollWidth > el.clientWidth + 1), false, 'no horizontal overflow after rotation');
+            await reachFooter(page);
+            await page.locator('footer').getByRole('button', { name: 'Back to top' }).press('Enter');
+            await page.waitForFunction(() => window.readFooter().scroll <= 2);
+            assert.ok(await page.locator('main').evaluate(el => el === document.activeElement), 'Back to top returns keyboard focus to main');
             assert.deepEqual(errors, [], 'no page errors');
             results.push({ label, pass: true, evidence });
             console.log(`PASS ${label}`);
@@ -232,7 +275,7 @@ try {
             const metrics = await page.evaluate(() => {
               if (window.readFooter) return window.readFooter();
               const root = document.documentElement.dataset.scrollMode === 'document' ? document.scrollingElement : document.querySelector('main');
-              const footer = document.querySelector('footer > [data-surface="dark"]');
+              const footer = document.querySelector('footer');
               return { scroll: root?.scrollTop, max: root?.scrollHeight - root?.clientHeight, transform: footer && getComputedStyle(footer).transform };
             }).catch(() => null);
             results.push({ label, pass: false, error: error.message, evidence, metrics });

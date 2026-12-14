@@ -1,6 +1,7 @@
 import TextOpacity from '@src/components/animationComponents/textOpacity/Index';
 import clsx from 'clsx';
 import styles from '@src/components/dom/styles/companionStatement.module.scss';
+import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
 import useInView from '@src/hooks/useInView';
 import useStill from '@src/hooks/useStill';
 import { memo, useEffect, useRef, useState } from 'react';
@@ -12,20 +13,26 @@ import dynamic from 'next/dynamic';
 // The game's canvas (and R3F with it) loads only when the statement comes near, never in the first bundle.
 const FruitNinja = dynamic(() => import('@src/components/dom/prefooter/Index'), { ssr: false });
 
-// One existing sentence, word for word (the site README's disclaimer).
-const QUOTE = 'This is an unofficial student-built companion, not a replacement for D2L or announcements from the teaching team.';
+const QUOTE = 'You found the study break. Swipe through the stickers before they fall. How long can you keep a streak?';
 
-function CompanionStatement() {
+function CompanionStatement({ onClose }) {
   const [isLoading, covered] = useStore(useShallow((state) => [state.isLoading, state.isMenuOpen || state.isSearchOpen || state.isTransitioning]));
 
   const rootRef = useRef();
   const stageRef = useRef();
+  const closeRef = useRef();
   const near = useInView(rootRef, { rootMargin: '100% 0px' });
   const visible = useInView(stageRef);
   const still = useStill();
   const [mounted, setMounted] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  // This section is inserted just above the wordmark, after the page has loaded.
+  useIsomorphicLayoutEffect(() => {
+    rootRef.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+    closeRef.current.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     if (near && !still) setMounted(true);
@@ -47,12 +54,22 @@ function CompanionStatement() {
   const active = visible && !still && !hidden && !covered && !dialogOpen && !isLoading;
 
   return (
-    <section ref={rootRef} className={clsx(styles.root, 'layout-block-inner', still && styles.still)} data-companion-statement>
+    <section id="study-break" ref={rootRef} aria-label="Study break" className={clsx(styles.root, 'layout-block-inner', still && styles.still)} data-companion-statement>
       <div ref={stageRef} className={styles.stage}>
-        <blockquote className={clsx(styles.text, 'h3')}>
-          {/* plain until the page is in (and without JS); then the original scroll fly-in */}
-          {isLoading ? <span>{QUOTE}</span> : <TextOpacity trigger={rootRef.current}>{QUOTE}</TextOpacity>}
-        </blockquote>
+        <div className={clsx(styles.text, 'h3')}>
+          <TextOpacity>{QUOTE}</TextOpacity>
+        </div>
+        <button
+          type="button"
+          ref={closeRef}
+          className={styles.close}
+          onClick={onClose}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !covered) onClose();
+          }}
+        >
+          Close game
+        </button>
         {mounted &&
           createPortal(
             <div className={styles.canvas} aria-hidden="true" data-companion-game data-active={active}>

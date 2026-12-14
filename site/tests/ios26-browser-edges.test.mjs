@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+
 const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
 
 test('Safari transparency is not replaced by opaque fixed edge colour samples', () => {
@@ -17,24 +18,22 @@ test('Safari transparency is not replaced by opaque fixed edge colour samples', 
   assert.match(css, /bottom:\s*-2px/);
 });
 
-test('Safari browser surface state remains compatible with menus and the dark footer', () => {
-  const theme = read('../src/utils/theme.js');
+test('only document scrolling tracks the artwork under the Safari bars', () => {
   const navbar = read('../src/components/dom/navbar/Index.jsx');
-  assert.match(theme, /setBrowserSurfaces/);
-  assert.match(navbar, /data-surface=[^\n]*dark/);
-  assert.match(navbar, /setBrowserSurfaces/);
-  assert.doesNotMatch(navbar, /setBrowserSurface\(overlay \|\| darkFooter/);
+  const start = navbar.indexOf('if (!nativeIOSScroll()) return undefined;');
+  const effect = navbar.slice(start, navbar.indexOf('observer.disconnect();', start));
+  assert.match(effect, /data-surface=[^\n]*dark/);
+  assert.match(effect, /window\.addEventListener\('scroll', edges, \{ passive: true \}\)/);
+  assert.match(navbar, /window\.removeEventListener\('scroll', edges\)/);
+  assert.doesNotMatch(effect, /setBrowserSurface|footer/);
+  assert.ok(effect.includes("if ('pageShrunk' in document.documentElement.dataset) return;"));
+  assert.ok(effect.includes("attributeFilter: ['data-page-shrunk']"), 'recheck caps after the shell releases the page');
 });
 
-test('all active Desk and directory scroll animations follow the real scroll root', () => {
-  for (const pathname of [
-    // The Desk's first screen has no scroll animation (its old "Scroll Down" strip is gone), and neither has its
-    // old floating metadata block. The Courses page has none either: its stacked cards gave way to the sphere.
-    '../src/components/animationComponents/textOpacity/Index.jsx',
-    '../src/components/dom/Footer.jsx',
-  ]) {
-    const source = read(pathname);
-    assert.ok(source.includes('scrollRoot()'), `Missing actual scrolling owner in ${pathname}`);
-    assert.doesNotMatch(source, /scroller:\s*document\??\.querySelector\(['"]main['"]\)/);
-  }
+test('the text animation follows the real scroll root and the footer stays in document flow', () => {
+  const text = read('../src/components/animationComponents/textOpacity/Index.jsx');
+  assert.ok(text.includes('scrollRoot()'));
+  assert.doesNotMatch(text, /scroller:\s*document\??\.querySelector\(['"]main['"]\)/);
+  const footer = read('../src/components/dom/Footer.jsx');
+  assert.doesNotMatch(footer, /ScrollTrigger\.create|yPercent|scrollRoot\(/);
 });
