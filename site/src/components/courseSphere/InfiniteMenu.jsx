@@ -1,17 +1,18 @@
 /* eslint-disable */
 /*
- * React Bits' Infinite Menu, unchanged. Source: src/content/Components/InfiniteMenu/InfiniteMenu.jsx in
+ * Adapted from React Bits' Infinite Menu. Source: src/content/Components/InfiniteMenu/InfiniteMenu.jsx in
  * https://github.com/DavidHDev/react-bits at revision c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3 (main when it was
- * fetched, 2026-12-09). Everything after this comment block is the upstream file byte for byte (SHA-256
- * 241eca2d0325ed7fdb03253d85ab61cf8f8b8b076d8f62141d1893d1b7ac1c28).
+ * fetched, 2026-12-09). Original source SHA-256
+ * 241eca2d0325ed7fdb03253d85ab61cf8f8b8b076d8f62141d1893d1b7ac1c28.
  * Copyright (c) 2026 David Haz. MIT + Commons Clause; see public/licenses/React-Bits-InfiniteMenu.txt.
- * Do not edit it: the site's needs are met outside it (pages/components/courses/CourseSphere.jsx). Its stylesheet,
+ * Local changes: wide-stage projection, matching picking and drag distances, and a flat atlas index. The stylesheet,
  * InfiniteMenu.css, is global CSS imported by pages/_app.page.jsx, the one place the pages router allows it, and
  * next.config.js turns the stylesheet import below into an empty module.
  */
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { sphereView, viewCenter } from './sphereView.mjs';
 
 import './InfiniteMenu.css';
 
@@ -26,9 +27,10 @@ uniform float uTileRadius;
 uniform vec4 uSpin;
 uniform float uStretch;
 uniform float uShift;
+uniform vec2 uView;
 out vec2 vUv;
 out float vFront;
-out float vItem;
+flat out float vItem;
 
 vec3 rotate(vec4 q, vec3 v) {
   vec3 t = 2.0 * cross(q.xyz, v);
@@ -37,6 +39,11 @@ vec3 rotate(vec4 q, vec3 v) {
 
 void main() {
   vec3 center = normalize(rotate(uOrientation, aTile.xyz));
+  // Show a wider arc of the sphere without stretching the sleeve artwork.
+  if (uView.x > 1.0 && length(center.xz) > 0.00001) {
+    float yaw = atan(center.x, center.z) / uView.y;
+    center.xz = length(center.xz) * vec2(sin(yaw), cos(yaw));
+  }
   vec3 reference = abs(center.y) > 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   vec3 tangent = normalize(cross(reference, center));
   vec3 bitangent = cross(center, tangent);
@@ -51,9 +58,13 @@ void main() {
   }
   vec3 world = normalize(center * uRadius + offset) * uRadius * (1.0 + 0.003 * center.z);
   gl_Position = uProjection * vec4(world.xy, world.z - uCamera, 1.0);
+  // Translate every vertex in a sleeve by the same screen distance.
+  float shiftX = (uView.x - 1.0) * center.x * uRadius / (uCamera - center.z * uRadius);
+  gl_Position.x += uProjection[0][0] * shiftX * gl_Position.w;
   gl_Position.y += uShift * gl_Position.w;
   vUv = aCorner;
   vFront = center.z;
+  if (uView.x > 1.0) vFront *= smoothstep(0.32, 0.58, center.z);
   vItem = aTile.w;
 }`;
 
@@ -70,7 +81,7 @@ uniform vec3 uPlaceholder;
 uniform vec3 uTone;
 in vec2 vUv;
 in float vFront;
-in float vItem;
+flat in float vItem;
 out vec4 outColor;
 
 void main() {
@@ -239,6 +250,7 @@ const InfiniteMenu = ({
       'uSpin',
       'uStretch',
       'uShift',
+      'uView',
       'uAtlas',
       'uCells',
       'uInset',
@@ -429,7 +441,7 @@ const InfiniteMenu = ({
       const s = settingsRef.current;
       const aspect = state.width / state.height;
       const span = Math.tan(FOV / 2) * Math.min(1, aspect);
-      return RADIUS + tileRadius() / (0.46 * s.zoom * span);
+      return RADIUS + tileRadius() / (0.46 * s.zoom * state.view.zoom * span);
     };
 
     const measure = () => {
@@ -501,8 +513,8 @@ const InfiniteMenu = ({
       let best = -1;
       let bestDistance = Infinity;
       for (let i = 0; i < state.tiles.length; i++) {
-        const c = rotate(state.orientation, state.tiles[i]);
-        if (c[2] < 0.2) continue;
+        const c = viewCenter(rotate(state.orientation, state.tiles[i]), state.view);
+        if (c[2] < (state.view.spread > 1 ? 0.4 : 0.2)) continue;
         const depth = state.camera - c[2] * RADIUS;
         const sx = (c[0] * RADIUS) / (depth * span);
         const sy = (c[1] * RADIUS) / (depth * span);
@@ -674,6 +686,7 @@ const InfiniteMenu = ({
       gl.uniform4f(uniforms.uSpin, state.axis[0], state.axis[1], state.axis[2], reduce ? 0 : state.speed);
       gl.uniform1f(uniforms.uStretch, s.stretch);
       gl.uniform1f(uniforms.uShift, state.shift);
+      gl.uniform2f(uniforms.uView, state.view.spread, state.view.arc);
       gl.uniform1f(uniforms.uCells, atlas.cells);
       gl.uniform1f(uniforms.uInset, 2 / atlas.cell);
       gl.uniform1f(uniforms.uRoundness, s.roundness);
@@ -721,7 +734,7 @@ const InfiniteMenu = ({
       const dy = event.clientY - drag.y;
       drag.x = event.clientX;
       drag.y = event.clientY;
-      drag.dx += dx;
+      drag.dx += dx * state.view.arc / state.view.spread;
       drag.dy += dy;
       drag.moved += Math.hypot(dx, dy);
       wake();
@@ -770,6 +783,7 @@ const InfiniteMenu = ({
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       state.width = Math.max(1, root.clientWidth);
       state.height = Math.max(1, root.clientHeight);
+      state.view = sphereView(state.width, state.height);
       canvas.width = Math.round(state.width * dpr);
       canvas.height = Math.round(state.height * dpr);
       render();

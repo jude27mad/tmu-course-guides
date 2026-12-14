@@ -78,8 +78,8 @@
   // button at the stage's foot. Resting this far back the facing card is ringed by other cards whichever way the
   // sphere is turned, so all three would lie on courses they do not belong to, and the button would take those
   // cards' taps. There they go where the menu has them on a narrow stage: the code and the line in the stage's lower
-  // left corner and the button in its lower right. On a wide stage those corners are clear of the sphere. On a
-  // square one a card can reach them, so the code and the line stand on the stage's own ink, feathered at its edge
+  // left corner and the button in its lower right. On a wide stage the sphere now reaches towards both corners,
+  // so the code and the line stand on the stage's own ink, feathered at its edge
   // (unseen where the stage is bare), as the count does on its pill; the line is muted by its colour there, not by
   // the menu's opacity, which would let the card under it show through. The sizes are the narrow stage's, measured
   // on the stage's width (--layout-width), so Safari 15 has them too.

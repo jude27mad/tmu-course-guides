@@ -18,14 +18,13 @@ import { useRouter } from 'next/router';
 import useStill from '@src/hooks/useStill';
 import useWebGL from '@src/hooks/useWebGL';
 
-// The Courses stage: React Bits' Infinite Menu, unchanged (components/courseSphere/InfiniteMenu.jsx), in a dark
+// The Courses stage: React Bits' Infinite Menu with a wider view on large screens, in a dark
 // rounded stage in either theme. Its sphere holds one card for every course of the degree (the menu is given as many
 // tiles as there are courses, so no card repeats): a course with a guide is its record sleeve (sleeves.mjs), printed
 // with its code, its name and its next deadline, and a course still to come is a numbered test pressing. The guides
 // sit together on the tiles at the front, round the one that faces as the page opens, and the courses to come run on
 // from them in number order, each beside the one before it (sphereItems.mjs). The menu shows the facing course's
 // code and line itself, a tap on any card turns the sphere to it, and a guide's button (or Enter) opens it.
-// Everything the site needs is done here, around the menu.
 
 // How long the cards wait for their typefaces (asked for as the stage mounts, and preloaded by the page) before they
 // are printed in the stand-in face.
