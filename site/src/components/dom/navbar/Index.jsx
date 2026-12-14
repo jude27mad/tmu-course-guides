@@ -1,6 +1,6 @@
-import { nativeIOSScroll, scrollRoot, scrollTop } from '@src/utils/scrollRoot';
+import { nativeIOSScroll, scrollTop } from '@src/utils/scrollRoot';
 import { buildShellTimeline } from '@src/components/dom/navbar/panelShell';
-import { setBrowserSurfaces, setEdgeBleed } from '@src/utils/theme';
+import { setBrowserSurface, setEdgeBleed } from '@src/utils/theme';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import MenuButton from '@src/components/dom/navbar/components/MenuButton';
@@ -18,10 +18,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@src/store';
 
 const Time = dynamic(() => import('@src/components/dom/Time'), { ssr: false, loading: () => <span aria-hidden="true">--:--</span> });
-
-// Safari 26's bottom bar covers about 56px of an iPhone's screen when collapsed
-// and 98px when expanded; the footer counts as under it from about half of that.
-const FOOTER_UNDER_BAR = 40;
 
 function Navbar() {
   const isMobile = useIsMobile();
@@ -111,99 +107,58 @@ function Navbar() {
     }
   }, [router.pathname, scrollToPosition]);
 
-  // The footer is an actual dark full-bleed surface. The previous browser-edge
-  // fix considered only Menu/Search, leaving an off-white Safari bar at the
-  // bottom of every course when the footer scrolled into view.
+  // Menu and Search cover both edges. Restore the page before the shell
+  // reverses so even a quick close reveals the correct colour under the bars.
   useEffect(() => {
-    let frame = 0;
-    const main = document.querySelector('main');
-    const scroller = scrollRoot();
-    if (!main || !scroller) return undefined;
-    let panels = [];
-    let footer;
-    let edgeFooterRect;
+    setBrowserSurface(isOpen ? 'dark' : 'light');
+  }, [isOpen]);
 
-    const update = () => {
-      frame = 0;
-      const current = useStore.getState();
-      const overlay = current.isMenuOpen || current.isSearchOpen;
-      // In document mode the scroll event already measured the footer.
-      // Reading it again after SVG updates can force another layout.
-      const footerRect = nativeIOSScroll() ? edgeFooterRect : footer?.getBoundingClientRect();
-      const scrollerRect = footerRect && (nativeIOSScroll() ? { bottom: window.innerHeight } : main.getBoundingClientRect());
-      // Sample what reaches the BOTTOM of the real scroll viewport, rather
-      // than the route or menu state. This works across all course pages.
-      // On iPhone and iPad the footer ends the document, and Safari stops the
-      // document's end above its bottom bar, inside the viewport: the bottom is
-      // dark as soon as the footer fills most of the area under that bar.
-      const darkFooter = nativeIOSScroll()
-        ? !!footerRect && footerRect.top < scrollerRect.bottom - FOOTER_UNDER_BAR
-        : !!footerRect && footerRect.top < scrollerRect.bottom - 1 && footerRect.bottom >= scrollerRect.bottom - 1;
-      setBrowserSurfaces(overlay ? 'dark' : 'light', overlay || darkFooter ? 'dark' : 'light');
-      // The colour Safari shows past the page's ends before a panel opens: the
-      // footer's ink or the paper. A panel shell mixes from it (global.scss). Its
-      // transform moves the footer, so it is kept from before the tap
-      // until the page is restored.
-      const root = document.documentElement;
-      const footerBottom = darkFooter ? 'dark' : 'light';
-      if (!('pageShrunk' in root.dataset) && root.dataset.footerBottom !== footerBottom) root.dataset.footerBottom = footerBottom;
-    };
-    // Pages that end in the dark footer continue it below their end; course
-    // pages end light. The top of every page is light, but a dark panel can
-    // start close to it (the sphere's window on /courses/). Also run straight from the
-    // scroll event, so a route change's reset to the top paints with its paper.
-    // Only the document scroll mode (iPhone, iPad) reaches under browser bars.
+  // Only the document scroll mode (iPhone and iPad) reaches under browser bars.
+  // Check the paper caps in the scroll event so route resets paint correctly.
+  useEffect(() => {
+    if (!nativeIOSScroll()) return undefined;
+    const main = document.querySelector('main');
+    if (!main) return undefined;
+    let panels = [];
     const edges = () => {
-      if (!nativeIOSScroll()) return;
+      // The shell hides the caps, and transformed panel bounds are unreliable.
+      if ('pageShrunk' in document.documentElement.dataset) return;
       const scrolled = window.scrollY;
       const viewport = window.innerHeight;
       const scrollable = document.scrollingElement.scrollHeight - viewport;
       let darkFromStart = Infinity;
       let darkFromEnd = Infinity;
-      edgeFooterRect = undefined;
       panels.forEach((panel) => {
         const rect = panel.getBoundingClientRect();
-        if (panel === footer) edgeFooterRect = rect;
         if (!rect.height) return;
         darkFromStart = Math.min(darkFromStart, scrolled + rect.top);
         darkFromEnd = Math.min(darkFromEnd, scrollable - scrolled + viewport - rect.bottom);
       });
-      setEdgeBleed({ scrollTop: scrolled, maxScroll: scrollable, endsDark: !!footer, darkFromStart, darkFromEnd });
+      setEdgeBleed({ scrollTop: scrolled, maxScroll: scrollable, darkFromStart, darkFromEnd });
     };
-    const schedule = () => {
-      edges();
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    scroller.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('scroll', edges, { passive: true });
+    window.addEventListener('resize', edges, { passive: true });
     // Course content can expand after hydration and its route transition.
-    // Recheck when layout geometry changes even without a scroll event.
-    const resizeObserver = new ResizeObserver(schedule);
+    const resizeObserver = new ResizeObserver(edges);
     resizeObserver.observe(main);
     if (main.firstElementChild) resizeObserver.observe(main.firstElementChild);
-    // Route transitions can replace the footer. Rediscover the surfaces on
-    // structural changes, keeping all selector queries out of the scroll path.
+    // Keep selectors off the scroll path when a route replaces the panels.
     const refreshPanels = () => {
       panels = Array.from(main.querySelectorAll('[data-surface="dark"]'));
-      const nextFooter = main.querySelector('footer [data-surface="dark"]');
-      if (footer !== nextFooter) {
-        if (footer) resizeObserver.unobserve(footer);
-        footer = nextFooter;
-        if (footer) resizeObserver.observe(footer);
-      }
-      schedule();
+      edges();
     };
     const observer = new MutationObserver(refreshPanels);
     observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-surface'] });
+    // A close or route hand-off can restore the page without a scroll event.
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-page-shrunk'] });
     refreshPanels();
     return () => {
-      if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
       resizeObserver.disconnect();
-      scroller.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', edges);
+      window.removeEventListener('resize', edges);
     };
-  }, [isOpen, isLoading, router.asPath]);
+  }, [isLoading, router.asPath]);
 
   // The shrunk page's edge and how far it dims follow the scheme, so a device switching scheme rebuilds the shell.
   const dark = useMediaQuery(DARK_QUERY);
@@ -245,11 +200,6 @@ function Navbar() {
     } else if (isOpen) {
       tl.play();
     } else {
-      // The clip and colour blend still cover the page during this reverse.
-      // Restore the surface underneath now, so a slow frame cannot expose
-      // the panel colour for one more paint when the clip is removed.
-      const root = document.documentElement;
-      if (nativeIOSScroll() && 'pageShrunk' in root.dataset) setBrowserSurfaces('light', root.dataset.footerBottom || 'light');
       tl.reverse();
     }
 

@@ -1,7 +1,7 @@
 // CI browser check: the website still works where WebGL does not. Run after the production export.
 //
 // three.js throws "Error creating WebGL context." when a browser has WebGL turned off, and the site's 3D layer
-// (background, pointer fluid, course badges, pre-footer game) is built on it. Each canvas is therefore mounted
+// (background, pointer fluid, course badges, optional game) is built on it. Each canvas is therefore mounted
 // only where WebGL works, inside an error boundary (src/components/canvas/WebGLGate.jsx); this check proves the
 // pages load, read and navigate without it, and that a browser with WebGL still gets the whole 3D layer.
 //
@@ -93,8 +93,8 @@ const COURSE_ROUTES = ['/cen100/', '/mth140/', '/mth141/', '/chy102/', '/pcs211/
 const ROUTES = ['/', '/courses/', ...COURSE_ROUTES, '/privacy/', '/updates/', '/404.html'];
 // the Courses page's list of guides links every course route
 const GUIDE_LINKS = COURSE_ROUTES.map((route) => `${basePath}${route}`).sort();
-// the routes that end in the pre-footer, whose own canvas (the stickers) mounts only when the end of the page is near
-const PREFOOTER_ROUTES = ['/', '/courses/', '/privacy/', '/updates/'];
+// Only these routes offer the opt-in game.
+const GAME_ROUTES = ['/', '/courses/', '/privacy/', '/updates/'];
 
 // The page is ready, or Next.js has replaced it with its error screen (reported by the caller, not timed out on).
 const ready = (page) =>
@@ -226,24 +226,29 @@ async function inspect(page, route, scenario, tracker, motion) {
     assert.ok(tracker.consoleErrors.length > 0 && tracker.consoleErrors.every((text) => /webgl/i.test(text)), `${label}: only the expected WebGL errors are logged: ${tracker.consoleErrors.join(' | ')}`);
   }
 
-  // The pre-footer game's canvas mounts only near the end of the page: go there and look again.
-  // (it counts as near only while really on screen: the scroller clips it, so scrolling past it is not enough)
-  await page.evaluate(() => {
-    const statement = document.querySelector('[data-companion-statement]');
-    if (statement) statement.scrollIntoView({ block: 'center' });
-    else document.querySelector('main').scrollTop = document.querySelector('main').scrollHeight;
-  });
-  if (scenario.webgl && !reduced && PREFOOTER_ROUTES.includes(where)) {
-    await page.waitForFunction(() => document.querySelectorAll('canvas[data-engine]').length >= 4, null, { timeout: 15000 }).catch(() => {});
+  // Even reaching the bottom must not mount the scene until the reader opts in.
+  const footer = page.locator('footer');
+  await footer.evaluate(node => node.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  const scene = page.locator('[data-companion-statement], [data-companion-game]');
+  const toggle = footer.locator('[data-game-toggle]');
+  const canPlay = scenario.webgl && !reduced && GAME_ROUTES.includes(where);
+  assert.equal(await scene.count(), 0, `${label}: no game loaded on scroll`);
+  if (canPlay) {
+    await toggle.click();
+    await page.locator('[data-companion-statement]').waitFor();
+    await page.locator('[data-companion-game] canvas').waitFor({ timeout: 15000 });
   } else {
     await page.waitForTimeout(2000);
+    assert.equal(await toggle.count(), 0, `${label}: no inactive game control`);
+    assert.equal(await scene.count(), 0, `${label}: no game stage or canvas reserved`);
+    if (GAME_ROUTES.includes(where)) assert.match(await footer.innerText(), /GUIDES/i, `${label}: the wordmark stays visible`);
   }
   const end = await pageState(page);
   assert.ok(!ERROR_SCREEN.test(end.text), `${label}: Next.js application error screen at the end of the page`);
   assert.deepEqual(tracker.pageErrors, [], `${label}: uncaught errors at the end of the page`);
   if (!scenario.expectConsoleErrors) assert.deepEqual(tracker.consoleErrors, [], `${label}: console errors at the end of the page`);
   if (scenario.webgl) {
-    if (!reduced && PREFOOTER_ROUTES.includes(where)) assert.ok(end.threeCanvases >= 4, `${label}: the pre-footer game's canvas joins the others (${end.threeCanvases})`);
+    if (canPlay) assert.ok(end.threeCanvases >= 4, `${label}: the optional game's canvas joins the others (${end.threeCanvases})`);
   } else {
     assert.equal(end.threeCanvases, 0, `${label}: no three.js canvas at the end of the page either`);
     assert.ok(allCards(end), `${label}: every course badge still shows its HTML card at the end of the page`);

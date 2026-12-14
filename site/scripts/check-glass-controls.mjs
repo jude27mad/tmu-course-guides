@@ -276,7 +276,7 @@ try {
     }, { viewport: { width, height: width > 500 ? 1024 : 844 } });
   }
 
-  await check('Toronto clock and native credits on full and compact footers', async (page) => {
+  await check('Toronto clock and native credits in the shared footer', async (page) => {
     await page.clock.setFixedTime(new Date('2026-10-23T16:00:00Z'));
     for (const route of ['cen100/', 'courses/']) {
       await page.goto(url + route);

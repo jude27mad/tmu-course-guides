@@ -39,7 +39,7 @@ function withDocument({ ios, edges }, run) {
   const saved = { document: globalThis.document, window: globalThis.window, getComputedStyle: globalThis.getComputedStyle };
   const properties = { ...edges };
   const root = {
-    dataset: ios ? { scrollMode: 'document', pageShrunk: '', footerBottom: 'dark' } : { scrollMode: 'contained' },
+    dataset: ios ? { scrollMode: 'document', pageShrunk: '' } : { scrollMode: 'contained' },
     style: { setProperty: (name, value) => { properties[name] = value; }, removeProperty: (name) => { delete properties[name]; }, getPropertyValue: (name) => properties[name] ?? '' },
   };
   // The shell left the page as a card: shifted 40vw left of a 390px screen, scaled 0.9, with rounded corners.
@@ -105,15 +105,14 @@ test("on iPhone and iPad the card is refitted to the new page and Safari's edges
     assert.equal(properties['--page-clip-top'], '0px');
     assert.equal(properties['--page-clip-bottom'], `${2400 - 844}px`);
     assert.equal(main.style.transformOrigin, '50% 422px');
-    // The new page opens at its light top, and Safari's colour past its ends and the
-    // card's reach under the bars start from the panel's and return to the page's.
-    assert.equal(root.dataset.footerBottom, 'light');
+    // Both the colour and the reach under the bars return with the card.
     assert.equal(root['--panel-cover'], 1);
     assert.equal(root['--panel-ink'], 1);
     assert.ok(edges.paused(), 'Layout starts it on the next tick, with the animations');
     assert.equal(edges.duration(), HANDOFF.grow / 1000);
     edges.progress(0.5);
     assert.ok(root['--panel-cover'] > 0 && root['--panel-cover'] < 1);
+    assert.equal(root['--panel-ink'], root['--panel-cover']);
     edges.progress(1);
     assert.equal(root['--panel-cover'], 0);
     assert.equal(root['--panel-ink'], 0);

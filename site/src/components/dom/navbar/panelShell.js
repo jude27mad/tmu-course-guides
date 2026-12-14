@@ -221,7 +221,6 @@ export function growPageBack({ main, layout, header, scene }) {
 
   let edges = null;
   if (ios) {
-    root.dataset.footerBottom = 'light';
     // From where the shell left them (part way, for a pick made while it opened).
     const from = (name) => {
       const value = parseFloat(root.style.getPropertyValue(name));

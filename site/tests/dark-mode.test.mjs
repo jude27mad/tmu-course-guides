@@ -134,7 +134,7 @@ test("text meets WCAG AA over the ink and, where it sits over the artwork, over 
     ['done', DARK.done],
   ];
   for (const [name, color] of onInk) assert.ok(contrast(color, DARK.page) >= 4.5, `${name} on the ink: ${contrast(color, DARK.page).toFixed(2)}`);
-  // Menu, Search, the footer and the Courses window are text over the moving artwork. The still ink's muted grey
+  // Menu, Search and the Courses window are text over the moving artwork. The still ink's muted grey
   // is for the still ink only; over the artwork the lighter one is used.
   for (const [name, color] of [
     ['text', DARK.text],
@@ -256,7 +256,6 @@ test('the dark-only tokens are used in dark mode only, so light mode draws exact
     'components/deskSheet/cardSwap.module.scss',
     'components/animationComponents/buttonLink/buttonLink.module.scss',
     'components/dom/styles/footer.module.scss',
-    'components/dom/styles/layout.module.scss',
     'components/dom/styles/navigationFeedback.module.scss',
     'components/courseBadge/badge.module.scss',
     'pages/components/about/styles/about.module.scss',
@@ -335,7 +334,7 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   // The hanging pass now appears only in the guides.
   assert.match(await read('../src/pages/course/components/workspace/workspace.module.scss'), /inset 0 0 0 1px var\(--windowEdge\),\s*0 0 0 300vw var\(--white\);/);
   assert.doesNotMatch(await read('../src/pages/components/about/Index.jsx'), /<CourseBadge/);
-  assert.match(await read('../src/components/dom/styles/layout.module.scss'), /&::before \{[^}]*height: 1px;\s*background: var\(--windowEdge\);/);
+  assert.match(await read('../src/components/dom/styles/footer.module.scss'), /border-top: 1px solid var\(--border\);/);
   // The page is opaque again: no see-through special cases are left.
   assert.doesNotMatch(global, /html:not\(\[data-scroll-mode='document'\]\) body \{\s*background-color: var\(--black\);/);
   assert.doesNotMatch(await read('../src/pages/course/components/workspace/workspace.module.scss'), /--dark-end-fade/);

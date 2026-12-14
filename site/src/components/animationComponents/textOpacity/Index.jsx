@@ -6,7 +6,7 @@ import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect'
 import { useRef } from 'react';
 import useStill from '@src/hooks/useStill';
 
-function TextOpacity({ children, trigger }) {
+function TextOpacity({ children }) {
   const containerRef = useRef();
   const still = useStill();
 
@@ -34,10 +34,11 @@ function TextOpacity({ children, trigger }) {
         scroller: scrollRoot(),
       },
     });
-    // Show the words early, but let their 3D movement continue while the
-    // statement is centred beside the game, across the existing short stage.
+    // A direct tap lands at the top of the stage. Settle the letter spacing
+    // before that point, retaining a little depth as the user scrolls on.
     timeline.to(words, { opacity: 1, duration: 0.25, ease: 'expo.out', stagger: 0.006 }, 0);
-    timeline.to(words, { rotationX: 0, rotationY: 0, xPercent: 0, yPercent: 0, z: 0, duration: 1, ease: 'none', stagger: 0.006 }, 0);
+    timeline.to(words, { rotationX: 0, rotationY: 0, xPercent: 0, yPercent: 0, duration: 0.6, ease: 'power2.out', stagger: 0.006 }, 0);
+    timeline.to(words, { z: 0, duration: 1, ease: 'power1.out', stagger: 0.006 }, 0);
     return { split: splitted, reveal: timeline.scrollTrigger };
   };
 
@@ -47,7 +48,7 @@ function TextOpacity({ children, trigger }) {
     const element = containerRef.current;
     let animation;
     const ctx = gsap.context(() => {
-      animation = createTextOpacityAnimation(element, trigger);
+      animation = createTextOpacityAnimation(element, element.closest('[data-companion-statement]'));
     }, element);
 
     // Saved deadlines and fonts can move the closing statement after its
@@ -63,7 +64,7 @@ function TextOpacity({ children, trigger }) {
       ctx.revert();
       animation.split.revert();
     };
-  }, [trigger, still]);
+  }, [still]);
 
   return (
     <div ref={containerRef} className={styles.title}>

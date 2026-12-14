@@ -144,7 +144,7 @@
 }
 
 :global(html[data-scroll-mode='document']) {
-  // The dark panels (the footer, the Courses window, the Desk's windows) show the
+  // The dark panels (the Courses window, the Desk's windows) show the
   // fixed artwork, which reaches under Safari's bars. Wherever it is not painted
   // (no WebGL, or before its first frame), a panel shows this instead: the ink,
   // so it is never paper inside a dark panel. Only those panels show it. It is
@@ -207,9 +207,7 @@
     height: calc(var(--app-viewport-height) + var(--edge-bleed-top) + var(--edge-bleed-bottom));
     // Safari shows this reach under its bottom bar, so nothing fixed may shade
     // the artwork at the layout viewport's bottom edge: it would end in a line
-    // where the bar begins (#67's fade to ink did). A page that ends dark fades
-    // into the ink over its own last stretch instead (the footer's wrapper,
-    // layout.module.scss).
+    // where the bar begins.
   }
 }
 

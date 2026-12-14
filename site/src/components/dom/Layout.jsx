@@ -4,12 +4,9 @@ import { Transition as ReactTransition, SwitchTransition } from 'react-transitio
 import { courseIdFromPath, pathKey, wantsSRGB } from '@src/utils/routes';
 
 import Footer from '@src/components/dom/Footer';
-import CompactFooter from '@src/pages/course/components/workspace/CompactFooter';
-import CompanionStatement from '@src/components/dom/CompanionStatement';
 import gsap from 'gsap';
 import { isMobileNow } from '@src/hooks/useIsMobile';
 import { scrollToHash } from '@src/utils/scrollToHash';
-import styles from '@src/components/dom/styles/layout.module.scss';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@src/store';
 import { pageEdgeColor } from '@src/lib/palette.mjs';
@@ -580,16 +577,7 @@ function Layout({ children, layoutRef, mainRef, router }) {
         </ReactTransition>
       </SwitchTransition>
 
-      {courseIdFromPath(footerPath) ? (
-        <CompactFooter courseId={courseIdFromPath(footerPath)} />
-      ) : (
-        <>
-          <CompanionStatement />
-          <footer className={styles.footer}>
-            <Footer />
-          </footer>
-        </>
-      )}
+      <Footer key={pathKey(footerPath)} path={pathKey(footerPath)} />
     </>
   );
 }

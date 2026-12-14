@@ -71,12 +71,10 @@ test('the guards leave the corners open to taps', () => {
   assert.doesNotMatch(css, /\.safari-toolbar-blend\s*\{[^}]*pointer-events:\s*none/);
 });
 
-test('the dark footer at the bottom edge gives Safari an ink fallback under the toolbar', () => {
+test('the Safari fallback matches the page at either edge until an overlay opens', () => {
   const css = read('../src/styles/global.scss');
-  // The root alone: in document mode the body stays clear (under-safari-bars.test.mjs).
-  assert.match(css, /html\[data-scroll-mode='document'\]\[data-browser-bottom='dark'\] \{\s*background-color: var\(--black\);/);
-  assert.doesNotMatch(css, /\[data-browser-bottom='dark'\] body/);
-  // Desktop Safari tints its top bar from html/body, and there `main` already covers the page.
-  assert.doesNotMatch(css, /(?<!\])html\[data-browser-bottom='dark'\]/);
+  assert.match(rule(css, "html[data-scroll-mode='document']"), /background-color:\s*var\(--pageUnderGrain\);/);
+  assert.match(rule(css, "html[data-scroll-mode='document'] body"), /background-color:\s*transparent;/);
+  assert.match(rule(css, "html[data-browser-surface='dark'] body"), /background-color:\s*var\(--black\);/);
+  assert.doesNotMatch(css, /data-browser-bottom|data-footer-bottom/);
 });
-
