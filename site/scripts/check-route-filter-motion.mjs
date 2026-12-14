@@ -185,8 +185,10 @@ function assertShellBands(frames, label) {
     if (full.some((frame) => frame.phase === phase)) continue;
     // That window is the first or last ~0.27 s of the 0.92 s shell. Only a runner
     // that skipped it in one long frame may miss it; then say so and go on.
-    const times = frames.filter((frame) => frame.phase === phase).map((frame) => frame.time);
-    const gap = Math.max(0, ...times.slice(1).map((time, i) => time - times[i]));
+    // Include the gap from the preceding frame. A single long first frame
+    // can span the entire opening or closing phase on a software renderer.
+    const gaps = frames.map((frame, i) => frame.phase === phase && i > 0 ? frame.time - frames[i - 1].time : 0);
+    const gap = Math.max(0, ...gaps);
     assert.ok(gap > 150, `${label}: sample the full-size page while ${phase} (longest frame ${Math.round(gap)} ms)`);
     console.log(`NOTE ${label}: no full-size frame sampled while ${phase}; the runner skipped ${Math.round(gap)} ms in one frame`);
   }
@@ -213,7 +215,9 @@ async function openGame(page) {
   const toggle = page.locator('footer [data-game-toggle]');
   await toggle.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
   assert.equal(await page.locator('[data-companion-statement], [data-companion-game]').count(), 0, 'reaching the footer does not load the game');
-  await toggle.click();
+  // A simulated mouse click leaves a pointer over the flying stickers.
+  // Keep the pointer out of play until the first deliberate slice.
+  await toggle.press('Enter');
   await page.locator('[data-companion-statement]').waitFor();
   await page.waitForFunction(() => Math.abs(document.querySelector('[data-companion-statement]').getBoundingClientRect().top) < 2);
 }

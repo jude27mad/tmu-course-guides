@@ -83,11 +83,18 @@ function startNextTick(run, tl) {
   run.start = gsap.delayedCall(0, () => tl.play());
 }
 
+// A direct visit to /index.html renders the same static page as /. Use
+// the published route for the home link and report draft on both renders.
+function footerRoute({ pathname, asPath }) {
+  const course = courseIdFromPath(asPath);
+  return course ? `/${course}/` : pathKey(pathname);
+}
+
 function Layout({ children, layoutRef, mainRef, router }) {
   const [introOut, setIsLoading, setIsAbout, still] = useStore(useShallow((state) => [state.introOut, state.setIsLoading, state.setIsAbout, state.still]));
   // The footer belongs to the page on screen: it changes when the next page mounts,
   // not under the outgoing page as soon as the address changes.
-  const [footerPath, setFooterPath] = useState(router.asPath);
+  const [footerPath, setFooterPath] = useState(() => footerRoute(router));
 
   // One page change at a time: its phase ('idle' | 'exit' | 'enter'), plan, card
   // timeline or fade animations, and react-transition-group's done for the phase.
@@ -361,7 +368,7 @@ function Layout({ children, layoutRef, mainRef, router }) {
   const handleEnter = () => {
     const run = runRef.current;
     run.from = router.asPath;
-    setFooterPath(router.asPath);
+    setFooterPath(footerRoute(router));
     if (!useStore.getState().introOut) return;
     // A change that left during the intro (the 404 page's redirect) chose no
     // plan, as its exit did not run: the new page is simply there.
@@ -577,7 +584,7 @@ function Layout({ children, layoutRef, mainRef, router }) {
         </ReactTransition>
       </SwitchTransition>
 
-      <Footer key={pathKey(footerPath)} path={pathKey(footerPath)} />
+      <Footer key={footerPath} path={footerPath} />
     </>
   );
 }
