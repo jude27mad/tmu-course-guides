@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { createPreview } from '../../tools/preview-server.mjs';
 import { createProgress, deadlines, deskAgenda, deskSnapshot, nextDeadline } from '../src/lib/index.js';
 import { memoryStorage } from '../tests/helpers.mjs';
-import { measureDeskBadge, openDeskDetails, passGrounds } from './desk-details.mjs';
+import { badgeLook, contrast, rgbOf } from '../src/lib/palette.mjs';
+import { deskCourseIds, measureDeskBadge, openDeskDetails, passGrounds } from './desk-details.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -181,9 +182,21 @@ try {
       assert.equal(await disclosure.count(), 1);
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
       assert.equal(await desk.locator('[data-desk-deadline]').isVisible(), false);
+      const assertColours = async (courseId) => {
+        const { background, smallColor } = badgeLook(courseId);
+        const card = desk.locator(`[data-front] [data-course-ink="${courseId}"]`);
+        const band = desk.locator(`[data-desk-ribbon][data-course-id="${courseId}"]`);
+        const stroke = await band.locator('path[id][stroke]').evaluate(node => getComputedStyle(node).stroke);
+        const fills = await band.locator('textPath').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fill));
+        assert.equal(stroke, await card.evaluate(node => getComputedStyle(node).backgroundColor), `${courseId} ribbon matches its card`);
+        assert.equal(stroke, `rgb(${rgbOf(background)})`, `${courseId} uses its course colour`);
+        assert.ok(fills.length && fills.every(fill => fill === `rgb(${rgbOf(smallColor)})`), `${courseId} loop uses the card's small type colour`);
+        assert.ok(contrast(background, smallColor) >= 4.5, `${courseId} reminder stays readable`);
+      };
       const assertRibbon = async ({ courseId, title }) => {
         await desk.locator(`[data-front] [data-desk-card="${courseId}"]`).waitFor();
         const ribbon = desk.locator(`[data-desk-ribbon][data-course-id="${courseId}"]`);
+        await assertColours(courseId);
         const text = await ribbon.locator('.sr-only').textContent();
         assert.match(text, /next up/i);
         assert.ok(text.includes(courseId.toUpperCase()) && text.includes(title), 'the static alternative names this course and item');
@@ -215,7 +228,7 @@ try {
       await assertNext(fixture.from);
       const emptyStorage = memoryStorage(fixture.initial);
       const emptyProgress = createProgress(emptyStorage, { events: null });
-      for (const course of ['cen100', 'mth140', 'mth141', 'chy102', 'pcs211']) {
+      for (const course of deskCourseIds) {
         for (const item of deadlines(course, { now: new Date('2099-01-01T12:00:00Z'), storage: emptyStorage })) {
           if (item.markable) emptyProgress.markDone(course, item.id);
         }
@@ -233,6 +246,16 @@ try {
       assert.equal(await disclosure.count(), 0);
       assert.equal(await desk.locator('[data-course-badge], [data-desk-deadline]').count(), 0);
       await desk.screenshot({ path: path.join(report, 'desk-no-upcoming.png') });
+      // Even when every course says “Nothing due”, colour follows the selected card.
+      const seen = new Set();
+      for (let i = 0; i < deskCourseIds.length; i++) {
+        const current = await desk.locator('[data-front] [data-desk-card]').getAttribute('data-desk-card');
+        await assertColours(current);
+        seen.add(current);
+        await deck.press('ArrowRight');
+        await desk.waitForFunction(previous => document.querySelector('[data-front] [data-desk-card]')?.dataset.deskCard !== previous, current);
+      }
+      assert.deepEqual(seen, new Set(deskCourseIds));
     } finally { await deskContext.close(); }
     return { from: fixture.from.courseId, to: fixture.to.courseId, date: fixture.now };
   });

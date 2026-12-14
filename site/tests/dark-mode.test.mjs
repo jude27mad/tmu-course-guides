@@ -325,7 +325,8 @@ test('the windows show the artwork, floored at the ink, and each has an edge', a
   assert.match(home, /'--swap-tile': look\.background, '--swap-ink': look\.color, '--card-small': look\.smallColor, '--card-rim': rgbOf\(PASS_RIM\)/);
   assert.match(homeStyles, /\.card \{[^}]*--swap-tile-highlight: transparent;[^}]*@media screen and \(prefers-color-scheme: dark\) \{\s*--swap-tile-edge: rgba\(var\(--card-rim\), 0\.7\);/);
   assert.match(home, /const accent = dark \? DARK\.accent : TOKENS\.accent;/);
-  assert.match(home, /ribbonColor=\{TOKENS\.accent\}\s*color=\{TOKENS\.onAccent\}/);
+  assert.match(home, /const ribbonLook = badgeLook\(front\.course\.code\);/);
+  assert.match(home, /ribbonColor=\{ribbonLook\.background\}\s*color=\{ribbonLook\.smallColor\}/);
   // Courses: the sphere's stage is the ink in either theme, edged in dark mode like every window; no pass hangs in it.
   const stage = await read('../src/pages/components/courses/styles/courseSphere.module.scss');
   assert.match(stage, /\.stage \{[^}]*border: 1px solid transparent;[^}]*background-color: var\(--black\);/);

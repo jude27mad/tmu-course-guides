@@ -153,6 +153,13 @@ export const COURSE_UPDATES = {
 
 export const WEBSITE_UPDATES = [
  {
+  "id": "2026-12-14-ribbon-colours",
+  "date": "December 14, 2026",
+  "title": "Next up matches the front card",
+  "text": "The ribbon on the Desk changes colour with the card at the front, so you can see which course the reminder belongs to.",
+  "items": []
+ },
+ {
   "id": "2026-12-13-footer",
   "date": "December 13, 2026",
   "title": "Course resources on every page",

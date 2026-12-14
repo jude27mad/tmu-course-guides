@@ -132,6 +132,7 @@ const TextLoop = ({
   ribbon = true,
   ribbonColor = '#5227FF',
   ribbonWidth = 86,
+  ribbonEdge = 0,
   edgeFade = 0,
   pauseOnHover = true,
   cross = false,
@@ -619,6 +620,17 @@ const TextLoop = ({
           )}
 
           <g transform={mainTransform}>
+            {ribbon && ribbonEdge > 0 && (
+              <path
+                d={d}
+                fill="none"
+                stroke={fill}
+                strokeOpacity={0.16}
+                strokeWidth={ribbonWidth + 2 * ribbonEdge}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
             <path
               ref={pathRef}
               id={pathId}
