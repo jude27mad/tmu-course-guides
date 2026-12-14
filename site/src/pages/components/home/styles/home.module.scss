@@ -102,6 +102,14 @@
   margin: 0.25rem calc(var(--layout-margin) * -1) 0;
   pointer-events: none;
   font-family: var(--font-primary), system-ui, sans-serif;
+
+  // The global reduced-motion duration still starts a transition. Switch both colours with the text.
+  svg path,
+  svg text,
+  svg textPath {
+    transition-property: none;
+  }
+
   > div {
     position: absolute;
     top: 50%;

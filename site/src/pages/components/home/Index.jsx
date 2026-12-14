@@ -8,7 +8,7 @@ import TextLoop from '@src/components/deskSheet/TextLoop';
 import styles from '@src/pages/components/home/styles/home.module.scss';
 import useMediaQuery from '@src/hooks/useMediaQuery';
 // eslint-disable-next-line import/extensions
-import { DARK, DARK_QUERY, PASS_RIM, TOKENS, badgeLook, rgbOf } from '@src/lib/palette.mjs';
+import { DARK, DARK_QUERY, PASS_RIM, TOKENS, badgeLook, contrast, rgbOf } from '@src/lib/palette.mjs';
 import { useIsomorphicLayoutEffect } from '@src/hooks/useIsomorphicLayoutEffect';
 import { useRouter } from 'next/router';
 import useStill from '@src/hooks/useStill';
@@ -185,6 +185,9 @@ function Home({ desk }) {
   const tape = side ? TAPE_WIDE : TAPE;
   const front = cards[frontIndex] ?? cards[0];
   const ribbon = reminder(front);
+  const ribbonLook = badgeLook(front.course.code);
+  // The cream card nearly matches the light page. Trace its wave without tinting the band's fill.
+  const ribbonEdge = contrast(ribbonLook.background, dark ? DARK.page : TOKENS.page) < 1.5 ? unit : 0;
   const accent = dark ? DARK.accent : TOKENS.accent;
 
   return (
@@ -252,8 +255,9 @@ function Home({ desk }) {
             curviness={(tape.wave * unit) / 2.2}
             startInset={12 * unit}
             direction="reverse"
-            ribbonColor={TOKENS.accent}
-            color={TOKENS.onAccent}
+            ribbonColor={ribbonLook.background}
+            color={ribbonLook.smallColor}
+            ribbonEdge={ribbonEdge}
             fontSize={tape.text * unit}
             fontWeight={600}
             letterSpacing={0.7 * unit}
