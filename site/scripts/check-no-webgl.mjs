@@ -236,7 +236,9 @@ async function inspect(page, route, scenario, tracker, motion) {
   if (canPlay) {
     await toggle.click();
     await page.locator('[data-companion-statement]').waitFor();
-    await page.locator('[data-companion-game] canvas').waitFor({ timeout: 15000 });
+    // The game mounts its canvas before Three attaches the renderer.
+    // Count it only once it has the same marker pageState reads.
+    await page.locator('[data-companion-game] canvas[data-engine]').waitFor({ timeout: 15000 });
   } else {
     await page.waitForTimeout(2000);
     assert.equal(await toggle.count(), 0, `${label}: no inactive game control`);
