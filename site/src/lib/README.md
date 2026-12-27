@@ -56,7 +56,7 @@ Every write re-reads storage, applies one change and writes the whole cleaned re
 
 Ids used throughout:
 
-- **CEN100 deadlines** are schedule rows (`integrity`, `matlab-1`, …); completion keys are the 22 dated rows plus `item:y7` (tutorial attendance) and `item:y9` (final exam). The `showcase-signup` reminder retires when its item is fully recorded.
+- **CEN100 deadlines** are schedule rows (`integrity`, `matlab-1`, …); completion keys are the 24 dated rows (including the original `item:y9` key for the final exam) plus `item:y7` (tutorial attendance). The `showcase-signup` reminder retires when its item is fully recorded.
 - **CEN100 checklist steps** are `${item}-${group}-${check}` (`m2-1-3`): 126 in all, keyed by the order in `content/cen-literals.mjs` (never reorder it).
 - **Math** deadlines are assessment ids (`quiz-1` … `final`); preparation steps `${assessment}-${i}`; topic skill steps `${topic}-${i}`.
 - **Anchors** (old deep links, keep them as element ids): `assignment-<item>` (CEN), `assessment-<id>` and `topic-<id>` (math). `href` fields are `/<course>/#<anchor>`, without the basePath (Next `Link` adds it).

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { calendarEvents } from '@src/lib';
 import { useCourse } from '@src/pages/course/hooks/useCourseState';
 import useDelayedFeedback from '@src/hooks/useDelayedFeedback';
+import { passedWord } from './sittings';
 import styles from './workspace.module.scss';
 import calendarStyles from './calendar.module.scss';
 
@@ -121,7 +122,7 @@ export default function Schedule({ navigate, state, setState }) {
                   <span>
                     {item.dateLabel || 'Date pending'}
                     <span className={styles.meta}>{item.timeLabel || (item.precision === 'pending' ? 'Check D2L' : item.label)}</span>
-                    <span className={styles.meta}>{item.done ? 'Marked done by you' : [item.overdue && 'Past due · not marked done'].filter(Boolean).join('')}</span>
+                    <span className={styles.meta}>{item.done ? 'Marked done by you' : item.overdue && `${passedWord(courseId, item)} · not marked done`}</span>
                   </span>
                   <span aria-hidden="true">↗</span>
                 </Link>

@@ -18,6 +18,8 @@ test('old view links resolve to the focused view, including CEN study alias', ()
 
 test('canonical, encoded and legacy links open only a real item in this course', () => {
   const cen = courseInfo('cen100');
+  assert.equal(resolveCourseLocation('#pending-final-exam', 'cen100', cen).panel, 'confirmed-final-exam');
+  assert.equal(resolveCourseLocation('#assignment-y9', 'cen100', cen).item.date, '2026-12-16');
   for (const hash of ['#assignment-m2', '#assignment%2Dm2']) {
     assert.equal(resolveCourseLocation(hash, 'cen100', cen).item?.id, 'm2');
   }

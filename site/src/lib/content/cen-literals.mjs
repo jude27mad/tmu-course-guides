@@ -156,12 +156,12 @@ export const YOU = [
    ["To submit",["Score everyone 0 to 100 on all six","Work out the averages","Answer the 3 written questions","List your contributions, pointing to notebook entries","Sign and date"]]
   ],
   traps:["A vague list of contributions"]},
- {id:"y9", date:"2026-12-09", big:"DEC", small:"Exam period", name:"Final exam", who:"you", pct:"24%",
-  preview:"2-hour in-person exam. Exact schedule awaits the Registrar.",
-  what:"24% of the course grade; 2 hours, in person. TMU confirms the exam period is Dec 9–20, including weekends. The CEN100 date, room and detailed coverage still need the Registrar schedule and D2L announcement.",
-  facts:[["clock","2 hours, in person"]],
-  groups:[["",["Exam date noted when it's released"]]],
-  traps:["Booking travel before the exam schedule is out"]}
+ {id:"y9", date:"2026-12-16", name:"Final exam", who:"you", pct:"24%",
+  preview:"Wednesday, Dec 16, 12:00–2:00 PM Toronto time. In person.",
+  what:"The two-hour, in-person final exam counts for 24% of your course grade. Check your personal TMU exam schedule for your assigned room.",
+  facts:[["cal","Wednesday, December 16, 2026"],["clock","12:00–2:00 PM Toronto time"],["pin","In person"]],
+  groups:[["",["Check the exam date, time and room on your personal schedule"]]],
+  traps:["Assuming everyone writes in the same room"]}
 ];
 
 // assets/cen-guide.mjs:200-210
@@ -187,12 +187,13 @@ export const CONFIRMED=[
  ["Academic Integrity Quiz","Due Oct 14, 3:00 PM."],
  ["Attendance quizzes","Attend in person during your assigned tutorial. Check D2L for timing."],
  ["Personal Reflections","No D2L submission box. Email directly to your assigned Project Manager."],
- ["MATLAB assignments","Normally pairs. If the class size is odd, the unpaired student may work solo or join a group of 3."], ["FMEA environmental category","The Oct 13 lecture, p. 18, defines real-world conditions such as heat, moisture, loads and contamination. The template requires at least 10 failure modes and action on the top five risks."], ["Upcoming labs","Oct 28: MATLAB 4 begins; Nov 4: Midterm Design Review; Nov 11/18: prototype planning/build; Nov 25/Dec 2: presentations/showcase. Outline schedule is tentative; follow D2L changes."], ["Course materials","Two lecture hours and one lab hour per week; no required textbook. Use D2L lecture notes and MATLAB. The supplied files cover teamwork, innovation, engineering design, logic/combinatorics, MATLAB, safety, aerospace, research and failure analysis."], ["GenAI in CEN100","Use only where permitted and disclose it when required. Verify outputs; AI cannot replace real user research, engineering analysis, design decisions or prototype testing (outline p. 6)."]
+ ["MATLAB assignments","Normally pairs. If the class size is odd, the unpaired student may work solo or join a group of 3."], ["FMEA environmental category","The Oct 13 lecture, p. 18, defines real-world conditions such as heat, moisture, loads and contamination. The template requires at least 10 failure modes and action on the top five risks."], ["Upcoming labs","Oct 28: MATLAB 4 begins; Nov 4: Midterm Design Review; Nov 11/18: prototype planning/build; Nov 25/Dec 2: presentations/showcase. Outline schedule is tentative; follow D2L changes."], ["Course materials","Two lecture hours and one lab hour per week; no required textbook. Use D2L lecture notes and MATLAB. The supplied files cover teamwork, innovation, engineering design, logic/combinatorics, MATLAB, safety, aerospace, research and failure analysis."], ["GenAI in CEN100","Use only where permitted and disclose it when required. Verify outputs; AI cannot replace real user research, engineering analysis, design decisions or prototype testing (outline p. 6)."],
+ ["Final exam","Wednesday, December 16, 2026, 12:00–2:00 PM Toronto time. In person, worth 24%. Check your personal TMU exam schedule for your room."]
 ];
 
 // assets/cen-guide.mjs:222-224
 export const OPEN=[
- ["Final exam details","The Dec 9–20 period is confirmed; the CEN100 date, time, room and detailed coverage are still pending. Check the Registrar and D2L."], ["Assignment-specific instructions","Use D2L for unposted times and GA-assigned presentation slots. The Part 1 handout requires a fishbone but the Oct 13 lecture calls it optional; confirm with your GA before omitting it."]
+ ["Assignment-specific instructions","Use D2L for unposted times and GA-assigned presentation slots. The Part 1 handout requires a fishbone but the Oct 13 lecture calls it optional; confirm with your GA before omitting it."]
 ];
 
 // assets/cen-guide.mjs:226
@@ -213,7 +214,7 @@ export const SOURCE_INFO={
   y5:["Reflection handout + outline","Personal_Reflection_1_F26.docx, pp. 1 and 3: Reflection 1 is due Oct 28; Reflection 2 is due Dec 2, both by end of day, emailed directly to your PM. Page 1 also contains conflicting D2L-folder wording; the deadline headings and course-team clarification specify email. Course outline, p. 9: combined 4% weight."],
   y6:["Outline + guide summary","Course outline, pp. 9–11: weight, checkpoint dates and shared notebook requirements. The PDF format and 3 PM deadline are recorded in the guide's Confirmed section."],
   y7:["Course outline","Course outline, pp. 9–10: participation weight and in-person attendance."],
-  y9:["Outline + Registrar","Course outline, pp. 9 and 12: 24%, two hours in person. TMU Current Students / Exams, checked Oct 23, confirms Dec 9–20 and resolves the conflicting Dec 8–19 line on outline p. 8. Exact CEN100 schedule and scope remain pending."],
+  y9:["Academic Matters + course outline","CEN100 Academic Matters, Fall 2026, slide 30 lists the exam date and time. The course outline (pp. 9 and 12) gives the weight and duration."],
   m3:["Course update + lecture + FMEA template","Oct 13 course-team deadline update: Part 1 Oct 21, Part 2 Oct 28 (supersedes outline p. 9). Research Methods & Failure Analysis, pp. 13 and 16–20: optional fishbone, four questions, 1–2 pages, scoring and environmental conditions. Predictive FMEA Template F26: at least 10 modes, top five risks, action types and design insight."],
   m6:["Outline + presentation rubric","Final Project Presentation Rubric F26, pp. 1–3: 6% total, 5+2-minute structure, GA-assigned tutorial dates, selected showcase teams present in tutorial Nov 25, slides on D2L. The prototype is the separate 4% M5 category."], m4:["Design Review rubric","Midterm Design Review Requirements & Rubric F26, pp. 1–3: Nov 4 live review, suggested 5+3 minutes subject to GA slots, five artifacts, five 20-point criteria."], m7:["Final Report requirements","Final Report Requirements & Template F26, pp. 1–4: Dec 2 at 11:59 PM, 8–12 pages excluding references/appendices, ten sections, consistent IEEE or APA citations, and .mlx/.m plus README. MATLAB analysis is 20 of 100 report rubric points, separate from the 10% MATLAB assignments."],
   m5:["Outline + prototype rubric","Low-Fidelity Prototype Requirements & Rubric F26, pp. 1–2: graded once (4%) alongside Nov 25/Dec 2 presentations, not a separate plan-and-build submission; no 3 PM deadline stated. Outline p. 9 retains WHMIS Oct 14 and notebook checkpoints Nov 4/Dec 2, superseding the stale Oct 9 / Nov 25 references in the prototype handout."]

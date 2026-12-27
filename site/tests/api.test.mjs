@@ -45,7 +45,7 @@ test('assessments: CEN100’s 20 graded items total 100%; math lists each assess
     cen.reduce((sum, row) => sum + row.weight, 0),
     100,
   );
-  assert.deepEqual(cen.at(-1), { title: 'Final Exam', dateLabel: 'Date pending', weight: 24, weightLabel: '24%', ids: ['item:y9'], item: 'y9', anchor: 'assignment-y9' });
+  assert.deepEqual(cen.at(-1), { title: 'Final Exam', dateLabel: 'Wed Dec 16', weight: 24, weightLabel: '24%', ids: ['item:y9'], item: 'y9', anchor: 'assignment-y9' });
   assert.equal(cen.find((row) => row.title === 'MATLAB Assignments (normally pairs)').dateLabel, 'Wed Oct 7 · Wed Nov 4');
   assert.equal(cen.find((row) => row.title === 'D2L Quizzes / Lab Participation').dateLabel, 'Weekly');
   for (const id of ['mth140', 'mth141']) {
@@ -98,15 +98,16 @@ test('courseInfo: rules, contacts, topic map and notes as data', async () => {
   const cen = lib.courseInfo('cen100', { section: 29, group: 9 });
   assert.equal(cen.rules.length, 9);
   assert.deepEqual(cen.rules[0], { severity: 'red', icon: 'doc', title: 'Identify each team submission', text: 'Include team number/name and section. Follow the assignment cover-page and signature instructions; the Team Contract itself must be signed.' });
-  assert.equal(cen.confirmed.length, 13);
-  assert.equal(cen.open[0].title, 'Final exam details');
+  assert.equal(cen.confirmed.length, 14);
+  assert.match(cen.confirmed.at(-1).text, /December 16, 2026, 12:00–2:00 PM Toronto/);
+  assert.equal(cen.open[0].title, 'Assignment-specific instructions');
   assert.doesNotMatch(JSON.stringify(cen), /KHS134|Section 29/i);
   assert.equal(cen.items.length, 17);
   assert.match(cen.items.find((item) => item.id === 'y7').what, /attendance|quiz/i);
   assert.equal(cen.items.flatMap((item) => item.groups.flatMap((g) => g.checks)).length, 126);
   assert.equal(cen.grading.tables[1].rows.length, 20);
   assert.equal(cen.updates.summary, 'Course updates');
-  assert.equal(cen.updates.entries.length, 5);
+  assert.equal(cen.updates.entries.length, 6);
   assert.equal(cen.updates.version, cen.updates.entries[0].id);
   const none = lib.courseInfo('cen100');
   assert.doesNotMatch(JSON.stringify(none), /choose your section/i);
@@ -140,6 +141,8 @@ test('searchIndex: the old palette’s groups, copy and ranking across all cours
   assert.equal(integrity.title, 'Academic Integrity Quiz');
   assert.equal(integrity.href, '/cen100/#assignment-y4');
   assert.match(integrity.detail, /^CEN100 · Wed Oct 14 · 3:00 PM Toronto · Due$/);
+  const exam = entries.find((row) => row.href === '/cen100/#assignment-y9' && row.group === 'Assessments');
+  assert.match(exam.detail, /Wed Dec 16 · 12:00 PM–2:00 PM Toronto/);
   // The same ranking as the old palette for the same entries.
   const old = PALETTE.searchIndex({ entries: entries.map((e) => ({ ...e, label: e.title })), weeks: entries.weeks }, 'quiz');
   assert.deepEqual(

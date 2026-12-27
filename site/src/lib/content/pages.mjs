@@ -96,7 +96,7 @@ export const CEN={
  "contactNote": "Check D2L for course staff contact details.",
  "tools": {
   "summary": "Guide tools",
-  "updated": "Updated Oct 23, 2026",
+  "updated": "Updated Dec 27, 2026",
   "note": "Your group and checklist settings are saved in this browser."
  },
  "grading": {
@@ -273,7 +273,7 @@ export const CEN={
   ],
   "download": "Download calendar (.ics)",
   "notes": [
-   "Open the .ics file in Apple Calendar, or import it into Google Calendar. Times use Toronto time. Dates without a confirmed time are all-day entries, with reminders at 9 AM. Approximate dates and the unscheduled final exam are excluded.",
+   "Open the .ics file in Apple Calendar, or import it into Google Calendar. Times use Toronto time. Dates without a confirmed time are all-day entries, with reminders at 9 AM. Approximate dates are excluded.",
    "Calendar copies do not update automatically. Check D2L for changes and review your calendar's alert settings."
   ]
  },

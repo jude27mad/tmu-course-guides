@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { OLD } from './helpers.mjs';
+import { OLD, CEN_FINAL } from './helpers.mjs';
 
 const VENDOR = new URL('../src/lib/vendor/', import.meta.url);
 const COPIES = ['course-data.mjs', 'cen-schedule.mjs', 'schedule.mjs', 'night/targets.mjs', 'book/weeks.mjs', 'desk/desk-data.mjs'];
@@ -48,7 +48,8 @@ test('vendored modules preserve course-wide content and helpers beyond the docum
     } else if (file === 'cen-schedule.mjs') {
       const archive = await import(new URL(file, OLD));
       const current = await import(new URL(file, VENDOR));
-      assert.deepEqual(current.SCHEDULE, archive.SCHEDULE.filter((item) => !item.section));
+      assert.deepEqual(current.SCHEDULE.filter((item) => item.id !== CEN_FINAL.id), archive.SCHEDULE.filter((item) => !item.section));
+      assert.deepEqual(current.SCHEDULE.filter((item) => item.id === CEN_FINAL.id), [CEN_FINAL]);
     } else if (adaptedFunctions[file]) {
       // The section-related functions are covered by the deadlines, calendar and storage suites.
       const archive = await import(new URL(file, OLD));

@@ -117,7 +117,7 @@ function cenItem(row, ctx, kinds = cenKinds(ctx)) {
   const t = resolveTarget({ course: 'cen100', data: SCHEDULE, completed: ctx.completed, now: ctx.ms, id: row.id });
   const item = CEN.byId.get(row.item);
   const reminder = row.calendar === false;
-  const passed = row.time ? timestamp(row.date, row.time) < ctx.ms : row.date < today(ctx.date);
+  const passed = t.end != null ? ctx.ms >= t.end : row.time ? t.at < ctx.ms : row.date < today(ctx.date);
   const done = reminder ? retired(row, ctx.completed) : !!ctx.completed[row.id];
   const [date, time] = splitWhen(t.when);
   return {
@@ -153,7 +153,7 @@ function cenItem(row, ctx, kinds = cenKinds(ctx)) {
   };
 }
 
-/* CEN items with no dated row (Tutorial attendance quizzes, Final exam) keep their own completion keys. */
+/* CEN items with no dated row (Tutorial attendance quizzes) keep their own completion keys. */
 function cenUndated(item, ctx) {
   const id = `item:${item.id}`;
   const done = !!ctx.completed[id];
@@ -570,7 +570,7 @@ function deskSnapshotNow({ now, storage } = {}) {
   });
 }
 
-// The deck and guide show the same next item. A final without a date (notably CEN100)
+// The deck and guide show the same next item. A final without a date
 // can be absent from the scheduler. Keep it visible until recorded, without assigning
 // it a date or changing what qualifies for the seven-day agenda.
 export function guideOverview(items, scheduled) {

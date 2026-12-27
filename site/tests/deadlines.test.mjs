@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { deadlines, deadlineItem, nextDeadline, countdown, deskSnapshot, guideOverview, deskAgenda, groupDeskWeek, buckets, weeklyChecklist, createProgress, assignmentList } from '../src/lib/index.js';
-import { oldModule, oldCall, memoryStorage, toronto, termClocks } from './helpers.mjs';
+import { CEN_FINAL, oldModule, oldCall, memoryStorage, toronto, termClocks } from './helpers.mjs';
 
 const OLD_TARGETS = await oldModule('night/targets.mjs');
 const OLD_DESK = await oldModule('desk/desk-data.mjs');
 const { SCHEDULE } = await oldModule('cen-schedule.mjs');
 const { COURSES } = await oldModule('course-data.mjs');
-const DATA = { cen100: SCHEDULE, mth140: COURSES.mth140, mth141: COURSES.mth141 };
+const DATA = { cen100: [...SCHEDULE, CEN_FINAL], mth140: COURSES.mth140, mth141: COURSES.mth141 };
 const at = (iso) => Date.parse(iso);
 const NOON_OCT12 = toronto('2026-10-12', '12:00');
 
@@ -28,7 +28,7 @@ const math = (course, now, section = 0, completed = {}) => nextDeadline({ now, c
 
 const agenda = (now, courseIds, storage = null) => deskAgenda(deskSnapshot({ now, storage }), { now, courseIds, storage });
 
-test('the front card and guide agree on undated finals, completion and Undo without adding a weekly date', () => {
+test('the front card and guide agree on final exams, completion and Undo, and only the dated exam enters the week', () => {
   const now = toronto('2026-12-12', '12:00');
   const storage = memoryStorage();
   const progress = createProgress(storage, { events: null });
@@ -42,8 +42,13 @@ test('the front card and guide agree on undated finals, completion and Undo with
   for (const { course, next } of guides()) {
     assert.equal(next.courseId, course.id);
     assert.equal(next.kind, 'final');
-    assert.equal(next.precision, 'pending');
-    assert.equal(next.due, null);
+    if (course.id === 'cen100') {
+      assert.equal(next.precision, 'exact');
+      assert.equal(+next.due, toronto('2026-12-16', '12:00'));
+    } else {
+      assert.equal(next.precision, 'pending');
+      assert.equal(next.due, null);
+    }
     progress.markDone(course.id, next.id);
     const current = () => guides().find((row) => row.course.id === course.id);
     assert.equal(current().next, null);
@@ -52,7 +57,7 @@ test('the front card and guide agree on undated finals, completion and Undo with
     assert.equal(current().next.id, next.id);
     assert.equal(current().progress.completed, 0);
   }
-  assert.deepEqual(deskAgenda(guides(), options).weekItems, []);
+  assert.deepEqual(deskAgenda(guides(), options).weekItems.map((row) => row.id), ['item:y9']);
   const scheduled = cen(NOON_OCT12);
   assert.equal(guideOverview(deadlines('cen100', { now: NOON_OCT12 }), scheduled).next, scheduled);
 });
@@ -254,7 +259,29 @@ test('pending and empty: an undated final is next once nothing dated is left; wi
   assert.equal(t.dateLabel, 'Date pending');
   assert.equal(countdown(t, NOON_OCT12).label, 'Date pending');
   assert.equal(math('mth140', NOON_OCT12, 31, { ...dated, final: true }), null);
-  assert.equal(cen(toronto('2026-12-03', '00:00'), 29), null);
+  assert.equal(cen(toronto('2026-12-03', '00:00'), 29).id, 'item:y9');
+});
+
+test('CEN100 final stays live until 2 PM Toronto and keeps its saved completion key', () => {
+  const start = at('2026-12-16T17:00:00Z');
+  const end = at('2026-12-16T19:00:00Z');
+  const exam = cen(start - 1);
+  assert.equal(exam.id, 'item:y9');
+  assert.equal(exam.weight, 24);
+  assert.equal(exam.target.at, start);
+  assert.equal(exam.target.end, end);
+  assert.equal(exam.href, '/cen100/#assignment-y9');
+  assert.equal(cen(start - 1, 0, { 'item:y9': 1 }), null);
+  for (const now of [start, end - 1]) {
+    assert.equal(cen(now).passed, false);
+    assert.equal(countdown(cen(now), now).label, 'Happening now');
+    assert.equal(deskSnapshot({ now, storage: null })[0].next.id, exam.id);
+  }
+  assert.equal(cen(end), null);
+  const rows = deadlines('cen100', { now: end, storage: null });
+  assert.equal(rows.filter((row) => row.item === 'y9').length, 1);
+  assert.equal(rows.find((row) => row.id === exam.id).passed, true);
+  assert.equal(guideOverview(rows, null).next, null);
 });
 
 test('completed items are skipped, including reminders whose item is fully recorded; ticks never count', () => {
@@ -341,6 +368,9 @@ const currentOld = (course, storage, now) => oldCall(() => {
 
 // Compare complete targets after accounting for the retired prompt and the October 19 make-up.
 function courseWideTarget(target) {
+  if (target?.id === CEN_FINAL.id) {
+    return { ...target, kind: 'final', end: toronto('2026-12-16', '14:00'), when: 'Wed Dec 16 · 12:00 PM–2:00 PM Toronto', label: 'In person' };
+  }
   if (target?.precision !== 'week') return target;
   const { cta, ...expected } = target;
   if (Object.hasOwn(expected, 'status')) expected.status = 'Quiz week';
@@ -426,7 +456,7 @@ test('deadlines are sorted by due time and flag done and overdue items', () => {
   const storage = cenStore({ section: 29, group: 9 }, { intro: 1, integrity: 1 });
   const now = toronto('2026-10-15', '09:00');
   const items = deadlines('cen100', { now, storage });
-  assert.equal(items.length, 23 + 1 + 2, '23 dated rows, the showcase reminder and 2 undated items');
+  assert.equal(items.length, 24 + 1 + 1, '24 dated rows, the showcase reminder and attendance');
   const keys = items.map((item) => item.sortKey);
   assert.deepEqual(keys, [...keys].sort((a, b) => a - b));
   const byId = Object.fromEntries(items.map((item) => [item.id, item]));
@@ -440,7 +470,7 @@ test('deadlines are sorted by due time and flag done and overdue items', () => {
   assert.equal(byId['showcase-signup'].markable, false);
   assert.deepEqual(
     items.slice(-2).map((item) => item.id),
-    ['item:y7', 'item:y9'],
+    ['item:y9', 'item:y7'],
   );
   assert.doesNotMatch(byId['item:y7'].timeLabel, /section|5:45/i);
   assert.equal(deadlines('mth141', { now, storage: null }).length, 7);
@@ -506,7 +536,7 @@ test('the Desk snapshot is the old deskSummary(), course by course', () => {
   let cases = 0;
   for (const [n, now] of clocks.filter((_, i) => i % 3 === 0).entries()) {
     const storage = combined(n);
-    const old = oldCall(() => OLD_DESK.deskSummary({ now, storage: progressOnly(storage) }));
+    const old = oldCall(() => OLD_DESK.deskSummary({ now, storage: progressOnly(storage), data: DATA }));
     // The old summary with currentOld()'s rule applied to each course's target.
     const shown = {};
     for (const course of ['cen100', 'mth140', 'mth141']) {

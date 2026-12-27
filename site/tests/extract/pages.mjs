@@ -164,6 +164,8 @@ CEN.profile.groupPlaceholder = 'Choose your group';
 CEN.profile.note = 'Choose a group for project submission instructions.';
 CEN.changeProfile = 'Change group';
 CEN.contactNote = 'Check D2L for course staff contact details.';
+CEN.tools.updated = 'Updated Dec 27, 2026';
+CEN.calendar.notes[0] = CEN.calendar.notes[0].replace('Approximate dates and the unscheduled final exam are excluded.', 'Approximate dates are excluded.');
 CEN.tools.note = 'Your group and checklist settings are saved in this browser.';
 CEN.noscriptIntro = 'Published dates are listed below. Check D2L for submission details and lab times. Progress tracking requires JavaScript.';
 for (const [id, course] of Object.entries(MATH)) {

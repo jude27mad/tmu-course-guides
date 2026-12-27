@@ -9,6 +9,13 @@
 export const COURSE_UPDATES = {
  "cen100": [
   {
+   "id": "2026-12-27-cen100-final-exam",
+   "date": "December 27, 2026",
+   "title": "Final exam date added",
+   "text": "The CEN100 final took place on Wednesday, December 16, from noon to 2 PM Toronto time. Find it under Schedule → All dates.",
+   "items": []
+  },
+  {
    "id": "2026-10-23-cen100-source-review",
    "date": "October 23, 2026",
    "title": "FMEA deadline and assignment requirements updated",

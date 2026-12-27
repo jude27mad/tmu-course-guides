@@ -33,6 +33,7 @@ const CEN_CONFIRMED = [
   'upcoming-labs',
   'course-materials',
   'genai',
+  'final-exam',
 ];
 
 export function informationEntries(courseId, info) {
@@ -54,7 +55,7 @@ export function informationEntries(courseId, info) {
     for (const [rows, ids, prefix, group] of [
       [info.rules, CEN_RULES, 'policy', 'Rules'],
       [info.confirmed, CEN_CONFIRMED, 'confirmed', 'Confirmed details'],
-      [info.open, ['final-exam', 'assignment-instructions'], 'pending', 'Awaiting clarification'],
+      [info.open, ['assignment-instructions'], 'pending', 'Awaiting clarification'],
     ]) {
       rows.forEach((row, i) =>
         entries.push({

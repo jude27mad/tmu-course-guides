@@ -24,6 +24,7 @@ export const SCHEDULE=[
  {id:"exit",item:"y8",date:"2026-12-02",title:"Exit Survey due"},
  {id:"peer",item:"m8",date:"2026-12-02",title:"Peer Evaluation due"},
  {id:"report",item:"m7",date:"2026-12-02",time:"23:59",title:"Final Report due"},
+ {id:"item:y9",item:"y9",kind:"final",date:"2026-12-16",time:"12:00",end:"14:00",title:"Final exam",weight:24},
  {id:"showcase-signup",item:"m6",date:"2026-11-18",title:"Showcase sign-up (around now; check D2L)",calendar:false}
 ];
 

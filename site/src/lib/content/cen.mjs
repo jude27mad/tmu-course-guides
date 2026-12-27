@@ -23,11 +23,12 @@ export function torontoTimestamp(date,time){
   for(let i=0;i<2;i++){const p=Object.fromEntries(fmt.formatToParts(new Date(value)).map(x=>[x.type,x.value]));value+=target-Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second)}
   return value;
 }
-export function eventPassed(event,now=new Date()){return event.time?torontoTimestamp(event.date,event.time)<now.getTime():event.date<torontoToday(now)}
+export function eventPassed(event,now=new Date()){return event.end?torontoTimestamp(event.date,event.end)<=now.getTime():event.time?torontoTimestamp(event.date,event.time)<now.getTime():event.date<torontoToday(now)}
 export function sortEvents(a,b){return (a.date+(a.time||"23:59")).localeCompare(b.date+(b.time||"23:59"))||a.id.localeCompare(b.id)}
 export function itemDeadlines(id){return SCHEDULE.filter(e=>e.item===id&&e.calendar!==false).slice().sort(sortEvents)}
 export function clockLabel(time){const [h,m]=time.split(":").map(Number);return `${h%12||12}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`}
-export function eventLabel(event){return event.title+(event.time?`, ${clockLabel(event.time)} Toronto time`:"")}
+const eventTime=event=>event.end?`${clockLabel(event.time)}–${clockLabel(event.end)}`:clockLabel(event.time);
+export function eventLabel(event){return event.title+(event.time?`, ${eventTime(event)} Toronto time`:"")}
 // cen-guide.mjs:254-258: the date a card shows, its next date, and whether it has passed or is still upcoming.
 export function itemTiming(item,now=new Date()){
   const events=itemDeadlines(item.id),pending=events.filter(e=>!eventPassed(e,now));
@@ -89,7 +90,7 @@ export function cleanPlan(value,strict=false){
 export function completionVerb(event){return (event.id==="email"||event.id.startsWith("reflection-"))?"Emailed":/^(intro|email|contract|outline|matlab-1|matlab-2|failure|failure-2|notebook-1|notebook-2|report|peer|exit)$/.test(event.id)?"Submitted":"Completed"}
 export function completionText(event){
   const name=event.title.replace(/ due$/,""),verb=completionVerb(event);
-  return `${verb}: ${name}${event.date?` (${mon(event.date)} ${D(event.date).getUTCDate()}${event.time?`, ${clockLabel(event.time)} Toronto`:""})`:""}`;
+  return `${verb}: ${name}${event.date?` (${mon(event.date)} ${D(event.date).getUTCDate()}${event.time?`, ${eventTime(event)} Toronto`:""})`:""}`;
 }
 export function completionSummary(item,completed={}){
   const records=recordsFor(item),done=records.filter(e=>completed[e.id]).length,total=records.length;
@@ -194,7 +195,7 @@ export const COPY={
   markedDone:(event,saved)=>"Marked done: "+eventLabel(event)+(saved?". Saved on this device.":". Local saving is blocked; export a backup to keep it."),
 };
 
-/* cen-guide.mjs:249, 536-570: the calendar file. Unchanged except that `byId` and the stamp come from module scope. */
+/* cen-guide.mjs:249, 536-570: the calendar file, including both ends of timed exams. */
 export function torontoUTC(date,time){return new Date(torontoTimestamp(date,time)).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"")}
 export function calendarDay(date){return date.replaceAll("-","")}
 export function shiftDay(date,days){const value=new Date(date+"T12:00:00Z");value.setUTCDate(value.getUTCDate()+days);return value.toISOString().slice(0,10)}
@@ -203,10 +204,12 @@ export function foldLine(text){let line="",count=0,out=[];const encoder=new Text
 export function buildCalendar(events,reminderDays,stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"")){
   const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//CEN100 Guide//Fall 2026//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:CEN100 Fall 2026","X-WR-TIMEZONE:America/Toronto"];
   for(const event of events){
-    const item=byId.get(event.item),description=[event.note||"",event.time?"Deadline time is Toronto time.":"Date confirmed; exact time is not specified in this calendar. Check D2L.","Use the submission method listed for this assignment.","Source: CEN100 Fall 2026 course outline and the guide's assignment summaries / confirmed course-team clarifications.","Calendar copies do not update automatically. Check D2L for changes."].filter(Boolean).join("\n");
-    void item;
+    const description=event.kind==="final" ? byId.get(event.item).what : [event.note||"",event.time?"Deadline time is Toronto time.":"Date confirmed; exact time is not specified in this calendar. Check D2L.","Use the submission method listed for this assignment.","Source: CEN100 Fall 2026 course outline and the guide's assignment summaries / confirmed course-team clarifications.","Calendar copies do not update automatically. Check D2L for changes."].filter(Boolean).join("\n");
     lines.push("BEGIN:VEVENT",`UID:cen100-f26-${event.id}-jude27mad-github-io`,`DTSTAMP:${stamp}`,`SUMMARY:${icsEscape("CEN100: "+event.title)}`);
-    if(event.time)lines.push(`DTSTART:${torontoUTC(event.date,event.time)}`);
+    if(event.time){
+      lines.push(`DTSTART:${torontoUTC(event.date,event.time)}`);
+      if(event.end)lines.push(`DTEND:${torontoUTC(event.date,event.end)}`);
+    }
     else lines.push(`DTSTART;VALUE=DATE:${calendarDay(event.date)}`,`DTEND;VALUE=DATE:${calendarDay(shiftDay(event.date,1))}`);
     lines.push(`DESCRIPTION:${icsEscape(description)}`,"URL:https://jude27mad.github.io/tmu-course-guides/cen100/","TRANSP:TRANSPARENT");
     if(reminderDays>0){
@@ -257,6 +260,6 @@ export function workEntries(range,completed={},targets={},now=new Date()){
 }
 /** cen-guide.mjs:744: the date line of one work entry. */
 export function workDates({item,visible,target},now=new Date()){
-  return visible.length?visible.map(e=>`${eventPassed(e,now)?"Date passed: ":""}${mon(e.date)} ${D(e.date).getUTCDate()}${e.time?` at ${clockLabel(e.time)} Toronto`:""} — ${e.title}`).join("; "):item.id==="y7"?"During your assigned tutorial; confirm your section's schedule on D2L.":target?"No official deadline in this view.":"Official date pending. Check D2L.";
+  return visible.length?visible.map(e=>`${eventPassed(e,now)?"Date passed: ":""}${mon(e.date)} ${D(e.date).getUTCDate()}${e.time?` at ${eventTime(e)} Toronto`:""} — ${e.title}`).join("; "):item.id==="y7"?"During your assigned tutorial; confirm your section's schedule on D2L.":target?"No official deadline in this view.":"Official date pending. Check D2L.";
 }
 

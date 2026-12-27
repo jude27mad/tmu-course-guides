@@ -22,8 +22,8 @@ export function loadData(course){
 export const keys=course=>course==='cen100'?{section:'cen100-contact-choice-v1',progress:'cen100-personal-plan-v1'}:{section:course+'-section-v1',progress:course+'-progress-v1'};
 const store=()=>{try{return globalThis.localStorage??null}catch{return null}};
 function readJSON(storage,key){try{const raw=storage?.getItem(key);return raw==null?null:JSON.parse(raw);}catch{return null}}
-// CEN cleanPlan(): only dated calendar rows are completion records, as 1 or true. (item:<id> records belong to
-// undated items, which never affect a deadline.) Math cleanProgress(): assessment ids, as true or 1.
+// Read dated CEN rows by their completion keys, including the originally undated item:y9.
+// Math cleanProgress(): assessment ids, as true or 1.
 export function cenCompleted(schedule,entries){const out={};if(isRecord(entries))for(const e of schedule)if(e.calendar!==false&&(entries[e.id]===1||entries[e.id]===true))out[e.id]=1;return out;}
 export function mathCompleted(data,entries){const out={};if(isRecord(entries))for(const a of data.assessments)if(entries[a.id]===true||entries[a.id]===1)out[a.id]=true;return out;}
 // Former callers may still supply an old class selection.
@@ -35,8 +35,8 @@ export function readCompleted(course,data,storage=store()){
 export const readSaved=(course,data,storage=store())=>({section:0,completed:readCompleted(course,data,storage)});
 
 /* ---- CEN100: cen100/index.html eventPassed, sortEvents, itemDeadlines and upcomingSchedule, unchanged ---- */
-// A timed row passes at its Toronto time; a date-only row stays eligible for its whole Toronto day.
-const cenPassed=(e,now,day)=>e.time?timestamp(e.date,e.time)<now:e.date<day;
+// A sitting stays live until its end. Other timed rows pass after their posted time.
+const cenPassed=(e,now,day)=>e.end?timestamp(e.date,e.end)<=now:e.time?timestamp(e.date,e.time)<now:e.date<day;
 // "23:59" orders rows without a published time last in their day. A sort key only: it is never displayed.
 const cenSort=(a,b)=>(a.date+(a.time||'23:59')).localeCompare(b.date+(b.time||'23:59'))||a.id.localeCompare(b.id);
 export function cenUpcoming(schedule,completed={},section=0,now=Date.now()){
@@ -51,6 +51,7 @@ export function cenUpcoming(schedule,completed={},section=0,now=Date.now()){
 }
 function describeCen(e){
  const base={course:'cen100',id:e.id,title:e.title.replace(/ due$/,''),kind:'assignment',open:e.item};
+ if(e.end)return {...base,kind:e.kind,precision:'exact',at:timestamp(e.date,e.time),end:timestamp(e.date,e.end),when:`${short(e.date)} · ${clock(e.time)}–${clock(e.end)} Toronto`,label:'In person'};
  if(e.time)return {...base,precision:'exact',at:timestamp(e.date,e.time),when:`${short(e.date)} · ${clock(e.time)} Toronto`,label:'Due'};
  // A submission with a date and no posted time is due by the end of its Toronto day (the owner's rule, 13 Oct 2026),
  // so it counts down to the end of that day: Toronto midnight, which keeps the whole 11:59 PM minute open.

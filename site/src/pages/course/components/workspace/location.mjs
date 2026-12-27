@@ -9,6 +9,7 @@ export function resolveCourseLocation(hash, courseId, info) {
   } catch {
     /* Unknown/malformed fragments fall back to Work. */
   }
+  if (courseId === 'cen100' && id === 'pending-final-exam') id = 'confirmed-final-exam';
   const base = {
     view: 'work',
     filter: 'open',

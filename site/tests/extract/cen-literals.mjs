@@ -23,9 +23,20 @@ const currentLines=new Map([
   [172, `  facts:[["cal","Reflection 1: Wednesday, Oct 28, by end of day"],["cal","Reflection 2: Wednesday, Dec 2, by end of day"],["warn","Email directly to your Project Manager; follow the reflection handout's deadline headings"]],`],
   [176, `  what:"Attendance quizzes take place in person during your assigned tutorial. Check D2L for timing.",`],
   [177, `  facts:[["pin","During your assigned tutorial"]],`],
+  [192, ` {id:"y9", date:"2026-12-16", name:"Final exam", who:"you", pct:"24%",`],
+  [193, `  preview:"Wednesday, Dec 16, 12:00–2:00 PM Toronto time. In person.",`],
+  [194, `  what:"The two-hour, in-person final exam counts for 24% of your course grade. Check your personal TMU exam schedule for your assigned room.",`],
+  [195, `  facts:[["cal","Wednesday, December 16, 2026"],["clock","12:00–2:00 PM Toronto time"],["pin","In person"]],`],
+  [196, `  groups:[["",["Check the exam date, time and room on your personal schedule"]]],`],
+  [197, `  traps:["Assuming everyone writes in the same room"]}`],
   [218, ` ["Attendance quizzes","Attend in person during your assigned tutorial. Check D2L for timing."],`],
+  [220, lines[219] + ','],
+  [221, ` ["Final exam","Wednesday, December 16, 2026, 12:00–2:00 PM Toronto time. In person, worth 24%. Check your personal TMU exam schedule for your room."]
+];`],
+  [223, ' ' + lines[222].slice(lines[222].indexOf('["Assignment-specific instructions"'))],
   [421, `  y5:["Reflection handout + outline","Personal_Reflection_1_F26.docx, pp. 1 and 3: Reflection 1 is due Oct 28; Reflection 2 is due Dec 2, both by end of day, emailed directly to your PM. Page 1 also contains conflicting D2L-folder wording; the deadline headings and course-team clarification specify email. Course outline, p. 9: combined 4% weight."],`],
   [423, `  y7:["Course outline","Course outline, pp. 9–10: participation weight and in-person attendance."],`],
+  [424, `  y9:["Academic Matters + course outline","CEN100 Academic Matters, Fall 2026, slide 30 lists the exam date and time. The course outline (pp. 9 and 12) gives the weight and duration."],`],
   [623, `const PLAN_KEY="cen100-personal-plan-v1", SEEN_KEY="cen100-last-seen-update-v1", GUIDE_VERSION="2026-10-16-course-artwork";`],
 ]);
 let body=[];

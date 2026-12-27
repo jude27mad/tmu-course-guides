@@ -5,12 +5,13 @@ import * as CEN from '../src/lib/content/cen.mjs';
 import * as MATH from '../src/lib/content/math.mjs';
 import { COURSES as DATA } from '../src/lib/vendor/course-data.mjs';
 import { resolveAssessment } from '../src/lib/vendor/schedule.mjs';
-import { cenOracle, mathOracle, htmlText, blocksText, toronto } from './helpers.mjs';
+import { CEN_FINAL, cenOracle, mathOracle, htmlText, blocksText, toronto } from './helpers.mjs';
 
 const old = await cenOracle();
+const withExam = await cenOracle([CEN_FINAL]);
 
 test('CEN100 preserves course-wide content and strips section-specific reminders', () => {
-  for (const name of ['I', 'WHO', 'RULES', 'OPEN', 'PROFILE_KEY', 'FILTER_KEY', 'PLAN_KEY', 'SEEN_KEY']) {
+  for (const name of ['I', 'WHO', 'RULES', 'PROFILE_KEY', 'FILTER_KEY', 'PLAN_KEY', 'SEEN_KEY']) {
     assert.deepEqual(CEN[name], old[name], name);
   }
   for (const item of CEN.TEAM) {
@@ -20,21 +21,26 @@ test('CEN100 preserves course-wide content and strips section-specific reminders
       assert.deepEqual(item, { ...expected, facts });
     } else assert.deepEqual(item, expected);
   }
-  assert.deepEqual(CEN.YOU.filter(item => !['y5', 'y7'].includes(item.id)), old.YOU.filter(item => !['y5', 'y7'].includes(item.id)));
+  assert.deepEqual(CEN.YOU.filter(item => !['y5', 'y7', 'y9'].includes(item.id)), old.YOU.filter(item => !['y5', 'y7', 'y9'].includes(item.id)));
   const attendance = CEN.byId.get('y7');
   const previousAttendance = old.byId.get('y7');
   for (const key of Object.keys(previousAttendance).filter(key => !['what', 'facts'].includes(key))) {
     assert.deepEqual(attendance[key], previousAttendance[key], key);
   }
   assert.doesNotMatch(JSON.stringify(attendance), /Section 29|5:45/i);
-  assert.deepEqual(CEN.CONFIRMED.filter(([title]) => title !== 'Attendance quizzes'), old.CONFIRMED.filter(([title]) => title !== 'Attendance quizzes'));
-  const commonSources = (sources) => Object.fromEntries(Object.entries(sources).filter(([id]) => !['y5', 'y7'].includes(id)));
+  assert.deepEqual(CEN.OPEN, old.OPEN.slice(1));
+  const exam = CEN.byId.get('y9');
+  assert.equal(exam.date, CEN_FINAL.date);
+  assert.equal(exam.pct, '24%');
+  assert.match(CEN.sourceFor(exam)[1], /Academic Matters/);
+  assert.deepEqual(CEN.CONFIRMED.slice(0, -1).filter(([title]) => title !== 'Attendance quizzes'), old.CONFIRMED.filter(([title]) => title !== 'Attendance quizzes'));
+  const commonSources = (sources) => Object.fromEntries(Object.entries(sources).filter(([id]) => !['y5', 'y7', 'y9'].includes(id)));
   assert.deepEqual(commonSources(CEN.SOURCE_INFO), commonSources(old.SOURCE_INFO));
   // The last release version of the old badge. The badge now follows the newest course update (content/updates.mjs).
   assert.equal(CEN.GUIDE_VERSION, '2026-10-16-course-artwork');
   assert.notEqual(CEN.GUIDE_VERSION, old.GUIDE_VERSION);
   assert.equal(CEN.KEY, 'cen100-g9-ticks');
-  for (const item of old.allItems.filter(item => !['y5', 'y7'].includes(item.id))) assert.deepEqual(CEN.sourceFor(item), old.sourceFor(item), item.id);
+  for (const item of old.allItems.filter(item => !['y5', 'y7', 'y9'].includes(item.id))) assert.deepEqual(CEN.sourceFor(item), old.sourceFor(item), item.id);
   assert.deepEqual(
     CEN.allItems.map((item) => item.id),
     old.allItems.map((item) => item.id),
@@ -46,7 +52,7 @@ test('CEN100 checklist keys and completion keys keep the old id schemes', () => 
   const keys = old.allItems.flatMap((item) => item.groups.flatMap((g, gi) => g[1].map((_, i) => `${item.id}-${gi}-${i}`)));
   assert.equal(keys.length, 126);
   assert.deepEqual([...CEN.TICK_KEYS], keys);
-  // 25 completion keys: 23 dated rows + item:y7 + item:y9.
+  // 25 completion keys: 24 dated rows (including item:y9) + item:y7.
   assert.deepEqual([...CEN.completionKeys], [...old.completionKeys]);
   assert.equal(CEN.completionKeys.size, 25);
   assert.ok(CEN.completionKeys.has('item:y7') && CEN.completionKeys.has('item:y9'));
@@ -75,7 +81,7 @@ test('CEN100 helpers return what the old closure returned', () => {
   for (const plan of plans) assert.deepEqual(CEN.cleanPlan(plan), old.cleanPlan(plan), JSON.stringify(plan));
   for (const item of old.allItems) {
     for (const event of old.recordsFor(item)) assert.equal(CEN.completionText(event), old.completionText(event), event.id);
-    assert.deepEqual(CEN.recordsFor(item), old.recordsFor(item));
+    assert.deepEqual(CEN.recordsFor(item), withExam.recordsFor(item));
     for (const completed of [{}, Object.fromEntries([...old.completionKeys].map((key) => [key, 1])), { 'matlab-1': 1 }]) {
       old.setPersonal({ completed, notes: {}, targets: {} });
       assert.deepEqual(CEN.completionSummary(item, completed), old.completionSummary(item), item.id);
@@ -104,7 +110,7 @@ test('project groups stay available without a section or section-specific attend
 test('CEN100 calendar, backup parsing and work list match the old closure', () => {
   const stamp = '20261015T120000Z';
   for (const reminder of [0, 1, 2]) {
-    assert.equal(CEN.buildCalendar(CEN.calendarEvents('all', false), reminder, stamp), old.buildCalendar(old.CALENDAR_DATES.slice().sort(old.sortEvents), reminder, stamp));
+    assert.equal(CEN.buildCalendar(CEN.calendarEvents('all', false).filter((e) => e.id !== CEN_FINAL.id), reminder, stamp), old.buildCalendar(old.CALENDAR_DATES.slice().sort(old.sortEvents), reminder, stamp));
   }
   const backup = JSON.stringify({ format: 'cen100-guide-backup', version: 2, ticks: { 'm2-1-3': 1, 'y4-0-0': true, 'zz-0-0': 1 }, personal: { completed: { integrity: 1 }, notes: { y4: 'x' }, targets: {} } });
   const validKeys = CEN.TICK_KEYS;
@@ -126,8 +132,8 @@ test('CEN100 calendar, backup parsing and work list match the old closure', () =
   const plan = { completed: { intro: 1, entry: 1 }, notes: {}, targets: { m7: '2026-10-20' } };
   for (const now of [toronto('2026-10-13', '12:00'), toronto('2026-11-30', '09:00')]) {
     for (const range of ['week', 'all']) {
-      old.setPersonal(plan);
-      const expected = old.workEntries(range, new Date(now));
+      withExam.setPersonal(plan);
+      const expected = withExam.workEntries(range, new Date(now));
       const mine = CEN.workEntries(range, plan.completed, plan.targets, new Date(now));
       assert.deepEqual(
         mine.map((e) => [e.item.id, e.sortDate, e.target, e.pending.map((x) => x.id), e.visible.map((x) => x.id)]),

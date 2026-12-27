@@ -75,8 +75,11 @@ function slice(text, from, to) {
   return text.slice(start, end);
 }
 
+// Published after the archived guide. Use the original completion key for the newly dated sitting.
+export const CEN_FINAL = { id: 'item:y9', item: 'y9', kind: 'final', date: '2026-12-16', time: '12:00', end: '14:00', title: 'Final exam', weight: 24 };
+
 /** The old CEN100 guide's closure (assets/cen-guide.mjs), evaluated from its source with the old SCHEDULE. */
-export async function cenOracle() {
+export async function cenOracle(extraDates = []) {
   const { SCHEDULE } = await oldModule('cen-schedule.mjs');
   const text = source('cen-guide.mjs');
   const code = [
@@ -109,7 +112,7 @@ return {I,WHO,TEAM,YOU,RULES,CONFIRMED,OPEN,STAFFING,SOURCE_INFO,sourceFor,PROFI
   completionVerb,completionText,completionSummary,workEntries,updateSectionContent};`,
   );
   const captured = {};
-  const oracle = factory(SCHEDULE, captured);
+  const oracle = factory([...SCHEDULE, ...extraDates], captured);
   oracle.sectionContent = (profile) => {
     for (const key of Object.keys(captured)) delete captured[key];
     oracle.updateSectionContent(profile);
